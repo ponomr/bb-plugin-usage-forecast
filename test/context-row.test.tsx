@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 // The thread context card section: context panel, compact button, override.
 
-import { loadPluginApp } from "@get-bb/plugin-sdk/testing/app";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { CARD_SECTION_GROUP } from "../app";
-import { parseLimit, parseThreshold } from "../src/app/context-row";
+import { ContextCardSection, parseLimit, parseThreshold } from "../src/app/context-row";
 import { contextView } from "../src/app/model";
 import { backend, callsTo, render, T, threadState } from "./app-fixtures";
 
@@ -13,12 +11,10 @@ type Props = { threadId: string; projectId: string; environment: null };
 let Section: React.ComponentType<Props>;
 const props: Props = { threadId: T, projectId: "prj_a", environment: null };
 
-beforeAll(async () => {
-  const app = await loadPluginApp(() => import("../app"));
-  expect(app.threadContextCardSections).toHaveLength(1);
-  const reg = app.threadContextCardSections[0]!;
-  expect(reg).toMatchObject({ id: "context", title: "Context & auto compact", group: CARD_SECTION_GROUP });
-  Section = reg.component as React.ComponentType<Props>;
+// Cloudroom's SDK 0.6.x has no thread context card slot, so app.tsx does not
+// register this section; the component is tested directly.
+beforeAll(() => {
+  Section = ContextCardSection as React.ComponentType<Props>;
 });
 
 afterEach(cleanup);

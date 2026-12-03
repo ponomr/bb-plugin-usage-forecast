@@ -2,6 +2,7 @@
 // with counting RPC handlers.
 
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
+import { clearQueryCache } from "../src/app/rpc";
 import type { ComponentType } from "react";
 import {
   usageForecastContract,
@@ -162,13 +163,16 @@ export function render<P extends object>(
     <R,>(method: string, fn: (input: never) => R | Promise<R>) =>
     async (input: unknown) => {
       b.calls.push({ method, input });
-      return fn(input as never);
+      // The server sends each answer through the contract's output schema;
+      // SDK 0.6.x's renderSlot does not, so the fixture does.
+      const out = await fn(input as never);
+      return usageForecastContract[method as keyof typeof usageForecastContract].output.parse(out) as R;
     };
+  // The app's query cache is module state; each render starts with its own backend.
+  clearQueryCache();
   return renderSlot({ component }, props, {
-    experimental_rpcContract: usageForecastContract,
     pluginId: "usage-forecast",
     composer: { scope: { kind: "thread", threadId: T } },
-    threadContextKind: options.threadContextKind ?? "card",
     ...(options.providers === undefined ? {} : { providers: options.providers }),
     // The tests below were written for the share used; the share left (the default) has its own tests.
     settings: { percentMode: "used", ...(options.settings ?? { autoCompactEnabled: false, autoCompactThresholdPercent: 80, pollIntervalMinutes: 2 }) },

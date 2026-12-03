@@ -11,6 +11,7 @@ import {
   LIMIT_NOTIFY_MAX_PERCENT,
   LIMIT_NOTIFY_MIN_PERCENT,
   limitNotifySchema,
+  INVALIDATE_CHANNEL,
   LIMITS_TAG,
   PROVIDER_LIMIT_AUTO,
   PROVIDER_LIMIT_SETTINGS,
@@ -200,10 +201,13 @@ export default async function plugin(bb: BbPluginApi) {
   });
   const settings = async () => parseSettings(await settingsHandle.get());
 
-  const invalidateLimits = () => bb.rpc.experimental_invalidate([LIMITS_TAG]);
-  const invalidateThread = (threadId: string) => bb.rpc.experimental_invalidate([LIMITS_TAG, threadTag(threadId)]);
+  // Cloudroom's SDK 0.6.x has no rpc invalidation: the app refetches its
+  // queries on this realtime signal instead (src/app/rpc.ts). Null tags = all.
+  const invalidate = (tags: string[] | null) => bb.realtime.publish(INVALIDATE_CHANNEL, { tags });
+  const invalidateLimits = () => invalidate([LIMITS_TAG]);
+  const invalidateThread = (threadId: string) => invalidate([LIMITS_TAG, threadTag(threadId)]);
   // A new threshold or switch changes every thread's effective policy.
-  settingsHandle.onChange(() => bb.rpc.experimental_invalidateAll());
+  settingsHandle.onChange(() => invalidate(null));
 
   const storage = new Storage(bb.storage.kv);
   // `bb.sdk` is bind-gated, so it is read inside each call.
@@ -254,7 +258,7 @@ export default async function plugin(bb: BbPluginApi) {
   const counter = new TokenCounter({
     threads,
     storage,
-    invalidate: () => bb.rpc.experimental_invalidate([TOKENS_TAG]),
+    invalidate: () => invalidate([TOKENS_TAG]),
     log: bb.log,
   });
   bb.onDispose(() => counter.dispose());

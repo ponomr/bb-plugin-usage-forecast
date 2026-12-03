@@ -4,7 +4,7 @@
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import plugin, { CONTEXT_INVALIDATE_MIN_MS, POLL_SCHEDULE } from "../server";
-import { LIMITS_TAG, threadTag, TOKENS_TAG, type LimitsSnapshot, type ThreadState, type Tokens } from "../src/shared/contract";
+import { INVALIDATE_CHANNEL, LIMITS_TAG, threadTag, TOKENS_TAG, type LimitsSnapshot, type ThreadState, type Tokens } from "../src/shared/contract";
 import { HOUR_MS } from "../src/shared/windows";
 import { claudeContext, claudeLimits, codexContext, FakeThreads, NOW } from "./helpers";
 
@@ -40,7 +40,11 @@ async function load(settings: Record<string, boolean | number> = {}, limits: () 
     },
   });
   await plugin(bb);
-  const invalidations = () => harness.inspection.experimental_rpcInvalidations;
+  // Invalidations go out as realtime signals: `{ tags }`, null for all.
+  const invalidations = () =>
+    harness.inspection.realtimeSignals
+      .filter((s) => s.channel === INVALIDATE_CHANNEL)
+      .map((s) => (s.payload as { tags: string[] | null }).tags);
   return { harness, threads, invalidations, subscriptions };
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-usage-forecast",
-  "version": "0.4.22",
+  "version": "0.4.22-cloudroom.1",
   "description": "Usage limits of every provider with a forecast to the reset: in the page header, the sidebar, above the composer and in a floating widget; the thread context fill, Compact and auto-compact.",
   "private": true,
   "type": "module",
@@ -11,8 +11,8 @@
     "type": "git"
   },
   "engines": {
-    "bbPluginSdk": ">=0.6.132 <0.7.0",
-    "bb": ">=0.49.0 <1.0.0"
+    "bbPluginSdk": ">=0.6.49 <0.7.0",
+    "bb": ">=0.43"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -29,7 +29,7 @@
     "app": "./app.tsx"
   },
   "dependencies": {
-    "@get-bb/plugin-sdk": "0.6.132",
+    "@get-bb/plugin-sdk": "0.6.49",
     "@radix-ui/react-slot": "^1.5.0",
     "zod": "^4.6.5"
   },

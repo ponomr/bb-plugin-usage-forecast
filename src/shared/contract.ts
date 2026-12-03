@@ -6,6 +6,8 @@ import { defineRpcContract } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { PACE_STATES } from "./pace";
 
+/** Realtime channel of the server's query invalidations: `{ tags: string[] | null }`, null for all. */
+export const INVALIDATE_CHANNEL = "invalidate";
 export const LIMITS_TAG = "limits";
 export const threadTag = (threadId: string) => `thread:${threadId}`;
 /** Invalidated after a token count grew a bucket. */
@@ -327,7 +329,7 @@ export const usageForecastContract = defineRpcContract({
   thread: {
     input: threadInput,
     output: threadStateSchema,
-    tags: ({ threadId }) => [threadTag(threadId)],
+    tags: ({ threadId }: { threadId: string }) => [threadTag(threadId)],
   },
   refresh: {
     input: z.null(),

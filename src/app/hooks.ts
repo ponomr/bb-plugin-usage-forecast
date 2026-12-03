@@ -6,13 +6,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   experimental_usePluginId,
-  experimental_useRpcMutation,
-  experimental_useRpcQuery,
   useComposer,
   useSettings,
 } from "@get-bb/plugin-sdk/app";
 import { STRINGS, type Strings } from "./i18n";
 import { createStore } from "./store";
+import { useRpcMutation, useRpcQuery } from "./rpc";
 import { threadIdOfPath } from "./header-model";
 import { parseLang } from "../shared/language";
 import { parsePercentMode } from "../shared/percent-mode";
@@ -21,7 +20,7 @@ import { parseFloatStyle, type FloatStyle } from "../shared/float-style";
 import { parseCardStyle, type CardStyle } from "../shared/card-style";
 import { parseHiddenProviders } from "../shared/hidden-providers";
 import { localPeriodStarts } from "../shared/tokens";
-import { normalizeOverride, usageForecastContract, type CompactResult, type ThreadOverride } from "../shared/contract";
+import { normalizeOverride, type CompactResult, type ThreadOverride, type ThreadState } from "../shared/contract";
 
 const SNAPSHOT_REFETCH_MS = 60_000;
 const THREAD_ACTIVE_REFETCH_MS = 30_000;
@@ -102,7 +101,7 @@ export function useHiddenProviders(): string[] {
 
 /** Hides one provider from a press: at once in this app, then in the setting. */
 export function useHideProvider() {
-  const mutation = experimental_useRpcMutation({ contract: usageForecastContract, method: "hideProvider" });
+  const mutation = useRpcMutation({ method: "hideProvider" });
   return useCallback(
     (providerId: string) => {
       const [id] = parseHiddenProviders(providerId);
@@ -118,14 +117,13 @@ export function useHideProvider() {
 }
 
 export function useSnapshot() {
-  const query = experimental_useRpcQuery({ contract: usageForecastContract, method: "snapshot", input: null });
+  const query = useRpcQuery({ method: "snapshot", input: null });
   useInterval(() => void query.refetch(), SNAPSHOT_REFETCH_MS);
   return query;
 }
 
 export function useThreadState(threadId: string | null) {
-  const query = experimental_useRpcQuery({
-    contract: usageForecastContract,
+  const query = useRpcQuery({
     method: "thread",
     input: { threadId: threadId ?? "-" },
     enabled: threadId !== null,
@@ -142,8 +140,7 @@ export function useThreadState(threadId: string | null) {
  */
 export function useTokens(threadId: string | null) {
   const { dayStart, monthStart } = localPeriodStarts(useNow());
-  const query = experimental_useRpcQuery({
-    contract: usageForecastContract,
+  const query = useRpcQuery({
     method: "tokens",
     input: { threadId, dayStart, monthStart },
   });
@@ -167,7 +164,7 @@ export interface CompactState {
 /** A manual compact; a second click while one is pending does nothing. */
 export function useCompact(threadId: string | null): CompactState {
   const didNotStart = useStrings().compactDidNotStart;
-  const mutation = experimental_useRpcMutation({ contract: usageForecastContract, method: "compact" });
+  const mutation = useRpcMutation({ method: "compact" });
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -190,13 +187,12 @@ export function useCompact(threadId: string | null): CompactState {
 }
 
 export function useSetOverride(threadId: string) {
-  const mutation = experimental_useRpcMutation({
-    contract: usageForecastContract,
+  const mutation = useRpcMutation({
     method: "setThreadOverride",
     // Show the new mode at once; the server's invalidation brings the
     // effective threshold.
     optimistic: (input, cache) =>
-      cache.update("thread", { threadId: input.threadId }, (current) => ({
+      cache.update("thread", { threadId: input.threadId }, (current: ThreadState) => ({
         ...current,
         override: normalizeOverride(input.override),
       })),
@@ -286,7 +282,7 @@ interface RefreshState {
 
 /** Polls the limits now (RPC `refresh`) and reloads the snapshot. */
 export function useRefreshLimits(): RefreshState {
-  const mutation = experimental_useRpcMutation({ contract: usageForecastContract, method: "refresh" });
+  const mutation = useRpcMutation({ method: "refresh" });
   const snapshot = useSnapshot();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
