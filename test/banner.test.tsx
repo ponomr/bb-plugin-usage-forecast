@@ -284,6 +284,7 @@ describe("band, expanded", () => {
     render(Banner, {}, backend({ snapshot: s }));
     await expand();
     const claude = providerBlock("claude-code");
+    await waitFor(() => expect(claude()).not.toBeNull());
     expect(claude()!.textContent).toContain("Max");
     expect((await findWindow("Current session", claude)).textContent).toContain("5 Hour40%");
     expect((await findWindow("Weekly limit", claude)).textContent).toContain("Tight, ~92% used, resets in 3d");

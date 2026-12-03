@@ -1,10 +1,8 @@
-// App entry: the composer banner of every thread, a section of the thread
-// context card (Mac), a settings page section and the limits ring in the
+// App entry: the composer banner of every thread, a settings page section and the limits ring in the
 // sidebar footer, the 5-hour and weekly limits in the page header and an
 // optional floating widget.
 import { definePluginApp } from "@get-bb/plugin-sdk/app";
 import { Banner } from "./src/app/banner";
-import { ContextCardSection } from "./src/app/context-row";
 import { FloatLimits } from "./src/app/float-widget";
 import { HeaderLimits } from "./src/app/header-widget";
 import { IndicatorFeeder } from "./src/app/indicator-store";
@@ -13,21 +11,14 @@ import { PreviewSection } from "./src/app/preview-section";
 import { SettingsSection } from "./src/app/settings-section";
 import { SidebarCard } from "./src/app/sidebar-card";
 
-/** After bb's own card sections (`1_related` … `3_storage`). */
-export const CARD_SECTION_GROUP = "6_usage";
-
 export default definePluginApp((app) => {
   app.composer.customize({
     id: "usage-forecast",
     scopes: ["thread"],
     banners: [{ id: "limits", chrome: "card", component: Banner }],
   });
-  app.slots.experimental_threadContextCardSection({
-    id: "context",
-    title: "Context & auto compact",
-    group: CARD_SECTION_GROUP,
-    component: ContextCardSection,
-  });
+  // Cloudroom's SDK 0.6.x has no thread context card slot; the composer band
+  // carries the context fill and Compact. ContextCardSection stays for later.
   app.slots.settingsSection({
     id: "status",
     title: "Status",
