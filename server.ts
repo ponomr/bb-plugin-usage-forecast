@@ -76,7 +76,6 @@ export default async function plugin(bb: BbPluginApi) {
       label: "DISPLAY · Language",
       description: "Plugin text language.",
       options: [...LANGUAGES],
-      experimental_optionLabels: { en: "English", ru: "Русский" },
       default: DEFAULT_LANGUAGE,
     },
     percentMode: {
@@ -84,7 +83,6 @@ export default async function plugin(bb: BbPluginApi) {
       label: "Percents",
       description: "Limits as the share left or used. Colours stay; context and the CLI always show used.",
       options: [...PERCENT_MODES],
-      experimental_optionLabels: { left: "Left", used: "Used" },
       default: DEFAULT_PERCENT_MODE,
     },
     headerShow: {
@@ -93,7 +91,6 @@ export default async function plugin(bb: BbPluginApi) {
       description:
         "Limits at the top right; press for details. Forecast first: a window that runs out leads. All providers: each one's worst window. Phone: a dot and the worst percent.",
       options: [...HEADER_SHOW],
-      experimental_optionLabels: { numbers: "Numbers", bars: "Numbers and bars", forecast: "Forecast first", providers: "All providers", off: "Off" },
       default: DEFAULT_HEADER_SHOW,
     },
     sidebarShow: {
@@ -101,7 +98,6 @@ export default async function plugin(bb: BbPluginApi) {
       label: "Sidebar icon",
       description: "Two rings: 5-hour outside, weekly inside. One ring: the worst window. To remove: More (…) → Customize footer.",
       options: [...SIDEBAR_SHOW],
-      experimental_optionLabels: { rings: "Two rings", ring: "One ring" },
       default: DEFAULT_SIDEBAR_SHOW,
     },
     showBand: {
@@ -121,7 +117,6 @@ export default async function plugin(bb: BbPluginApi) {
       label: "Floating widget style",
       description: "Big numbers: the two percents in large type. Lines: name and both percents per provider.",
       options: [...FLOAT_STYLE],
-      experimental_optionLabels: { big: "Big numbers", lines: "Lines" },
       default: DEFAULT_FLOAT_STYLE,
     },
     cardStyle: {
@@ -129,7 +124,6 @@ export default async function plugin(bb: BbPluginApi) {
       label: "Limits card style",
       description: "The card from the sidebar icon and the header. Rows: bar, percent, reset. Big numbers: percents only.",
       options: [...CARD_STYLE],
-      experimental_optionLabels: { rows: "Rows", big: "Big numbers" },
       default: DEFAULT_CARD_STYLE,
     },
     limitNotifyEnabled: {
