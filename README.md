@@ -304,6 +304,24 @@ in the styles chosen above.
 | Auto-compact at, % | 80 | 50–95 | Fill of the context limit that triggers it |
 | Summary and clear | off | — | For a provider without compaction (custom ACP agents such as Hermes), Compact and auto-compact ask the agent for a summary, clear the context and send the summary back |
 
+With Language set to Русский, a few texts stay English: bb registers them
+before the plugin can read its settings, and the SDK has no per-language
+labels (checked up to SDK 0.6.245). They are:
+
+- the settings form: every setting's name, description and option names
+  (Русский in the Language list is the one exception);
+- the titles and descriptions of the «Status» and «How it looks» sections
+  below the form;
+- the «Context & auto compact» section title in the thread's context card;
+- «Usage limits», the name of the sidebar footer button (also in More →
+  Customize footer);
+- the CLI output and the skill, written for agents.
+
+Everything the plugin draws itself follows the setting: the header limits
+and their card, the sidebar card and ring tooltip, the band, the floating
+widget, the context section, the bodies of «Status» and «How it looks», and
+limit pushes.
+
 Auto-compact rules:
 
 - It runs only between turns, on `thread.idle`.
