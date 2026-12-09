@@ -47,7 +47,7 @@ export function PreviewSection() {
       </Part>
       <Part name={s.previewCard} off={false}>
         <div className="w-full max-w-[352px] overflow-hidden rounded-lg border border-border bg-popover">
-          <LimitsCard className="max-h-none" />
+          <LimitsCard className="max-h-none" steady={false} />
         </div>
       </Part>
     </div>
