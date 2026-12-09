@@ -88,9 +88,9 @@ function WindowBig({ window: w, now }: { window: LimitWindow; now: number }) {
   );
 }
 
-/** The credits pill: amber like a tight window, so spare resets catch the eye. */
+/** The credits pill: an amber outline around the card's own text, so it reads as a control without shouting. */
 const PILL_CLASS =
-  "inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-full text-xs border border-[#ea8a0c]/50 bg-[#ea8a0c]/5 px-2 py-0.5 text-[#c2410c] hover:bg-[#ea8a0c]/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring dark:border-[#fbbf24]/50 dark:bg-[#fbbf24]/5 dark:text-[#fbbf24] dark:hover:bg-[#fbbf24]/10";
+  "inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-full text-xs border border-[#ea8a0c]/50 bg-[#ea8a0c]/5 px-2 py-0.5 text-foreground hover:bg-[#ea8a0c]/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring dark:border-[#fbbf24]/50 dark:bg-[#fbbf24]/5 dark:hover:bg-[#fbbf24]/10";
 
 /**
  * Codex's reset credits on this host: a pill with the count and the soonest
@@ -121,7 +121,7 @@ function ResetCreditsRow({ credits, hostId, now }: { credits: ResetCreditsSummar
             disabled={list.length === 0}
             onClick={() => setOpen(!open)}
           >
-            <span className="shrink-0 font-semibold">{s.resetCount(available)}</span>
+            <span className="shrink-0">{s.resetCount(available)}</span>
             {closest === null ? null : <span className="min-w-0 truncate">· {s.resetClosest(closest)}</span>}
             {list.length === 0 ? null : (
               <span aria-hidden className={cn("shrink-0 text-[10px] transition-transform", open && "rotate-180")}>
