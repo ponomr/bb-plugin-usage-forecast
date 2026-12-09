@@ -304,23 +304,20 @@ in the styles chosen above.
 | Auto-compact at, % | 80 | 50–95 | Fill of the context limit that triggers it |
 | Summary and clear | off | — | For a provider without compaction (custom ACP agents such as Hermes), Compact and auto-compact ask the agent for a summary, clear the context and send the summary back |
 
-With Language set to Русский, a few texts stay English: bb registers them
-before the plugin can read its settings, and the SDK has no per-language
-labels (checked up to SDK 0.6.245). They are:
+Language switches everything the plugin shows: the header limits and their
+card, the sidebar card and ring tooltip, the band, the floating widget, the
+context section, the settings page and limit pushes. bb takes a few texts only
+when the plugin loads, so they follow the setting in their own way:
 
-- the settings form: every setting's name, description and option names
-  (Русский in the Language list is the one exception);
-- the titles and descriptions of the «Status» and «How it looks» sections
-  below the form;
-- the «Context & auto compact» section title in the thread's context card;
-- «Usage limits», the name of the sidebar footer button (also in More →
-  Customize footer);
-- the CLI output and the skill, written for agents.
+- the settings form (every setting's name, description and option names):
+  the plugin reloads itself after the change, and the form shows the new
+  language within a second or two. Since 0.4.31.
+- the titles of the «Status» and «How it looks» sections, the «Context & auto
+  compact» section title in the thread's context card and «Usage limits», the
+  sidebar footer button: from the next page load on that device. The first
+  load on a new device is English.
 
-Everything the plugin draws itself follows the setting: the header limits
-and their card, the sidebar card and ring tooltip, the band, the floating
-widget, the context section, the bodies of «Status» and «How it looks», and
-limit pushes.
+The CLI output and the skill stay English: they are written for agents.
 
 Auto-compact rules:
 

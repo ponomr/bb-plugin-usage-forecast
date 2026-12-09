@@ -7,6 +7,8 @@ import { Banner } from "./src/app/banner";
 import { ContextCardSection } from "./src/app/context-row";
 import { FloatLimits } from "./src/app/float-widget";
 import { HeaderLimits } from "./src/app/header-widget";
+import { storedLanguage } from "./src/app/hooks";
+import { FORM } from "./src/app/i18n";
 import { IndicatorFeeder } from "./src/app/indicator-store";
 import { RING_ICON, RingIcon } from "./src/app/ring-icon";
 import { PreviewSection } from "./src/app/preview-section";
@@ -17,6 +19,9 @@ import { SidebarCard } from "./src/app/sidebar-card";
 export const CARD_SECTION_GROUP = "6_usage";
 
 export default definePluginApp((app) => {
+  // Setup cannot read settings: the titles bb draws follow the language this
+  // device saw last (src/app/hooks.ts, STORED_LANGUAGE_KEY).
+  const f = FORM[storedLanguage()];
   app.composer.customize({
     id: "usage-forecast",
     scopes: ["thread"],
@@ -24,20 +29,20 @@ export default definePluginApp((app) => {
   });
   app.slots.experimental_threadContextCardSection({
     id: "context",
-    title: "Context & auto compact",
+    title: f.contextSection,
     group: CARD_SECTION_GROUP,
     component: ContextCardSection,
   });
   app.slots.settingsSection({
     id: "status",
-    title: "Status",
-    description: "Limits polling, providers and recent compacts.",
+    title: f.statusSection.label,
+    description: f.statusSection.description,
     component: SettingsSection,
   });
   app.slots.settingsSection({
     id: "preview",
-    title: "How it looks",
-    description: "Header, sidebar icon, band, floating widget and limits card, live.",
+    title: f.previewSection.label,
+    description: f.previewSection.description,
     component: PreviewSection,
   });
   // The footer icon renders outside the plugin slot; this overlay feeds it.
@@ -52,7 +57,7 @@ export default definePluginApp((app) => {
   app.experimental_sidebarFooter.register({
     kind: "disclosure",
     id: "limits",
-    label: "Usage limits",
+    label: f.footerItem,
     icon: RING_ICON,
     component: SidebarCard,
   });

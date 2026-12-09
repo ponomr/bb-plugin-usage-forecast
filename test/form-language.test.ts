@@ -1,0 +1,144 @@
+// The settings form follows the `language` setting: the relabeler, the string
+// table and server.ts through the fake host.
+
+import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
+import { describe, expect, it, vi } from "vitest";
+import plugin from "../server";
+import { FORM } from "../src/app/i18n";
+import { formRelabeler, RELOAD_DELAY_MS } from "../src/server/form-language";
+import type { Lang } from "../src/shared/language";
+import { CARD_STYLE } from "../src/shared/card-style";
+import { FLOAT_STYLE } from "../src/shared/float-style";
+import { HEADER_SHOW } from "../src/shared/header-show";
+import { PERCENT_MODES } from "../src/shared/percent-mode";
+import { SIDEBAR_SHOW } from "../src/shared/sidebar-show";
+
+const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+function deps(initial: Lang, opts: { drop?: boolean } = {}) {
+  let stored = initial;
+  const scheduled: (() => void)[] = [];
+  const d = {
+    stored: async () => stored,
+    store: vi.fn(async (lang: Lang) => {
+      if (!opts.drop) stored = lang;
+    }),
+    reload: vi.fn(async () => ({ ok: true })),
+    log: { info: vi.fn(), warn: vi.fn() },
+    schedule: (run: () => void) => void scheduled.push(run),
+  };
+  return { d, scheduled, stored: () => stored };
+}
+
+describe("formRelabeler", () => {
+  it("does nothing for the language the form already has", async () => {
+    const { d, scheduled } = deps("en");
+    await formRelabeler("en", d)("en");
+    expect(d.store).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it("stores a new language and reloads once per load", async () => {
+    const { d, scheduled, stored } = deps("en");
+    const relabel = formRelabeler("en", d);
+    await relabel("ru");
+    await relabel("ru");
+    expect(stored()).toBe("ru");
+    expect(scheduled).toHaveLength(1);
+    scheduled[0]!();
+    expect(d.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not reload when the language does not read back, so a failed write cannot loop", async () => {
+    const { d, scheduled } = deps("en", { drop: true });
+    await formRelabeler("en", d)("ru");
+    expect(scheduled).toHaveLength(0);
+    expect(d.log.warn).toHaveBeenCalled();
+  });
+
+  it("logs a failed write or reload instead of throwing", async () => {
+    const { d, scheduled } = deps("en");
+    d.store.mockRejectedValueOnce(new Error("kv down"));
+    await formRelabeler("en", d)("ru");
+    expect(scheduled).toHaveLength(0);
+
+    d.reload.mockRejectedValueOnce(new Error("busy"));
+    await formRelabeler("en", d)("ru");
+    scheduled[0]!();
+    await settle();
+    expect(d.log.warn).toHaveBeenLastCalledWith(expect.stringContaining("busy"));
+  });
+});
+
+describe("FORM", () => {
+  it("names every option of every select in both languages", () => {
+    for (const lang of ["en", "ru"] as const) {
+      const f = FORM[lang];
+      expect(Object.keys(f.percentMode.options).sort()).toEqual([...PERCENT_MODES].sort());
+      expect(Object.keys(f.headerShow.options).sort()).toEqual([...HEADER_SHOW].sort());
+      expect(Object.keys(f.sidebarShow.options).sort()).toEqual([...SIDEBAR_SHOW].sort());
+      expect(Object.keys(f.floatStyle.options).sort()).toEqual([...FLOAT_STYLE].sort());
+      expect(Object.keys(f.cardStyle.options).sort()).toEqual([...CARD_STYLE].sort());
+    }
+  });
+
+  it("names the groups in Russian too, and keeps the language setting findable in English", () => {
+    const ru = FORM.ru;
+    expect(ru.language.label).toMatch(/^ВИД · .*Language/);
+    expect(ru.limitNotifyEnabled.label).toMatch(/^ЛИМИТЫ · /);
+    expect(ru.contextLimitTokens.label).toMatch(/^КОНТЕКСТ · /);
+  });
+});
+
+describe("server.ts settings form", () => {
+  function host(settings: Record<string, string> = {}) {
+    const reload = vi.fn(async () => ({ ok: true, plugins: [] }));
+    const { bb, harness } = createFakePluginHost({
+      pluginId: "usage-forecast",
+      settings,
+      sdk: { subscribe: (() => () => undefined) as never, plugins: { reload } as never },
+    });
+    return { bb, harness, reload };
+  }
+
+  async function loadSpying(load: (factory: (b: Parameters<typeof plugin>[0]) => Promise<void>) => Promise<unknown>) {
+    let labels: Record<string, string> = {};
+    await load(async (b) => {
+      const define = vi.spyOn(b.settings, "define");
+      await plugin(b);
+      const defs = define.mock.calls[0]![0] as Record<string, { label: string }>;
+      labels = Object.fromEntries(Object.entries(defs).map(([k, d]) => [k, d.label]));
+    });
+    return labels;
+  }
+
+  it("is English with no stored language and stays put for English", async () => {
+    const { bb, harness, reload } = host();
+    const labels = await loadSpying((f) => f(bb));
+    expect(labels.headerShow).toBe("Header");
+    await settle(RELOAD_DELAY_MS + 20);
+    expect(reload).not.toHaveBeenCalled();
+    await harness.lifecycle.dispose();
+  });
+
+  it("reloads into Russian on the first load after an upgrade, and back to English on a change", async () => {
+    const { bb, harness, reload } = host({ language: "ru" });
+    expect((await loadSpying((f) => f(bb))).headerShow).toBe("Header");
+    await settle(RELOAD_DELAY_MS + 20);
+    expect(reload).toHaveBeenCalledWith({ pluginId: "usage-forecast" });
+
+    let next = harness;
+    const ru = await loadSpying(async (f) => {
+      next = (await harness.lifecycle.reload(f)).harness;
+    });
+    expect(ru.headerShow).toBe("Шапка");
+    expect(ru.language).toBe("ВИД · Язык (Language)");
+    await settle(RELOAD_DELAY_MS + 20);
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    await next.setSettings({ language: "en" });
+    await settle(RELOAD_DELAY_MS + 20);
+    expect(reload).toHaveBeenCalledTimes(2);
+    await next.lifecycle.dispose();
+  });
+});

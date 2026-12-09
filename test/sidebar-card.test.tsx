@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { en } from "../src/app/i18n";
 import { windowNote, windowView } from "../src/app/model";
 import { SidebarCard } from "../src/app/sidebar-card";
+import { STORED_LANGUAGE_KEY } from "../src/app/hooks";
 import { HOUR_MS } from "../src/shared/windows";
 import { backend, callsTo, host, provider, render, snapshot, win } from "./app-fixtures";
 
@@ -171,6 +172,17 @@ describe("SidebarCard", () => {
     const app = await loadPluginApp(() => import("../app"));
     const item = app.experimentalSidebarFooterItems.find((i) => i.id === "limits");
     expect(item).toMatchObject({ kind: "disclosure", label: "Usage limits", icon: "usage-forecast/ring" });
+  });
+
+  it("registers its titles in the language this device saw last", async () => {
+    localStorage.setItem(STORED_LANGUAGE_KEY, "ru");
+    try {
+      const app = await loadPluginApp(() => import("../app"));
+      expect(app.experimentalSidebarFooterItems.find((i) => i.id === "limits")).toMatchObject({ label: "Лимиты" });
+      expect(app.settingsSections.map((s) => s.title)).toEqual(["Состояние", "Как это выглядит"]);
+    } finally {
+      localStorage.removeItem(STORED_LANGUAGE_KEY);
+    }
   });
 });
 

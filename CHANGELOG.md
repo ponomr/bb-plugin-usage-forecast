@@ -4,6 +4,20 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.31 — 2026-12-09
+
+### Changed
+
+- **Language now reaches the texts bb draws.** The settings form (every
+  setting's name, description and option names) was English whatever the
+  Language setting said, because bb takes it only when the plugin loads. The
+  server now remembers the language it last saw and defines the form in it.
+  When the setting changes, or after an upgrade, the plugin reloads itself
+  once, and the form shows the new language within a second or two. The
+  section titles of the settings page and the thread's context card and the
+  sidebar footer button's name follow from the next page load on that
+  device. The CLI and the skill stay English.
+
 ## 0.4.30 — 2026-12-09
 
 ### Fixed

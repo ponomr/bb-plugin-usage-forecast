@@ -5,7 +5,11 @@
 import type { CodexResetResult, CompactLogEntry, ContextLimitSource, ProviderStatus, ThreadOverride } from "../shared/contract";
 import type { Lang } from "../shared/language";
 import type { PaceState } from "../shared/pace";
+import type { CardStyle } from "../shared/card-style";
+import type { FloatStyle } from "../shared/float-style";
+import type { HeaderShow } from "../shared/header-show";
 import type { PercentMode } from "../shared/percent-mode";
+import type { SidebarShow } from "../shared/sidebar-show";
 import { SUMMARY_MARKER } from "../shared/summary";
 
 export interface Strings {
@@ -672,3 +676,179 @@ function ruPlural(n: number, one: string, few: string, many: string): string {
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
   return many;
 }
+
+/** A setting's name and description in bb's settings form. */
+export interface FieldText {
+  label: string;
+  description: string;
+}
+
+/**
+ * Texts bb draws itself: the settings form and the titles of the app's
+ * registrations. bb takes them once, at load, so the server defines the form
+ * in the language it stored last and reloads the plugin when the setting
+ * changes (server.ts); the app picks its titles from the language this device
+ * saw last (app.tsx).
+ */
+export interface FormStrings {
+  language: FieldText;
+  percentMode: FieldText & { options: Record<PercentMode, string> };
+  headerShow: FieldText & { options: Record<HeaderShow, string> };
+  sidebarShow: FieldText & { options: Record<SidebarShow, string> };
+  showBand: FieldText;
+  showFloat: FieldText;
+  floatStyle: FieldText & { options: Record<FloatStyle, string> };
+  cardStyle: FieldText & { options: Record<CardStyle, string> };
+  limitNotifyEnabled: FieldText;
+  limitNotifyPercent: { label: string; description(min: number, max: number): string };
+  pollIntervalMinutes: { label: string; description(min: number, max: number): string };
+  hiddenProviders: FieldText;
+  contextLimitTokens: { label: string; description(min: string, max: string): string };
+  claudeContextLimit: FieldText;
+  codexContextLimit: FieldText;
+  autoCompactEnabled: FieldText;
+  autoCompactThresholdPercent: { label: string; description(min: number, max: number): string };
+  summaryClearEnabled: FieldText;
+  /** The thread context card's section. */
+  contextSection: string;
+  /** The settings page sections. */
+  statusSection: FieldText;
+  previewSection: FieldText;
+  /** The sidebar footer item. */
+  footerItem: string;
+}
+
+// bb draws the form in definition order and has no groups or headings, so the
+// first label of each group names it: DISPLAY, LIMITS, CONTEXT.
+export const FORM: Record<Lang, FormStrings> = {
+  en: {
+    language: { label: "DISPLAY · Language", description: "Plugin text language." },
+    percentMode: {
+      label: "Percents",
+      description: "Limits as the share left or used. Colours stay; context and the CLI always show used.",
+      options: { left: "Left", used: "Used" },
+    },
+    headerShow: {
+      label: "Header",
+      description:
+        "Limits at the top right; press for details. Forecast first: a window that runs out leads. All providers: each one's worst window. Phone: a dot and the worst percent.",
+      options: { numbers: "Numbers", bars: "Numbers and bars", forecast: "Forecast first", providers: "All providers", off: "Off" },
+    },
+    sidebarShow: {
+      label: "Sidebar icon",
+      description: "Two rings: 5-hour outside, weekly inside. One ring: the worst window. To remove: More (…) → Customize footer.",
+      options: { rings: "Two rings", ring: "One ring" },
+    },
+    showBand: {
+      label: "Band above the composer",
+      description: "Limits and context over the message field; opens by itself when a limit runs short or context passes 80%.",
+    },
+    showFloat: { label: "Floating widget", description: "A panel at the right edge. Press to fold it into a badge; drag to move." },
+    floatStyle: {
+      label: "Floating widget style",
+      description: "Big numbers: the two percents in large type. Lines: name and both percents per provider.",
+      options: { big: "Big numbers", lines: "Lines" },
+    },
+    cardStyle: {
+      label: "Limits card style",
+      description: "The card from the sidebar icon and the header. Rows: bar, percent, reset. Big numbers: percents only.",
+      options: { rows: "Rows", big: "Big numbers" },
+    },
+    limitNotifyEnabled: {
+      label: "LIMITS · Push notifications",
+      description: "A push when a window reaches the threshold and when it runs out; once per window until its reset.",
+    },
+    limitNotifyPercent: { label: "Push at, % used", description: (min, max) => `${min}–${max}. Counted as used in both percent modes.` },
+    pollIntervalMinutes: { label: "Check every, min", description: (min, max) => `${min}–${max}.` },
+    hiddenProviders: {
+      label: "Hidden providers",
+      description: "Ids to hide everywhere, pushes included, e.g. acp-opencode. A thread's own provider stays. Ids: bb usage-forecast status.",
+    },
+    contextLimitTokens: {
+      label: "CONTEXT · Limit, tokens",
+      description: (min, max) => `Working size for the bar and auto-compact, ${min}–${max}, when no provider limit applies.`,
+    },
+    claudeContextLimit: { label: "Claude Code context limit", description: "0 = where Claude Code compacts itself." },
+    codexContextLimit: { label: "Codex context limit", description: "0 = the limit above. Best: your model_auto_compact_token_limit." },
+    autoCompactEnabled: { label: "Auto-compact", description: "Compact an idle thread at the threshold." },
+    autoCompactThresholdPercent: {
+      label: "Auto-compact at, %",
+      description: (min, max) => `${min}–${max}. Never above the provider's own compaction point.`,
+    },
+    summaryClearEnabled: {
+      label: "Summary and clear",
+      description: "For agents that can't compact: summarise, clear, send the summary back. History stays.",
+    },
+    contextSection: "Context & auto compact",
+    statusSection: { label: "Status", description: "Limits polling, providers and recent compacts." },
+    previewSection: { label: "How it looks", description: "Header, sidebar icon, band, floating widget and limits card, live." },
+    footerItem: en.indicatorLabel,
+  },
+  ru: {
+    // The setting's English name stays beside it for whoever cannot read the rest.
+    language: { label: "ВИД · Язык (Language)", description: "Язык текстов плагина." },
+    percentMode: {
+      label: "Проценты",
+      description: "Лимиты как остаток или как израсходованное. Цвета не меняются; контекст и CLI всегда показывают израсходованное.",
+      options: { left: "Остаток", used: "Израсходовано" },
+    },
+    headerShow: {
+      label: "Шапка",
+      description:
+        "Лимиты справа вверху; нажмите — подробности. Сначала прогноз: первым идёт окно, которое кончится. Все провайдеры: худшее окно каждого. Телефон: точка и худший процент.",
+      options: { numbers: "Цифры", bars: "Цифры и полосы", forecast: "Сначала прогноз", providers: "Все провайдеры", off: "Выкл." },
+    },
+    sidebarShow: {
+      label: "Значок в сайдбаре",
+      description: "Два кольца: снаружи 5 часов, внутри неделя. Одно кольцо: худшее окно. Убрать: More (…) → Customize footer.",
+      options: { rings: "Два кольца", ring: "Одно кольцо" },
+    },
+    showBand: {
+      label: "Полоса над чатом",
+      description: "Лимиты и контекст над полем сообщения; раскрывается сама, когда лимит на исходе или контекст выше 80%.",
+    },
+    showFloat: { label: "Плавающий виджет", description: "Панель у правого края. Нажмите — свернётся в значок; перетащите — сдвинется." },
+    floatStyle: {
+      label: "Вид плавающего виджета",
+      description: "Крупные цифры: два процента крупным шрифтом. Строки: имя и оба процента каждого провайдера.",
+      options: { big: "Крупные цифры", lines: "Строки" },
+    },
+    cardStyle: {
+      label: "Вид карточки лимитов",
+      description: "Карточка из значка в сайдбаре и из шапки. Строки: полоса, процент, сброс. Крупные цифры: только проценты.",
+      options: { rows: "Строки", big: "Крупные цифры" },
+    },
+    limitNotifyEnabled: {
+      label: "ЛИМИТЫ · Push-уведомления",
+      description: "Уведомление, когда окно доходит до порога и когда лимит исчерпан; одно на окно до его сброса.",
+    },
+    limitNotifyPercent: {
+      label: "Уведомлять при, % израсходовано",
+      description: (min, max) => `${min}–${max}. Считается по израсходованному при любом виде процентов.`,
+    },
+    pollIntervalMinutes: { label: "Проверять каждые, мин", description: (min, max) => `${min}–${max}.` },
+    hiddenProviders: {
+      label: "Скрытые провайдеры",
+      description: "Id, которые скрыть везде, в уведомлениях тоже, например acp-opencode. Провайдер самого треда остаётся. Id: bb usage-forecast status.",
+    },
+    contextLimitTokens: {
+      label: "КОНТЕКСТ · Лимит, токены",
+      description: (min, max) => `Рабочий размер для полосы и авто-компакта, ${min}–${max}, когда лимита провайдера нет.`,
+    },
+    claudeContextLimit: { label: "Лимит контекста Claude Code", description: "0 — там, где Claude Code сжимает контекст сам." },
+    codexContextLimit: { label: "Лимит контекста Codex", description: "0 — лимит выше. Лучше всего — ваш model_auto_compact_token_limit." },
+    autoCompactEnabled: { label: "Авто-компакт", description: "Сжимать простаивающий тред при достижении порога." },
+    autoCompactThresholdPercent: {
+      label: "Авто-компакт при, %",
+      description: (min, max) => `${min}–${max}. Не выше точки, где провайдер сжимает контекст сам.`,
+    },
+    summaryClearEnabled: {
+      label: "Пересказ и очистка",
+      description: "Для агентов, которые не умеют сжимать: пересказ, очистка, пересказ отправляется обратно. История остаётся.",
+    },
+    contextSection: "Контекст и авто-компакт",
+    statusSection: { label: "Состояние", description: "Опрос лимитов, провайдеры и последние сжатия." },
+    previewSection: { label: "Как это выглядит", description: "Шапка, значок в сайдбаре, полоса, плавающий виджет и карточка лимитов вживую." },
+    footerItem: ru.indicatorLabel,
+  },
+};

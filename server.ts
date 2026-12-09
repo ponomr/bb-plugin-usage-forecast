@@ -37,7 +37,9 @@ import { createService, hideProvider, setCardStyle } from "./src/server/rpc";
 import { Storage } from "./src/server/storage";
 import { TokenCounter } from "./src/server/token-counter";
 import { parseSettings, type ThreadsSdk } from "./src/server/threads";
-import { DEFAULT_LANGUAGE, LANGUAGES } from "./src/shared/language";
+import { DEFAULT_LANGUAGE, LANGUAGES, parseLang } from "./src/shared/language";
+import { FORM } from "./src/app/i18n";
+import { formRelabeler } from "./src/server/form-language";
 import { DEFAULT_PERCENT_MODE, PERCENT_MODES } from "./src/shared/percent-mode";
 import { DEFAULT_HEADER_SHOW, HEADER_SHOW } from "./src/shared/header-show";
 import { DEFAULT_SIDEBAR_SHOW, SIDEBAR_SHOW } from "./src/shared/sidebar-show";
@@ -68,135 +70,116 @@ export const CONTEXT_INVALIDATE_MIN_MS = 2_000;
 const tokensShort = (n: number) => (n >= 1_000_000 ? `${n / 1_000_000}M` : `${n / 1_000}k`);
 
 export default async function plugin(bb: BbPluginApi) {
-  // bb draws the form in this order and has no groups or headings, so the
-  // first label of each group names it: DISPLAY, LIMITS, CONTEXT. Labels stay
-  // English (bb shows them as given, whatever the plugin's language).
+  const storage = new Storage(bb.storage.kv);
+  // bb takes the form's labels only here; a new language reloads the plugin
+  // (src/server/form-language.ts).
+  const formLang = await storage.formLanguage();
+  const f = FORM[formLang];
   const settingsHandle = bb.settings.define({
     language: {
       type: "select",
-      label: "DISPLAY · Language",
-      description: "Plugin text language.",
+      label: f.language.label,
+      description: f.language.description,
       options: [...LANGUAGES],
       experimental_optionLabels: { en: "English", ru: "Русский" },
       default: DEFAULT_LANGUAGE,
     },
     percentMode: {
       type: "select",
-      label: "Percents",
-      description: "Limits as the share left or used. Colours stay; context and the CLI always show used.",
+      label: f.percentMode.label,
+      description: f.percentMode.description,
       options: [...PERCENT_MODES],
-      experimental_optionLabels: { left: "Left", used: "Used" },
+      experimental_optionLabels: f.percentMode.options,
       default: DEFAULT_PERCENT_MODE,
     },
     headerShow: {
       type: "select",
-      label: "Header",
-      description:
-        "Limits at the top right; press for details. Forecast first: a window that runs out leads. All providers: each one's worst window. Phone: a dot and the worst percent.",
+      label: f.headerShow.label,
+      description: f.headerShow.description,
       options: [...HEADER_SHOW],
-      experimental_optionLabels: { numbers: "Numbers", bars: "Numbers and bars", forecast: "Forecast first", providers: "All providers", off: "Off" },
+      experimental_optionLabels: f.headerShow.options,
       default: DEFAULT_HEADER_SHOW,
     },
     sidebarShow: {
       type: "select",
-      label: "Sidebar icon",
-      description: "Two rings: 5-hour outside, weekly inside. One ring: the worst window. To remove: More (…) → Customize footer.",
+      label: f.sidebarShow.label,
+      description: f.sidebarShow.description,
       options: [...SIDEBAR_SHOW],
-      experimental_optionLabels: { rings: "Two rings", ring: "One ring" },
+      experimental_optionLabels: f.sidebarShow.options,
       default: DEFAULT_SIDEBAR_SHOW,
     },
-    showBand: {
-      type: "boolean",
-      label: "Band above the composer",
-      description: "Limits and context over the message field; opens by itself when a limit runs short or context passes 80%.",
-      default: true,
-    },
-    showFloat: {
-      type: "boolean",
-      label: "Floating widget",
-      description: "A panel at the right edge. Press to fold it into a badge; drag to move.",
-      default: false,
-    },
+    showBand: { type: "boolean", label: f.showBand.label, description: f.showBand.description, default: true },
+    showFloat: { type: "boolean", label: f.showFloat.label, description: f.showFloat.description, default: false },
     floatStyle: {
       type: "select",
-      label: "Floating widget style",
-      description: "Big numbers: the two percents in large type. Lines: name and both percents per provider.",
+      label: f.floatStyle.label,
+      description: f.floatStyle.description,
       options: [...FLOAT_STYLE],
-      experimental_optionLabels: { big: "Big numbers", lines: "Lines" },
+      experimental_optionLabels: f.floatStyle.options,
       default: DEFAULT_FLOAT_STYLE,
     },
     cardStyle: {
       type: "select",
-      label: "Limits card style",
-      description: "The card from the sidebar icon and the header. Rows: bar, percent, reset. Big numbers: percents only.",
+      label: f.cardStyle.label,
+      description: f.cardStyle.description,
       options: [...CARD_STYLE],
-      experimental_optionLabels: { rows: "Rows", big: "Big numbers" },
+      experimental_optionLabels: f.cardStyle.options,
       default: DEFAULT_CARD_STYLE,
     },
     limitNotifyEnabled: {
       type: "boolean",
-      label: "LIMITS · Push notifications",
-      description: "A push when a window reaches the threshold and when it runs out; once per window until its reset.",
+      label: f.limitNotifyEnabled.label,
+      description: f.limitNotifyEnabled.description,
       default: true,
     },
     limitNotifyPercent: {
       type: "number",
-      label: "Push at, % used",
-      description: `${LIMIT_NOTIFY_MIN_PERCENT}–${LIMIT_NOTIFY_MAX_PERCENT}. Counted as used in both percent modes.`,
+      label: f.limitNotifyPercent.label,
+      description: f.limitNotifyPercent.description(LIMIT_NOTIFY_MIN_PERCENT, LIMIT_NOTIFY_MAX_PERCENT),
       default: LIMIT_NOTIFY_DEFAULT_PERCENT,
       experimental_schema: limitNotifySchema,
     },
     pollIntervalMinutes: {
       type: "number",
-      label: "Check every, min",
-      description: `${POLL_MIN_MINUTES}–${POLL_MAX_MINUTES}.`,
+      label: f.pollIntervalMinutes.label,
+      description: f.pollIntervalMinutes.description(POLL_MIN_MINUTES, POLL_MAX_MINUTES),
       default: POLL_DEFAULT_MINUTES,
       experimental_schema: pollIntervalSchema,
     },
-    hiddenProviders: {
-      type: "string",
-      label: "Hidden providers",
-      description: "Ids to hide everywhere, pushes included, e.g. acp-opencode. A thread's own provider stays. Ids: bb usage-forecast status.",
-      default: "",
-    },
+    hiddenProviders: { type: "string", label: f.hiddenProviders.label, description: f.hiddenProviders.description, default: "" },
     contextLimitTokens: {
       type: "number",
-      label: "CONTEXT · Limit, tokens",
-      description: `Working size for the bar and auto-compact, ${tokensShort(CONTEXT_LIMIT_MIN_TOKENS)}–${tokensShort(CONTEXT_LIMIT_MAX_TOKENS)}, when no provider limit applies.`,
+      label: f.contextLimitTokens.label,
+      description: f.contextLimitTokens.description(tokensShort(CONTEXT_LIMIT_MIN_TOKENS), tokensShort(CONTEXT_LIMIT_MAX_TOKENS)),
       default: CONTEXT_LIMIT_DEFAULT_TOKENS,
       experimental_schema: contextLimitSchema,
     },
     [PROVIDER_LIMIT_SETTINGS["claude-code"]]: {
       type: "number",
-      label: "Claude Code context limit",
-      description: "0 = where Claude Code compacts itself.",
+      label: f.claudeContextLimit.label,
+      description: f.claudeContextLimit.description,
       default: PROVIDER_LIMIT_AUTO,
       experimental_schema: providerLimitSchema,
     },
     [PROVIDER_LIMIT_SETTINGS.codex]: {
       type: "number",
-      label: "Codex context limit",
-      description: "0 = the limit above. Best: your model_auto_compact_token_limit.",
+      label: f.codexContextLimit.label,
+      description: f.codexContextLimit.description,
       default: PROVIDER_LIMIT_AUTO,
       experimental_schema: providerLimitSchema,
     },
-    autoCompactEnabled: {
-      type: "boolean",
-      label: "Auto-compact",
-      description: "Compact an idle thread at the threshold.",
-      default: false,
-    },
+    autoCompactEnabled: { type: "boolean", label: f.autoCompactEnabled.label, description: f.autoCompactEnabled.description, default: false },
     autoCompactThresholdPercent: {
       type: "number",
-      label: "Auto-compact at, %",
-      description: `${THRESHOLD_MIN_PERCENT}–${THRESHOLD_MAX_PERCENT}. Never above the provider's own compaction point.`,
+      label: f.autoCompactThresholdPercent.label,
+      description: f.autoCompactThresholdPercent.description(THRESHOLD_MIN_PERCENT, THRESHOLD_MAX_PERCENT),
       default: THRESHOLD_DEFAULT_PERCENT,
       experimental_schema: thresholdSchema,
     },
     summaryClearEnabled: {
       type: "boolean",
-      label: "Summary and clear",
-      description: "For agents that can't compact: summarise, clear, send the summary back. History stays.",
+      label: f.summaryClearEnabled.label,
+      description: f.summaryClearEnabled.description,
       default: false,
     },
   });
@@ -206,8 +189,14 @@ export default async function plugin(bb: BbPluginApi) {
   const invalidateThread = (threadId: string) => bb.rpc.experimental_invalidate([LIMITS_TAG, threadTag(threadId)]);
   // A new threshold or switch changes every thread's effective policy.
   settingsHandle.onChange(() => bb.rpc.experimental_invalidateAll());
+  const relabel = formRelabeler(formLang, {
+    stored: () => storage.formLanguage(),
+    store: (lang) => storage.setFormLanguage(lang),
+    reload: () => bb.sdk.plugins.reload({ pluginId: bb.pluginId }),
+    log: bb.log,
+  });
+  settingsHandle.onChange((next) => void relabel(parseLang(next.language)));
 
-  const storage = new Storage(bb.storage.kv);
   // `bb.sdk` is bind-gated, so it is read inside each call.
   const threads: ThreadsSdk = {
     get: (args) => bb.sdk.threads.get(args),
@@ -347,4 +336,8 @@ export default async function plugin(bb: BbPluginApi) {
   void counter.backfill();
   // Samples written before 0.4.16 were never read; free their storage.
   void storage.dropSamples().catch(() => {});
+  // The first load after an upgrade, or a change made while the plugin was
+  // off: the form was defined in another language. Last, so the reload never
+  // starts while this load is still registering.
+  void relabel(parseLang((await settingsHandle.get()).language));
 }
