@@ -6,6 +6,7 @@ import { loadPluginApp } from "@get-bb/plugin-sdk/testing/app";
 import { act, cleanup, render as rtl, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { IndicatorFeeder, getIndicatorState, setIndicatorState } from "../src/app/indicator-store";
+import { STORED_LANGUAGE_KEY } from "../src/app/hooks";
 import { RING_ICON, Ring, RingIcon, Rings } from "../src/app/ring-icon";
 import { backend, forecastOf, host, provider, render, snapshot, win } from "./app-fixtures";
 
@@ -113,6 +114,17 @@ describe("IndicatorFeeder", () => {
   it("writes a Russian title when the settings say so", async () => {
     render(IndicatorFeeder, {}, backend({ snapshot: critical() }), { settings: { language: "ru" } });
     await waitFor(() => expect(getIndicatorState().title).toMatch(/^laptop · Claude Code · 5 часов: 92%, критично$/));
+  });
+
+  it("remembers the language for the app's setup, and leaves it alone before the settings load", async () => {
+    localStorage.removeItem(STORED_LANGUAGE_KEY);
+    render(IndicatorFeeder, {}, backend({ snapshot: critical() }));
+    await waitFor(() => expect(getIndicatorState().worst).not.toBeNull());
+    expect(localStorage.getItem(STORED_LANGUAGE_KEY)).toBeNull();
+    cleanup();
+    render(IndicatorFeeder, {}, backend({ snapshot: critical() }), { settings: { language: "ru" } });
+    await waitFor(() => expect(localStorage.getItem(STORED_LANGUAGE_KEY)).toBe("ru"));
+    localStorage.removeItem(STORED_LANGUAGE_KEY);
   });
 
   it("writes the 5-hour and weekly rings of the worst window's provider", async () => {

@@ -5,6 +5,7 @@ import type { PluginKvStorage } from "@get-bb/plugin-sdk";
 import type { ClosedWindow } from "../shared/forecast";
 import type { HeldPace } from "../shared/pace";
 import type { CompactLogEntry, ProviderLimits } from "../shared/contract";
+import { parseLang, type Lang } from "../shared/language";
 import { emptyTokenState, type HourEntry, type ThreadEntry, type TokenState, threadsValue } from "../shared/tokens";
 
 /** Upper bound for any serialized value, in bytes. */
@@ -39,6 +40,7 @@ export const keys = {
   notified: "notify:sent",
   tokenHours: "tokens:hours",
   tokenThreads: "tokens:threads",
+  formLanguage: "settings:form-language",
 } as const;
 
 /** The last compaction point bb reported for one provider and window size. */
@@ -194,6 +196,15 @@ export function byteLength(value: unknown): number {
 
 export class Storage {
   constructor(private readonly kv: PluginKvStorage) {}
+
+  /** The language the settings form was last defined in (see `src/server/form-language.ts`). */
+  async formLanguage(): Promise<Lang> {
+    return parseLang(await this.kv.get<unknown>(keys.formLanguage));
+  }
+
+  async setFormLanguage(lang: Lang): Promise<void> {
+    await this.kv.set(keys.formLanguage, lang);
+  }
 
   async latest(scope: HostScope = null): Promise<StoredLatest> {
     const value = await this.kv.get<unknown>(scope === null ? keys.latest : keys.hostLatest(scope));

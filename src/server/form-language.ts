@@ -1,0 +1,50 @@
+// bb takes the settings form's labels once, when the plugin defines the form,
+// and the plugin reads its settings only through that definition. The server
+// therefore defines the form in the language it stored at the last load
+// (`Storage.formLanguage`). When the `language` setting differs from it (a
+// user's change, or the first load after an upgrade), the relabeler stores
+// the new language and reloads the plugin, which defines the form anew.
+// `bb.sdk.plugins.reload({pluginId})` reloads only this plugin; the settings
+// schema showed the new labels within a second (checked 2026-12-09, bb 0.51.0).
+
+import type { Lang } from "../shared/language";
+
+/** The reload runs after the settings write that changed the language has settled. */
+export const RELOAD_DELAY_MS = 100;
+
+export interface RelabelDeps {
+  stored: () => Promise<Lang>;
+  store: (lang: Lang) => Promise<void>;
+  reload: () => Promise<unknown>;
+  log: { info(message: string): void; warn(message: string): void };
+  schedule?: (run: () => void, ms: number) => void;
+}
+
+/**
+ * Returns the function that brings the form to `lang`: it stores `lang`,
+ * reads it back and schedules one reload. A language equal to `formLang`
+ * needs nothing. One load reloads at most once, and only after the stored
+ * language reads back as `lang`, so a failed write cannot loop.
+ */
+export function formRelabeler(formLang: Lang, deps: RelabelDeps): (lang: Lang) => Promise<void> {
+  const schedule = deps.schedule ?? ((run, ms) => void setTimeout(run, ms));
+  let reloading = false;
+  return async (lang) => {
+    if (lang === formLang || reloading) return;
+    reloading = true;
+    try {
+      await deps.store(lang);
+      if ((await deps.stored()) !== lang) {
+        deps.log.warn(`settings form language ${lang} was not stored; the form stays in ${formLang}`);
+        return;
+      }
+    } catch (e) {
+      deps.log.warn(`settings form language ${lang} was not stored: ${e instanceof Error ? e.message : String(e)}`);
+      return;
+    }
+    deps.log.info(`settings form language ${formLang} -> ${lang}, reloading`);
+    schedule(() => {
+      deps.reload().catch((e: unknown) => deps.log.warn(`reload for the settings form failed: ${e instanceof Error ? e.message : String(e)}`));
+    }, RELOAD_DELAY_MS);
+  };
+}

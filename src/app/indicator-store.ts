@@ -9,12 +9,12 @@ import type { LimitWindow } from "../shared/contract";
 import { parseSidebarShow, type SidebarShow } from "../shared/sidebar-show";
 import { limitPercent, limitPercentText, providerName, windowLabel } from "./format";
 import { headerView } from "./header-model";
-import { en, type Strings } from "./i18n";
+import { STRINGS, type Strings } from "./i18n";
 import { indicatorTitle, indicatorView, providerStaleAt, staleNote } from "./indicator";
 import { ringWindow, windowView } from "./model";
 import type { RingWindow } from "./ring-icon";
 import { createStore } from "./store";
-import { useHiddenProviders, useNow, useSnapshot, useStrings } from "./hooks";
+import { storedLanguage, useHiddenProviders, useNow, useRememberLanguage, useSnapshot, useStrings } from "./hooks";
 
 interface IndicatorState {
   /** C5: the worst window as its ring draws it, and the even-pace tick on that ring. */
@@ -41,7 +41,7 @@ function drawn(s: IndicatorState): string {
   ]);
 }
 
-const store = createStore<IndicatorState>({ worst: null, title: en.indicatorLabel }, (a, b) => drawn(a) === drawn(b));
+const store = createStore<IndicatorState>({ worst: null, title: STRINGS[storedLanguage()].indicatorLabel }, (a, b) => drawn(a) === drawn(b));
 
 export const getIndicatorState = store.get;
 export const setIndicatorState = store.set;
@@ -64,6 +64,8 @@ function ringsTitle(s: Strings, host: string | null, provider: string, windows: 
 /** The app overlay that feeds the store; it renders nothing. */
 export function IndicatorFeeder() {
   const s = useStrings();
+  // This overlay is always mounted, so it also remembers the language for app.tsx.
+  useRememberLanguage();
   const now = useNow();
   const hidden = useHiddenProviders();
   const style = parseSidebarShow(useSettings().values?.sidebarShow);

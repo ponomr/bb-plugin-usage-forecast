@@ -14,7 +14,7 @@ import {
 import { STRINGS, type Strings } from "./i18n";
 import { createStore } from "./store";
 import { threadIdOfPath } from "./header-model";
-import { parseLang } from "../shared/language";
+import { parseLang, type Lang } from "../shared/language";
 import { parsePercentMode } from "../shared/percent-mode";
 import { parseHeaderShow, type HeaderShow } from "../shared/header-show";
 import { parseFloatStyle, type FloatStyle } from "../shared/float-style";
@@ -311,6 +311,24 @@ export function writeStored(key: string, value: string) {
   } catch {
     // Storage can be unavailable (private mode); the state still works in memory.
   }
+}
+
+/**
+ * The `language` setting as this device saw it last. bb takes the titles of
+ * the app's registrations (app.tsx) at setup, before any setting is readable;
+ * setup reads this, so a new language reaches them on the next page load.
+ * Setup has no plugin id hook, hence the fixed key.
+ */
+export const STORED_LANGUAGE_KEY = "usage-forecast:language";
+
+export const storedLanguage = (): Lang => parseLang(readStored(STORED_LANGUAGE_KEY));
+
+/** Keeps `STORED_LANGUAGE_KEY` up to date; settings not loaded yet leave it alone. */
+export function useRememberLanguage() {
+  const value = useSettings().values?.language;
+  useEffect(() => {
+    if (value !== undefined) writeStored(STORED_LANGUAGE_KEY, parseLang(value));
+  }, [value]);
 }
 
 /** Banner expanded/collapsed, kept per device. Collapsed by default. */
