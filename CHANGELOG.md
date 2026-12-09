@@ -4,6 +4,13 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.25 — 2026-12-09
+
+### Changed
+
+- **A calmer reset-credits pill.** The pill keeps its amber outline, but its
+  text now uses the card's regular weight and colour instead of bold amber.
+
 ## 0.4.24 — 2026-12-09
 
 ### Changed
