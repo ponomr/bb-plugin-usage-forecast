@@ -5,13 +5,14 @@
 // style sends nothing more.
 
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearCardStylePress } from "../src/app/hooks";
 import { SidebarCard } from "../src/app/sidebar-card";
 import { backend, callsTo, provider, render, snapshot, win } from "./app-fixtures";
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   clearCardStylePress();
 });
 
@@ -110,5 +111,28 @@ describe("limits card style switch", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(saves.pending.map((s) => s.input.cardStyle)).toEqual(["big"]);
     expect(shown()).toBe("big");
+  });
+
+  it("an open card keeps its tallest height, so a shorter style does not move the host tabs", async () => {
+    // jsdom lays nothing out: the card's height is whatever the current style says.
+    const heights: Record<Style, number> = { rows: 283, big: 295 };
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const h = this.dataset.testid === "limits-card" ? heights[(shown() as Style | undefined) ?? "rows"] : 0;
+      return { x: 0, y: 0, width: 0, height: h, top: 0, left: 0, right: 0, bottom: h, toJSON: () => ({}) } as DOMRect;
+    });
+    const saves = deferredSaves();
+    const b = backend({ snapshot: snapshot([provider("codex", [win("Weekly limit", 40)])]), setCardStyle: saves.save });
+    await open(b);
+    const card = () => screen.getByTestId("limits-card");
+    expect(card().style.minHeight).toBe("283px");
+    fireEvent.click(option("big"));
+    expect(card().style.minHeight).toBe("295px");
+    fireEvent.click(option("rows"));
+    expect(shown()).toBe("rows");
+    expect(card().style.minHeight).toBe("295px");
+    // Opened afresh, the card is measured again.
+    cleanup();
+    await open(b);
+    expect(card().style.minHeight).toBe("283px");
   });
 });

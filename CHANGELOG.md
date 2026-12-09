@@ -4,6 +4,19 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.30 — 2026-12-09
+
+### Fixed
+
+- **The limits card no longer jumps when its style switches.** The sidebar
+  card hangs from the footer, so a style of another height moved its host
+  tabs up or down; the header card hangs from the header and moved the style
+  switch away from the pointer. An open card now keeps the tallest height it
+  has had and only grows; the action row sits at its bottom, so the spare
+  height goes above it and both the host tabs and the switch stay put. The
+  card is measured afresh on its next opening; the settings preview still
+  follows its content.
+
 ## 0.4.29 — 2026-12-09
 
 ### Changed

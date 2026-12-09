@@ -7,7 +7,7 @@
 // its short label, the note and pace in its tooltip. The plan and the other hosts of an account are the name's tooltip;
 // token sums live in the band and the CLI.
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ExperimentalSidebarFooterDisclosureProps } from "@get-bb/plugin-sdk/app";
 import type { LimitWindow } from "../shared/contract";
 import type { ResetCreditsSummary } from "../shared/codex-resets";
@@ -135,6 +135,31 @@ function ProviderSection({
   );
 }
 
+/**
+ * Keeps an open card from shrinking: its min-height follows the tallest
+ * height it has had since it opened. The sidebar card hangs from the footer
+ * and the header card from the header, so a shorter style or host would move
+ * the host tabs (sidebar) or the style switch (header) under the pointer. The
+ * card grows when it must and is measured afresh on its next opening. The
+ * action row sits at the bottom, so the spare height goes above it and the
+ * style switch stays put too. `on` false (the settings preview) lets the card
+ * follow its content.
+ */
+function useSteadyHeight(on: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const tallest = useRef(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el === null || !on) return;
+    const height = el.getBoundingClientRect().height;
+    if (height > tallest.current) {
+      tallest.current = height;
+      el.style.minHeight = `${height}px`;
+    }
+  });
+  return ref;
+}
+
 export function SidebarCard(_props: ExperimentalSidebarFooterDisclosureProps) {
   return <LimitsCard />;
 }
@@ -142,15 +167,19 @@ export function SidebarCard(_props: ExperimentalSidebarFooterDisclosureProps) {
 /**
  * The limits card of the sidebar ring and of the header limits. `onNavigate`
  * runs before the settings button leaves the page (the header closes its
- * popover); `className` replaces the size and scroll of the sidebar card.
+ * popover); `className` replaces the size and scroll of the sidebar card;
+ * `steady` false lets the card shrink (see `useSteadyHeight`).
  */
-export function LimitsCard({ onNavigate, className }: { onNavigate?: () => void; className?: string }) {
+export function LimitsCard({ onNavigate, className, steady: keep = true }: { onNavigate?: () => void; className?: string; steady?: boolean }) {
   const s = useStrings();
   const now = useNow();
   const hidden = useHiddenProviders();
   const query = useSnapshot();
   // The tab the user picked; until then, and when its host is gone, the worst window's host.
   const [picked, setPicked] = useState<string | null>(null);
+  // The style is read here too, so a style press re-renders the card and its height is measured.
+  useCardStyle();
+  const steady = useSteadyHeight(keep);
   const snapshot = query.data;
   let body: React.ReactNode;
   let polledAt: number | null = null;
@@ -215,9 +244,15 @@ export function LimitsCard({ onNavigate, className }: { onNavigate?: () => void;
     );
   }
   return (
-    <div className={cn("flex flex-col gap-1.5 px-3 py-2 text-xs leading-4", className ?? "max-h-[19rem] overflow-y-auto")} data-testid="limits-card">
+    <div
+      ref={steady}
+      className={cn("box-border flex flex-col gap-1.5 px-3 py-2 text-xs leading-4", className ?? "max-h-[19rem] overflow-y-auto")}
+      data-testid="limits-card"
+    >
       {body}
-      <CardActions polledAt={polledAt} now={now} onNavigate={onNavigate} short styleToggle />
+      <div className="mt-auto">
+        <CardActions polledAt={polledAt} now={now} onNavigate={onNavigate} short styleToggle />
+      </div>
     </div>
   );
 }
