@@ -192,10 +192,16 @@ export interface Strings {
   openSettings: string;
 
   // Codex reset credits (limits card)
-  /** "Reset credits: 2". */
-  resetCredits(count: number): string;
-  /** The row's tooltip: the next credit's title and expiry; null parts are left out. */
-  resetCreditsTitle(title: string | null, expires: string | null): string;
+  /** The pill's count: "2 resets". */
+  resetCount(count: number): string;
+  /** The pill's soonest expiry: "until Dec 13" (the date only, the time when today). */
+  resetClosest(when: string): string;
+  /** The pill's label for screen readers, opening or closing the list. */
+  resetList(open: boolean): string;
+  /** One credit in the list: what it resets. */
+  resetItemTitle(title: string | null): string;
+  /** One credit in the list: when it expires, or that it does not. */
+  resetItemExpires(when: string | null): string;
   /** The button that asks to redeem a credit. */
   resetUse: string;
   /** The question before redeeming. */
@@ -397,9 +403,12 @@ export const en: Strings = {
   refreshLimits: "Refresh limits",
   openSettings: "Plugin settings",
 
-  resetCredits: (n) => `Reset credits: ${n}`,
-  resetCreditsTitle: (title, expires) => [title, expires === null ? null : `the next expires ${expires}`].filter((x) => x !== null).join(" · "),
-  resetUse: "Use",
+  resetCount: (n) => `${n} ${n === 1 ? "reset" : "resets"}`,
+  resetClosest: (when) => `until ${when}`,
+  resetList: (open) => (open ? "Hide reset credits" : "Show reset credits"),
+  resetItemTitle: (title) => title ?? "Limit reset",
+  resetItemExpires: (when) => (when === null ? "no expiry" : `expires ${when}`),
+  resetUse: "Reset",
   resetConfirm: (n) => `Spend 1 of ${n}? It can't be undone.`,
   resetConfirmYes: "Spend",
   resetConfirmNo: "Cancel",
@@ -604,8 +613,11 @@ export const ru: Strings = {
   refreshLimits: "Обновить лимиты",
   openSettings: "Настройки плагина",
 
-  resetCredits: (n) => `Сбросы лимитов: ${n}`,
-  resetCreditsTitle: (title, expires) => [title, expires === null ? null : `ближайший сгорает ${expires}`].filter((x) => x !== null).join(" · "),
+  resetCount: (n) => `${n} ${ruPlural(n, "сброс", "сброса", "сбросов")}`,
+  resetClosest: (when) => `до ${when}`,
+  resetList: (open) => (open ? "Скрыть сбросы" : "Показать сбросы"),
+  resetItemTitle: (title) => title ?? "Сброс лимитов",
+  resetItemExpires: (when) => (when === null ? "без срока" : `до ${when}`),
   resetUse: "Сбросить",
   resetConfirm: (n) => `Потратить 1 из ${n}? Отменить нельзя.`,
   resetConfirmYes: "Потратить",
@@ -640,3 +652,12 @@ export const ru: Strings = {
 };
 
 export const STRINGS: Record<Lang, Strings> = { en, ru };
+
+/** Russian noun form for a count: 1 сброс, 2 сброса, 5 сбросов. */
+function ruPlural(n: number, one: string, few: string, many: string): string {
+  const mod100 = n % 100;
+  const mod10 = n % 10;
+  if (mod10 === 1 && mod100 !== 11) return one;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+  return many;
+}

@@ -142,7 +142,11 @@ export class CodexResets {
 
 function sameSummary(a: ResetCreditsSummary | null, b: ResetCreditsSummary | null): boolean {
   if (a === null || b === null) return a === b;
-  return a.available === b.available && a.nextExpiresAt === b.nextExpiresAt && a.title === b.title;
+  return (
+    a.available === b.available &&
+    a.credits.length === b.credits.length &&
+    a.credits.every((c, i) => c.title === b.credits[i]!.title && c.expiresAt === b.credits[i]!.expiresAt)
+  );
 }
 
 /** The connected hosts whose Codex answered `ok` in the poll: the ones worth asking for credits. */

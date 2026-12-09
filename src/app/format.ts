@@ -94,6 +94,13 @@ export function formatClock(s: Strings, at: number, now: number): string {
   return `${date.toLocaleDateString(s.locale, { day: "numeric", month: "short" })}, ${time}`;
 }
 
+/** A moment as its local time when it is today, else as its short date («Dec 12»). */
+export function formatDay(s: Strings, at: number, now: number): string {
+  const date = new Date(at);
+  if (new Date(now).toDateString() === date.toDateString()) return formatTime(s, at);
+  return date.toLocaleDateString(s.locale, { day: "numeric", month: "short" });
+}
+
 /** A run-out moment: the local time, and the short weekday when it is not today. */
 export function formatRunOut(s: Strings, at: number, now: number): { time: string; weekday: string | null } {
   const date = new Date(at);

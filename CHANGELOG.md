@@ -4,6 +4,20 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.24 — 2026-12-09
+
+### Changed
+
+- **Codex reset credits look like a control.** The limits card's plain
+  «Reset credits: 2» line is now an amber pill, «2 resets · until Dec 12»,
+  with the soonest expiry. It opens the list of credits: what each resets
+  and when it expires (up to 10 are listed). The text «Use» is now an
+  outlined **Reset** button; the confirm question and its Spend and Cancel
+  buttons are unchanged in meaning and now look like buttons too. In a
+  narrow card the Reset button moves under the pill. `bb usage-forecast
+  status --json` and `codex-reset --json` add `credits` with each credit's
+  `title` and `expiresAt`.
+
 ## 0.4.23 — 2026-12-09
 
 ### What's new

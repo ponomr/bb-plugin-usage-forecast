@@ -197,7 +197,16 @@ describe("CodexResets", () => {
   it("reads a host once per TTL, keeps the summary and invalidates on change", async () => {
     const t = setupResets({ h1: ok(2) });
     await t.resets.refresh(["h1"]);
-    expect(t.resets.summary("h1")).toEqual({ available: 2, nextExpiresAt: NOW + 24 * 3_600_000, title: "Full reset", checkedAt: NOW });
+    expect(t.resets.summary("h1")).toEqual({
+      available: 2,
+      nextExpiresAt: NOW + 24 * 3_600_000,
+      title: "Full reset",
+      credits: [
+        { title: "Full reset", expiresAt: NOW + 24 * 3_600_000 },
+        { title: "Full reset", expiresAt: NOW + 48 * 3_600_000 },
+      ],
+      checkedAt: NOW,
+    });
     expect(t.invalidations()).toBe(1);
     t.clock.advance(CREDITS_TTL_MS - MIN);
     await t.resets.refresh(["h1"]);
@@ -289,7 +298,7 @@ describe("snapshot and CLI", () => {
   });
 
   it("status shows the credits under Codex", () => {
-    const credits = { available: 2, nextExpiresAt: NOW + 24 * 3_600_000, title: "Full reset (Weekly + 5 hr)", checkedAt: NOW };
+    const credits = { available: 2, nextExpiresAt: NOW + 24 * 3_600_000, title: "Full reset (Weekly + 5 hr)", credits: [], checkedAt: NOW };
     expect(formatStatus(snap([hostOf("h1", [prov("codex", { resetCredits: credits })])]), NOW)).toContain(
       "    reset credits: 2, the next expires 2026-11-09 12:00 UTC (Full reset (Weekly + 5 hr))",
     );
@@ -310,7 +319,7 @@ describe("snapshot and CLI", () => {
     return { resets, run: (...argv: string[]) => harness.runCli(argv) };
   }
 
-  const credits = (available: number) => ({ available, nextExpiresAt: NOW + 3_600_000, title: "Full reset", checkedAt: NOW });
+  const credits = (available: number) => ({ available, nextExpiresAt: NOW + 3_600_000, title: "Full reset", credits: [], checkedAt: NOW });
 
   it("codex-reset without --yes only shows the credits", async () => {
     const t = cli(snap([hostOf("h1", [prov("codex", { resetCredits: credits(2) })])]));
