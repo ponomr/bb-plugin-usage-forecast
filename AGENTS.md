@@ -11,6 +11,9 @@ auto-compact without open clients.
 ## Layout
 
 - `server.ts` — wires storage, schedule, events, RPC contract and CLI.
+- `host.ts` — the host entry (`bb.host` in `package.json`): runs in every
+  host daemon and answers the server's calls for Codex reset credits;
+  `src/host/codex-app-server.ts` talks to a short-lived `codex app-server`.
 - `src/shared/` — RPC contract, window table, thresholds, the forecast
   (`forecast.ts`, adapted from `claude-code-usage-quota-mod`, see `NOTICE`)
   and the window's pace state with its hold (`pace.ts`), the display
@@ -19,10 +22,13 @@ auto-compact without open clients.
   and the CLI; a `sharedWith` link counts from either side), the CLI's window verdict and provider headroom
   (`headroom.ts`), the plan multiplier and its text (`plan.ts`) and the
   `hiddenProviders` setting's parser (`hidden-providers.ts`), and the token
-  totals' pure core: counting, trims, sums and number format (`tokens.ts`).
+  totals' pure core: counting, trims, sums and number format (`tokens.ts`),
+  and the host-entry contract with the parsers of Codex's reset-credit
+  answers (`codex-resets.ts`).
 - `src/server/` — poller, KV storage, auto-compact, limit push notifications
   (through the `push-notifications` plugin), the token counter with its first
-  collection (`token-counter.ts`), CLI.
+  collection (`token-counter.ts`), the per-host Codex reset credits cache and
+  redeem (`codex-resets.ts`), CLI.
 - `src/app/` — composer band (design after `claude-code-usage-quota-mod`),
   context card section, settings section with its live preview (`preview-section.tsx`), the sidebar-footer ring
   (`indicator.ts` model, `ring-icon.tsx`, `indicator-store.ts` with its
@@ -37,7 +43,13 @@ auto-compact without open clients.
 ## Critical Rules
 
 1. **Limits only through `bb.sdk.system.usageLimits`.** Never call provider
-   APIs and never read provider credentials.
+   APIs and never read provider credentials. The one exception: Codex's
+   reset credits, which bb does not report, are read and redeemed through
+   the host entry by the host's own `codex app-server` (two methods only,
+   see Host facts). Codex uses its own sign-in; the plugin reads no token
+   and drops the answer's `accountId`. A credit is redeemed only on an
+   explicit user action (card button after its confirmation, CLI `--yes`),
+   never on a schedule.
 2. **No account identifiers in logs or storage.** `usageLimits` returns
    `accountEmail` and an undocumented `accountKey`; drop both before logging
    or storing anything.
@@ -288,6 +300,28 @@ the web app, bb 0.50.1):
 - At 390 px the header row leaves the plugin about 100 px next to Downshift:
   one line «5H 4h 41m 97%  W 61%» (173 px) pushed bb's own buttons out, so
   below 40rem the pill stacks the windows in two lines at 11 px (99 px).
+
+Codex reset credits (checked 2026-12-09, bb 0.51.0, codex-cli 0.174.0 on
+the server, a two-host install):
+
+- bb reports no reset credits. `codex app-server` (JSON lines over stdio:
+  `initialize` with `clientInfo`, the `initialized` notification, then the
+  request) has `account/rateLimits/read` → `rateLimitResetCredits
+  {availableCount, credits: [{id, status, expiresAt (unix s), title, …}]}`
+  next to the limits, and `account/rateLimitResetCredit/consume
+  {idempotencyKey, creditId?}` → `outcome`: `reset`, `nothingToReset`,
+  `noCredit` or `alreadyRedeemed`. An older Codex answers -32601 (method
+  not found). The read also returns `accountId`; drop it. The schema came
+  from `codex app-server generate-json-schema --out <dir>`.
+- The server had 2 credits («Full reset (Weekly + 5 hr)», status
+  `available`); the Mac, signed in to another account, had none. A read
+  took about 1.5 s on the server and about 7.5 s on the Mac's cold start.
+  No credit was redeemed in tests: `consume` is unchecked live.
+- The host entry: `"host": "./host.ts"` in `bb`, `experimental_defineHostEntry`
+  from `@get-bb/plugin-sdk/host`; the server calls it with
+  `bb.hosts.experimental_client({contract}).call(method, input, {hostId,
+  timeoutMs})`. It reached both hosts. `bb plugin build` warns that bb ships
+  a newer SDK (0.6.216) than the pinned 0.6.132; the build still works.
 
 ## Repository and release contract
 

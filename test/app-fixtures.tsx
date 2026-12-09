@@ -5,6 +5,7 @@ import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { ComponentType } from "react";
 import {
   usageForecastContract,
+  type CodexResetResult,
   type CompactLogEntry,
   type CompactResult,
   type HostLimits,
@@ -132,17 +133,20 @@ export interface Backend {
   hideProvider: (input: { providerId: string }) => Promise<{ hiddenProviders: string[] }>;
   /** The `tokens` answer; nothing counted by default. */
   tokens: (input: TokensInput) => Promise<Tokens>;
+  /** The `codexReset` answer; a reset with one credit left by default. */
+  codexReset: (input: { hostId: string }) => Promise<CodexResetResult>;
   calls: { method: string; input: unknown }[];
   overrides: ThreadOverride[];
 }
 
-export function backend(over: Partial<Pick<Backend, "snapshot" | "thread" | "compact" | "hideProvider" | "tokens">> = {}): Backend {
+export function backend(over: Partial<Pick<Backend, "snapshot" | "thread" | "compact" | "hideProvider" | "tokens" | "codexReset">> = {}): Backend {
   return {
     snapshot: over.snapshot ?? snapshot([provider("claude-code", [win("Current session", 40)])]),
     thread: over.thread ?? threadState(),
     compact: over.compact ?? (async () => ({ ok: true, message: null, entry: null })),
     hideProvider: over.hideProvider ?? (async (input) => ({ hiddenProviders: [input.providerId] })),
     tokens: over.tokens ?? (async () => ({ thread: null, providers: [], backfillDone: true })),
+    codexReset: over.codexReset ?? (async () => ({ status: "ok", outcome: "reset", available: 1 })),
     calls: [],
     overrides: [],
   };
@@ -179,6 +183,7 @@ export function render<P extends object>(
       compact: log("compact", () => b.compact()),
       hideProvider: log("hideProvider", (input: { providerId: string }) => b.hideProvider(input)),
       tokens: log("tokens", (input: TokensInput) => b.tokens(input)),
+      codexReset: log("codexReset", (input: { hostId: string }) => b.codexReset(input)),
       setThreadOverride: log("setThreadOverride", (input: { threadId: string; override: ThreadOverride }) => {
         b.overrides.push(input.override);
         const override = normalizeOverride(input.override);

@@ -28,6 +28,8 @@ import {
   usageForecastContract,
 } from "./src/shared/contract";
 import { AutoCompactor } from "./src/server/auto-compact";
+import { CodexResets, codexHosts, HOST_CALL_TIMEOUT_MS } from "./src/server/codex-resets";
+import { codexHostContract } from "./src/shared/codex-resets";
 import { createCli } from "./src/server/cli";
 import { LimitNotifier } from "./src/server/limit-notifier";
 import { Poller, TICK_CRON } from "./src/server/poller";
@@ -237,6 +239,17 @@ export default async function plugin(bb: BbPluginApi) {
     log: bb.log,
   });
 
+  // Codex reset credits come from the host entry (`host.ts`) on each host.
+  const codexHost = bb.hosts.experimental_client({ contract: codexHostContract });
+  const resets = new CodexResets({
+    host: {
+      credits: (hostId) => codexHost.call("codexResetCredits", {}, { hostId, timeoutMs: HOST_CALL_TIMEOUT_MS }),
+      consume: (hostId, idempotencyKey) => codexHost.call("codexResetConsume", { idempotencyKey }, { hostId, timeoutMs: HOST_CALL_TIMEOUT_MS }),
+    },
+    invalidate: invalidateLimits,
+    log: bb.log,
+  });
+
   const poller = new Poller({
     usageLimits: (args) => bb.sdk.system.usageLimits(args),
     hosts: () => bb.sdk.hosts.list(),
@@ -244,7 +257,11 @@ export default async function plugin(bb: BbPluginApi) {
     storage,
     intervalMinutes: async () => (await settings()).pollIntervalMinutes,
     invalidate: invalidateLimits,
-    afterPoll: (hosts, now) => notifier.checkHosts(hosts, now),
+    afterPoll: async (hosts, now) => {
+      // Not awaited: a cold `codex app-server` must not hold up the poll.
+      void resets.refresh(codexHosts(hosts));
+      await notifier.checkHosts(hosts, now);
+    },
     log: bb.log,
   });
 
@@ -259,7 +276,7 @@ export default async function plugin(bb: BbPluginApi) {
   });
   bb.onDispose(() => counter.dispose());
 
-  const service = createService({ threads, storage, settings, poller, compactor, invalidateThread });
+  const service = createService({ threads, storage, settings, poller, compactor, invalidateThread, resets, invalidateLimits });
 
   bb.background.schedule(POLL_SCHEDULE, TICK_CRON, () => poller.tick());
 
@@ -318,6 +335,7 @@ export default async function plugin(bb: BbPluginApi) {
     hideProvider: (input) =>
       hideProvider({ read: () => settingsHandle.get(), write: (values) => settingsHandle.experimental_set(values) }, input),
     tokens: ({ threadId, dayStart, monthStart }) => counter.view(threadId ?? null, dayStart, monthStart),
+    codexReset: ({ hostId }) => service.codexReset(hostId),
   });
 
   bb.cli.register(createCli(service, Date.now, async () => (await settings()).hiddenProviders, { counter }));

@@ -10,10 +10,11 @@
 import { useState } from "react";
 import type { ExperimentalSidebarFooterDisclosureProps } from "@get-bb/plugin-sdk/app";
 import type { LimitWindow } from "../shared/contract";
+import type { ResetCreditsSummary } from "../shared/codex-resets";
 import { planText } from "../shared/plan";
 import { ResetTime, WindowBar, WindowPercent } from "./banner";
 import { formatClock, formatRunOut, limitPercent, providerName, shortWindowLabel, windowLabel } from "./format";
-import { errorText, useCardStyle, useHiddenProviders, useNow, useSnapshot, useStrings } from "./hooks";
+import { errorText, useCardStyle, useCodexReset, useHiddenProviders, useNow, useSnapshot, useStrings } from "./hooks";
 import type { Strings } from "./i18n";
 import { indicatorView, type IndicatorProvider } from "./indicator";
 import { hostStale, paceDetails, windowNote, windowView } from "./model";
@@ -86,7 +87,75 @@ function WindowBig({ window: w, now }: { window: LimitWindow; now: number }) {
   );
 }
 
-function ProviderSection({ entry, now }: { entry: IndicatorProvider; now: number }) {
+const TEXT_BUTTON =
+  "shrink-0 cursor-pointer rounded-md px-1.5 py-0.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60";
+
+/**
+ * Codex's reset credits on this host and a button that redeems one after an
+ * inline question: a credit spent cannot be returned. Shown while credits are
+ * left, and after a redeem until the card closes, for its answer.
+ */
+function ResetCreditsRow({ credits, hostId, now }: { credits: ResetCreditsSummary | undefined; hostId: string | null; now: number }) {
+  const s = useStrings();
+  const { reset, pending, message, ok } = useCodexReset();
+  const [asking, setAsking] = useState(false);
+  const available = credits?.available ?? 0;
+  if (hostId === null || (available === 0 && message === null && !pending)) return null;
+  const expires = credits?.nextExpiresAt == null ? null : formatClock(s, credits.nextExpiresAt, now);
+  const title = credits === undefined ? undefined : s.resetCreditsTitle(credits.title, expires) || undefined;
+  return (
+    <div className="flex flex-col gap-0.5" data-testid="codex-resets">
+      <span className="flex items-center gap-1">
+        <span className="min-w-0 flex-1 truncate text-muted-foreground" title={title}>
+          {asking ? s.resetConfirm(available) : s.resetCredits(available)}
+        </span>
+        {asking ? (
+          <>
+            <button
+              type="button"
+              className={cn(TEXT_BUTTON, "font-semibold")}
+              onClick={() => {
+                setAsking(false);
+                reset(hostId);
+              }}
+            >
+              {s.resetConfirmYes}
+            </button>
+            <button type="button" className={cn(TEXT_BUTTON, "text-muted-foreground")} onClick={() => setAsking(false)}>
+              {s.resetConfirmNo}
+            </button>
+          </>
+        ) : available > 0 || pending ? (
+          <button type="button" className={cn(TEXT_BUTTON, "font-medium")} disabled={pending} onClick={() => setAsking(true)}>
+            {pending ? s.resetting : s.resetUse}
+          </button>
+        ) : null}
+      </span>
+      {message === null ? null : (
+        <Toned tone={ok ? "normal" : "amber"}>
+          <span data-testid="codex-reset-result">{message}</span>
+        </Toned>
+      )}
+    </div>
+  );
+}
+
+/**
+ * `credits`: the shown host's own Codex reset credits; a provider shared
+ * across hosts may show another host's answer, and the credit is redeemed on
+ * the shown host.
+ */
+function ProviderSection({
+  entry,
+  hostId,
+  credits,
+  now,
+}: {
+  entry: IndicatorProvider;
+  hostId: string | null;
+  credits: ResetCreditsSummary | undefined;
+  now: number;
+}) {
   const s = useStrings();
   const { provider, alsoOn } = entry;
   const plan = planText(provider.planLabel, provider.planMultiplier);
@@ -113,6 +182,7 @@ function ProviderSection({ entry, now }: { entry: IndicatorProvider; now: number
           ),
         )}
       </ul>
+      {provider.providerId === "codex" ? <ResetCreditsRow credits={credits ?? provider.resetCredits} hostId={hostId} now={now} /> : null}
     </section>
   );
 }
@@ -181,7 +251,13 @@ export function LimitsCard({ onNavigate, className }: { onNavigate?: () => void;
             {stale ? <Toned tone="amber">{s.hostStale(formatClock(s, host!.polledAt!, now))}</Toned> : null}
             <div className="flex flex-col gap-1.5 [&>section+section]:border-border [&>section+section]:border-t [&>section+section]:pt-1.5">
               {shown.providers.map((entry) => (
-                <ProviderSection key={entry.provider.providerId} entry={entry} now={now} />
+                <ProviderSection
+                  key={entry.provider.providerId}
+                  entry={entry}
+                  hostId={shown.hostId}
+                  credits={host?.providers.find((p) => p.providerId === entry.provider.providerId)?.resetCredits}
+                  now={now}
+                />
               ))}
             </div>
           </section>

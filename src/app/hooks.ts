@@ -21,7 +21,7 @@ import { parseFloatStyle, type FloatStyle } from "../shared/float-style";
 import { parseCardStyle, type CardStyle } from "../shared/card-style";
 import { parseHiddenProviders } from "../shared/hidden-providers";
 import { localPeriodStarts } from "../shared/tokens";
-import { normalizeOverride, usageForecastContract, type CompactResult, type ThreadOverride } from "../shared/contract";
+import { normalizeOverride, usageForecastContract, type CodexResetResult, type CompactResult, type ThreadOverride } from "../shared/contract";
 
 const SNAPSHOT_REFETCH_MS = 60_000;
 const THREAD_ACTIVE_REFETCH_MS = 30_000;
@@ -300,6 +300,44 @@ export function useRefreshLimits(): RefreshState {
       .finally(() => setPending(false));
   }, [mutation, snapshot]);
   return { refresh, pending, error };
+}
+
+export interface CodexResetState {
+  reset: (hostId: string) => void;
+  pending: boolean;
+  /** The last redeem's words, or null. */
+  message: string | null;
+  /** True when the last redeem reset the limits. */
+  ok: boolean;
+}
+
+/** Redeems one Codex reset credit on a host; the server invalidates the limits after it. */
+export function useCodexReset(): CodexResetState {
+  const s = useStrings();
+  const mutation = experimental_useRpcMutation({ contract: usageForecastContract, method: "codexReset" });
+  const inFlight = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [answer, setAnswer] = useState<{ message: string; ok: boolean } | null>(null);
+  const reset = useCallback(
+    (hostId: string) => {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      setPending(true);
+      setAnswer(null);
+      mutation
+        .mutate({ hostId })
+        .then(
+          (result: CodexResetResult) => setAnswer({ message: s.resetResult(result), ok: result.status === "ok" && result.outcome === "reset" }),
+          (e: unknown) => setAnswer({ message: s.resetResult({ status: "error", message: errorText(e) }), ok: false }),
+        )
+        .finally(() => {
+          inFlight.current = false;
+          setPending(false);
+        });
+    },
+    [mutation, s],
+  );
+  return { reset, pending, message: answer?.message ?? null, ok: answer?.ok ?? false };
 }
 
 /** The app path of a plugin's settings page (bb 0.50: `/settings/plugins/:pluginId`). */

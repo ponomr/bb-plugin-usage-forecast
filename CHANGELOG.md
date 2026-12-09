@@ -4,8 +4,27 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
-## Unreleased
+## 0.4.23 — 2026-12-09
 
+### What's new
+
+- **Codex reset credits.** Codex can grant credits that reset its weekly
+  and 5-hour windows at once. The limits card shows the count under Codex
+  («Reset credits: 2», the tooltip names the credit and when the next one
+  expires) with a Use button; it asks «Spend 1 of 2? It can't be undone.»
+  before it redeems one and then shows Codex's answer. `bb usage-forecast
+  status` prints the count under Codex, and `bb usage-forecast codex-reset
+  [--host <id or name>] [--yes]` shows a host's credits or, with `--yes`,
+  redeems one. Credits are read per host from the host's own Codex (the
+  plugin now has a host part that runs `codex app-server` for a few seconds),
+  at most every 15 minutes and on Refresh, only on hosts where Codex reports
+  limits. Nothing is ever redeemed on its own.
+
+### Fixes
+
+- A window that resets early (after a redeemed credit, for example) is no
+  longer stored as a finished window, so it does not skew the learned
+  forecast.
 - A provider without usage access now reads «no usage access» instead of
   «not signed in». bb reports the same state for a Claude Code signed in only
   with a `claude setup-token` token: Claude works, but the token cannot read
