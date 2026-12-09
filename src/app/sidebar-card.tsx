@@ -9,7 +9,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ExperimentalSidebarFooterDisclosureProps } from "@get-bb/plugin-sdk/app";
-import type { LimitWindow } from "../shared/contract";
+import type { HostLimits, LimitWindow } from "../shared/contract";
 import type { ResetCreditsSummary } from "../shared/codex-resets";
 import { ResetCreditsRow } from "./reset-credits";
 import { planText } from "../shared/plan";
@@ -160,6 +160,12 @@ function useSteadyHeight(on: boolean) {
   return ref;
 }
 
+/** The time of the host's last good data, else its last poll. */
+function staleSince(host: HostLimits): number {
+  const measured = host.providers.filter((p) => p.windows.length > 0).map((p) => p.measuredAt).filter((t): t is number => t !== null);
+  return measured.length > 0 ? Math.max(...measured) : host.polledAt!;
+}
+
 export function SidebarCard(_props: ExperimentalSidebarFooterDisclosureProps) {
   return <LimitsCard />;
 }
@@ -225,7 +231,8 @@ export function LimitsCard({ onNavigate, className, steady: keep = true }: { onN
         ) : null}
         {shown === undefined ? null : (
           <section className="flex flex-col gap-1.5" data-host={shown.hostId ?? ""}>
-            {stale ? <Toned tone="amber">{s.hostStale(formatClock(s, host!.polledAt!, now))}</Toned> : null}
+            {stale ? <Toned tone="amber">{s.hostStale(formatClock(s, staleSince(host!), now))}</Toned> : null}
+            {host?.pollError ? <Toned tone="amber">{s.pollFailed(host.pollError)}</Toned> : null}
             <div className="flex flex-col gap-1.5 [&>section+section]:border-border [&>section+section]:border-t [&>section+section]:pt-1.5">
               {shown.providers.map((entry) => (
                 <ProviderSection

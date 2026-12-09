@@ -41,6 +41,27 @@ describe("SidebarCard", () => {
     expect(within(card().querySelector('[data-host="server"]')!).getByText("Codex")).toBeTruthy();
   });
 
+  it("UF-17: a host whose poll failed keeps its tab with stale data, its time and the error", async () => {
+    const b = backend({
+      snapshot: snapshot([], {
+        hosts: [
+          host("server", [provider("codex", [win("Weekly limit", 40)])], { primary: true }),
+          host("laptop", [provider("claude-code", [win("Current session", 70)], { status: "error", message: "spawn failed" })], {
+            pollError: "claude-code: spawn failed",
+          }),
+        ],
+      }),
+    });
+    render(SidebarCard, props, b);
+    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(2));
+    fireEvent.click(screen.getByRole("tab", { name: "laptop" }));
+    const section = card().querySelector('[data-host="laptop"]')!;
+    expect(within(section as HTMLElement).getByText("Claude Code")).toBeTruthy();
+    expect(section.textContent).toMatch(/Host unavailable, data from/);
+    expect(section.textContent).toContain("Poll failed: claude-code: spawn failed");
+    expect(screen.queryByTestId("hosts-unavailable")).toBeNull();
+  });
+
   it("big numbers: percents only, tabs and actions stay, left or used", async () => {
     const b = () =>
       backend({

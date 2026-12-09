@@ -84,7 +84,8 @@ export function indicatorView(snapshot: LimitsSnapshot | undefined, now: number,
     let bestHost = -1;
     for (const i of members) {
       const p = providersOf[i]!.find((x) => x.providerId === providerId);
-      if (p?.status !== "ok") continue;
+      // A host whose poll failed keeps its last good windows (`error` answers keep them); they show marked stale.
+      if (p === undefined || !(p.status === "ok" || (p.status === "error" && hostStale(hosts[i]!)))) continue;
       if (best === null || (p.measuredAt ?? -Infinity) > (best.measuredAt ?? -Infinity)) {
         best = p;
         bestHost = i;

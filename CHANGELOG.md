@@ -4,6 +4,17 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.33 — 2026-12-09
+
+### Fixed
+
+- **A host whose poll fails keeps its tab.** When every provider of a host
+  answered `error` (for example its daemon could not start agents), the
+  limits card skipped its stored windows and the host vanished from the tabs,
+  leaving only a «hosts unavailable» line. The tab now stays with the last
+  good data, the time it was measured («Host unavailable, data from …») and
+  the poll error.
+
 ## 0.4.32 — 2026-12-09
 
 ### Fixed
