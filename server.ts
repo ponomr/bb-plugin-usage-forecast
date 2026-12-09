@@ -196,8 +196,6 @@ export default async function plugin(bb: BbPluginApi) {
     log: bb.log,
   });
   settingsHandle.onChange((next) => void relabel(parseLang(next.language)));
-  // The first load after an upgrade, or a change made while the plugin was off.
-  void relabel(parseLang((await settingsHandle.get()).language));
 
   // `bb.sdk` is bind-gated, so it is read inside each call.
   const threads: ThreadsSdk = {
@@ -338,4 +336,8 @@ export default async function plugin(bb: BbPluginApi) {
   void counter.backfill();
   // Samples written before 0.4.16 were never read; free their storage.
   void storage.dropSamples().catch(() => {});
+  // The first load after an upgrade, or a change made while the plugin was
+  // off: the form was defined in another language. Last, so the reload never
+  // starts while this load is still registering.
+  void relabel(parseLang((await settingsHandle.get()).language));
 }
