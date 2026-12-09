@@ -4,6 +4,23 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.26 — 2026-12-09
+
+### Changed
+
+- **One look for every widget, after the header limits.** The widgets share
+  the header pill's theme colours: its border and muted fill. The floating
+  widget (panel and folded badge) now has the header's fill, made opaque
+  over the page, instead of the popover's white or black. The reset-credits
+  pill has the same border and a lighter version of the selected host tab's
+  fill. The footer ring and the auto-compact switch use the header bars'
+  green, and the switch's off state and the context bar's buffer take the
+  theme's colours instead of a blue-grey.
+- **Visible hovers.** The Reset, Spend and Cancel buttons, the Compact and
+  ask buttons in the band and the context card, the card's refresh and
+  settings buttons and the host tabs now show a hover in both themes; the
+  muted hover they had was almost invisible on the dark card.
+
 ## 0.4.25 — 2026-12-09
 
 ### Changed

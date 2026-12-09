@@ -19,7 +19,7 @@ import { pluginSettingsPath, readStored, useFloatShown, useFloatStyle, useHidden
 import type { Strings } from "./i18n";
 import { ringWindow, windowView } from "./model";
 import { Rings } from "./ring-icon";
-import { Ink } from "./ui";
+import { Ink, SURFACE_SOLID } from "./ui";
 
 /** A move shorter than this is a press, not a drag. */
 const DRAG_PX = 4;
@@ -108,9 +108,9 @@ function FloatBig({ s, provider, now }: { s: Strings; provider: ProviderLimits; 
 }
 
 const PANEL_BIG =
-  "flex flex-col items-start gap-1.5 divide-y divide-border border border-border bg-popover px-2.5 py-2 text-left text-popover-foreground shadow-lg [&>*+*]:pt-1.5";
+  `flex flex-col items-start gap-1.5 divide-y divide-border px-2.5 py-2 text-left shadow-lg ${SURFACE_SOLID} [&>*+*]:pt-1.5`;
 const PANEL_LINES =
-  "flex min-w-[120px] flex-col items-start gap-0.5 border border-border bg-popover px-2 py-1.5 text-left text-[11px] leading-tight text-popover-foreground shadow-lg";
+  `flex min-w-[120px] flex-col items-start gap-0.5 px-2 py-1.5 text-left text-[11px] leading-tight shadow-lg ${SURFACE_SOLID}`;
 /** At the window's right edge the panel has no right border and only its left corners round. */
 const EDGE_BIG = "rounded-l-xl border-r-0";
 const EDGE_LINES = "rounded-l-lg border-r-0";
@@ -204,7 +204,7 @@ function FloatWidget() {
       title={`${summary}\n${folded ? s.floatOpen : s.floatFold}`}
       className={
         folded
-          ? "flex size-11 cursor-grab items-center justify-center rounded-full border border-border bg-popover text-popover-foreground shadow-lg"
+          ? `flex size-11 cursor-grab items-center justify-center rounded-full shadow-lg ${SURFACE_SOLID}`
           : `${big ? `${PANEL_BIG} ${EDGE_BIG}` : `${PANEL_LINES} ${EDGE_LINES}`} cursor-grab`
       }
       style={{

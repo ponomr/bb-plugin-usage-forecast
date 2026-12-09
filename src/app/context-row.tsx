@@ -19,7 +19,7 @@ import { contextPercent, formatSpan, formatTokens, providerName, shortTokens } f
 import { useCompact, useNow, useSetOverride, useThreadState, type CompactState, useStrings } from "./hooks";
 import type { Strings } from "./i18n";
 import { contextView } from "./model";
-import { Ink, SegmentBar, Swatch, Toned } from "./ui";
+import { Ink, SegmentBar, SMALL_BUTTON, Swatch, Toned } from "./ui";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 
@@ -36,7 +36,7 @@ export function CompactButton({ state, compact }: { state: ThreadState | undefin
       <Button
         size="sm"
         variant="outline"
-        className="h-6 px-2 text-xs"
+        className={SMALL_BUTTON}
         disabled={state.active || compact.pending}
         onClick={compact.compact}
       >
@@ -159,7 +159,7 @@ function OverrideControl({ state }: { state: ThreadState }) {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
           />
-          <Button type="submit" size="sm" variant="outline" className="h-6 px-2 text-xs" disabled={parsed === null || pending}>
+          <Button type="submit" size="sm" variant="outline" className={SMALL_BUTTON} disabled={parsed === null || pending}>
             {s.apply}
           </Button>
         </form>

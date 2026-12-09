@@ -21,7 +21,7 @@ import { hostStale, paceDetails, windowNote, windowView } from "./model";
 import { cn } from "../../lib/utils";
 import { Button } from "../../components/ui/button";
 import { CardActions } from "./card-actions";
-import { Ink, Toned } from "./ui";
+import { CHIP, CONTROL_HOVER, Ink, SMALL_BUTTON, Toned } from "./ui";
 
 function runOutParts(s: Strings, at: number, now: number): [string, string | null] {
   const { time, weekday } = formatRunOut(s, at, now);
@@ -88,9 +88,8 @@ function WindowBig({ window: w, now }: { window: LimitWindow; now: number }) {
   );
 }
 
-/** The credits pill: an amber outline around the card's own text, so it reads as a control without shouting. */
-const PILL_CLASS =
-  "inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-full text-xs border border-[#ea8a0c]/50 bg-[#ea8a0c]/5 px-2 py-0.5 text-foreground hover:bg-[#ea8a0c]/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring dark:border-[#fbbf24]/50 dark:bg-[#fbbf24]/5 dark:hover:bg-[#fbbf24]/10";
+/** The credits pill: a chip like the selected host tab, with a lighter fill. */
+const PILL_CLASS = `inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-xs ${CHIP} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`;
 
 /**
  * Codex's reset credits on this host: a pill with the count and the soonest
@@ -133,7 +132,7 @@ function ResetCreditsRow({ credits, hostId, now }: { credits: ResetCreditsSummar
             <Button
               size="sm"
               variant="outline"
-              className="ml-auto h-6 shrink-0 px-2 text-xs"
+              className={cn("ml-auto shrink-0", SMALL_BUTTON)}
               disabled={pending}
               onClick={() => setAsking(true)}
             >
@@ -161,7 +160,7 @@ function ResetCreditsRow({ credits, hostId, now }: { credits: ResetCreditsSummar
             <Button
               size="sm"
               variant="outline"
-              className="h-6 px-2 text-xs"
+              className={SMALL_BUTTON}
               onClick={() => {
                 setAsking(false);
                 reset(hostId);
@@ -169,7 +168,7 @@ function ResetCreditsRow({ credits, hostId, now }: { credits: ResetCreditsSummar
             >
               {s.resetConfirmYes}
             </Button>
-            <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setAsking(false)}>
+            <Button size="sm" variant="ghost" className={SMALL_BUTTON} onClick={() => setAsking(false)}>
               {s.resetConfirmNo}
             </Button>
           </span>
@@ -281,7 +280,7 @@ export function LimitsCard({ onNavigate, className }: { onNavigate?: () => void;
                   aria-selected={selected}
                   className={cn(
                     "cursor-pointer rounded-md px-2 py-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                    selected ? "bg-muted font-semibold" : "text-muted-foreground",
+                    selected ? "bg-muted font-semibold" : cn("text-muted-foreground hover:text-foreground", CONTROL_HOVER),
                   )}
                   onClick={() => setPicked(group.hostId)}
                 >
