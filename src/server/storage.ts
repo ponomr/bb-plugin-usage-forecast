@@ -2,7 +2,7 @@
 // so no value comes near the host's 256 KB limit.
 
 import type { PluginKvStorage } from "@get-bb/plugin-sdk";
-import type { ClosedWindow } from "../shared/forecast";
+import { fullWindows, type ClosedWindow } from "../shared/forecast";
 import type { HeldPace } from "../shared/pace";
 import type { CompactLogEntry, ProviderLimits } from "../shared/contract";
 import { parseLang, type Lang } from "../shared/language";
@@ -33,6 +33,8 @@ export const keys = {
   hostLatest: (hostId: string) => `limits:latest:${enc(hostId)}`,
   hostWindows: (hostId: string, windowKey: string) => `limits:windows:${enc(hostId)}:${windowKey}`,
   hostIndex: "limits:hosts",
+  /** Set once the closed windows stored before 0.4.23 were checked (`dropEarlyClosedWindows`). */
+  windowsChecked: "limits:windows-checked",
   log: "autocompact:log",
   cooldown: (threadId: string) => `autocompact:cooldown:${threadId}`,
   unsupported: "autocompact:unsupported",
@@ -234,6 +236,36 @@ export class Storage {
     const kept = [...(await this.closedWindows(windowKey, scope)), closed].slice(-MAX_CLOSED_WINDOWS);
     await this.kv.set(this.windowsKey(windowKey, scope), kept);
     return kept;
+  }
+
+  /**
+   * Once per install: drops the closed windows that ended early, stored
+   * before 0.4.23 (see `fullWindows`); they drag the learned pace down.
+   * The last one is checked against the window open now, from the host's
+   * latest poll. Returns how many it dropped.
+   */
+  async dropEarlyClosedWindows(now: number): Promise<number> {
+    if ((await this.kv.get<unknown>(keys.windowsChecked)) === true) return 0;
+    const prefix = "limits:windows:";
+    let dropped = 0;
+    for (const key of await this.kv.list(prefix)) {
+      // `<provider>:<label>` on the legacy keys, `<host>:<provider>:<label>` on a host's.
+      const parts = key.slice(prefix.length).split(":");
+      if (parts.length !== 2 && parts.length !== 3) continue;
+      const list = await this.kv.get<unknown>(key);
+      if (!Array.isArray(list)) continue;
+      const [providerId, label] = parts.slice(-2).map(decodeURIComponent) as [string, string];
+      const latest = await this.latest(parts.length === 3 ? decodeURIComponent(parts[0]!) : null);
+      const open = latest.providers.find((p) => p.providerId === providerId)?.windows.find((w) => w.label === label);
+      const nextStart = open && open.resetsAt !== null && open.durationMs !== null ? open.resetsAt - open.durationMs : null;
+      const kept = fullWindows(list as ClosedWindow[], nextStart, now);
+      if (kept.length < list.length) {
+        await this.kv.set(key, kept);
+        dropped += list.length - kept.length;
+      }
+    }
+    await this.kv.set(keys.windowsChecked, true);
+    return dropped;
   }
 
   /** Null until the legacy owner is known. Entries in another shape are dropped. */

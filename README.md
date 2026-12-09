@@ -438,6 +438,10 @@ e-mail addresses in error texts are masked.
 - The learned forecast appears after the server has seen a window close
   (five hours for a session window, a week for a weekly one) and uses the last
   eight. The current-pace forecast waits until 5 % of the window has passed.
+- A window that ends before its reset time (a Codex reset credit, a reset by
+  the provider, another account signed in on the host) is not counted. The
+  history belongs to the host, so accounts used one after another on one host
+  share it.
 - A window without a known length (a label bb has not used before, no `kind`)
   has no forecast.
 - Codex reports no context breakdown, only the total.

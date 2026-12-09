@@ -267,6 +267,13 @@ export default async function plugin(bb: BbPluginApi) {
 
   const service = createService({ threads, storage, settings, poller, compactor, invalidateThread, resets, invalidateLimits });
 
+  // Before the first poll, so no poll writes a list while it is checked.
+  try {
+    const dropped = await storage.dropEarlyClosedWindows(Date.now());
+    if (dropped > 0) bb.log.info(`dropped ${dropped} closed windows that ended early`);
+  } catch (err) {
+    bb.log.warn(`closed windows check failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
   bb.background.schedule(POLL_SCHEDULE, TICK_CRON, () => poller.tick());
 
   bb.events.on("thread.active", ({ thread }) => compactor.onActive(thread.id));
