@@ -267,6 +267,35 @@ describe("indicatorView: review fixes", () => {
     expect(view.groups.map((g) => g.hostName)).toEqual(["server"]);
     expect(view.unavailable).toEqual(["laptop"]);
   });
+
+  it("UF-17: a host whose poll failed for every provider keeps its tab with the last good data, marked stale", () => {
+    const measured = NOW - 2 * HOUR_MS;
+    const view = indicatorView(
+      snap([
+        host("server", [prov("codex", [win("Weekly limit", 40, "calm")])]),
+        host("laptop", [prov("claude-code", [win("Current session", 70, "calm")], { status: "error", message: "boom", measuredAt: measured })], {
+          pollError: "claude-code: boom",
+        }),
+      ]),
+      NOW,
+    );
+    expect(view.groups.map((g) => g.hostName)).toEqual(["server", "laptop"]);
+    expect(view.unavailable).toEqual([]);
+    expect(view.worst).toMatchObject({ hostName: "laptop", usedPercent: 70, staleAt: measured });
+  });
+
+  it("UF-17: an error provider on a host whose poll did not fail stays off the card", () => {
+    const view = indicatorView(
+      snap([
+        host("server", [
+          prov("codex", [win("Weekly limit", 40, "calm")]),
+          prov("claude-code", [win("Current session", 70, "calm")], { status: "error", message: "boom" }),
+        ]),
+      ]),
+      NOW,
+    );
+    expect(view.groups[0]!.providers.map((p) => p.provider.providerId)).toEqual(["codex"]);
+  });
 });
 
 describe("indicatorView: hidden providers (UF-11)", () => {
