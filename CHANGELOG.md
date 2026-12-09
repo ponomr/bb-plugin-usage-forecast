@@ -4,6 +4,17 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.29 — 2026-12-09
+
+### Changed
+
+- **The limits card's style switch.** The one style button sat between the
+  data's age and the refresh button, and its «1» glyph read as part of the
+  age («2m 1»). It is now a two-way switch at the start of the card's last
+  row: a list for rows and tiles for big numbers, the shown style marked. A
+  press on the other segment switches at once as before; a press on the
+  shown one does nothing. The age, refresh and settings stay on the right.
+
 ## 0.4.28 — 2026-12-09
 
 ### Added

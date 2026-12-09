@@ -302,7 +302,7 @@ const hiddenProvidersSchema = z.object({ hiddenProviders: z.array(z.string()) })
 
 // --- Limits card style --------------------------------------------------------
 
-/** The style the limits card's style button saves to the `cardStyle` setting, and the setting after the write. */
+/** The style the limits card's style switch saves to the `cardStyle` setting, and the setting after the write. */
 const cardStyleSchema = z.object({ cardStyle: z.enum(CARD_STYLE) }).strict();
 export type CardStyleInput = z.infer<typeof cardStyleSchema>;
 export type HiddenProviders = z.infer<typeof hiddenProvidersSchema>;
@@ -375,7 +375,7 @@ export const usageForecastContract = defineRpcContract({
     input: hideProviderInputSchema,
     output: hiddenProvidersSchema,
   },
-  /** Saves the limits card's style; the card's style button calls it. */
+  /** Saves the limits card's style; the card's style switch calls it. */
   setCardStyle: {
     input: cardStyleSchema,
     output: cardStyleSchema,
