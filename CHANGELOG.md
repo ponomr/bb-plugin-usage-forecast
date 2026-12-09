@@ -4,6 +4,18 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.32 — 2026-12-09
+
+### Fixed
+
+- **The usual pace no longer counts windows that ended early.** Before
+  0.4.23 a window cut short by a Codex reset credit, a reset by the provider
+  or another account signed in on the host was stored as a full window. Its
+  low peak pulled the usual pace («usual pace X% (N windows)») down. On its
+  first load the plugin drops such stored windows once: a window the next one
+  started inside, or whose reset is still ahead. A switch of accounts already
+  stores nothing since 0.4.23; a test now covers it.
+
 ## 0.4.31 — 2026-12-09
 
 ### Changed

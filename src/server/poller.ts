@@ -24,7 +24,7 @@
 // of such a group are stored.
 
 import { z } from "zod";
-import { forecastWindow, isNewWindow, type ClosedWindow } from "../shared/forecast";
+import { EARLY_RESET_MARGIN_MS, forecastWindow, isNewWindow, type ClosedWindow } from "../shared/forecast";
 import { nextPace, rawPaceState } from "../shared/pace";
 import { planMultiplier } from "../shared/plan";
 import { windowDurationMs, windowKey } from "../shared/windows";
@@ -44,8 +44,6 @@ import {
 } from "./storage";
 
 export const TICK_CRON = "* * * * *";
-/** A window whose reset time is further ahead than this when it resets ended early. */
-export const EARLY_RESET_MARGIN_MS = 10 * 60_000;
 const BACKOFF_MINUTES = [5, 15] as const;
 /** Ticks fire on minute boundaries; a poll that ran a little late still counts as on time. */
 const TICK_SLACK_MS = 5_000;

@@ -66,6 +66,8 @@ export const LEARNED_WINDOWS_USED = 8;
 const MIN_ELAPSED_FRACTION = 0.05;
 /** Two resets closer than this are one window seen twice (the mod's SAME_WINDOW_MS). */
 const SAME_WINDOW_MS = 10 * 60_000;
+/** A window whose reset time is further ahead than this when it resets ended early. */
+export const EARLY_RESET_MARGIN_MS = 10 * 60_000;
 
 export function median(values: readonly number[]): number | null {
   if (values.length === 0) return null;
@@ -77,6 +79,20 @@ export function median(values: readonly number[]): number | null {
 /** Median peak of the most recent closed windows, or null with no history. */
 export function typicalPeak(closedWindows: readonly ClosedWindow[]): number | null {
   return median(closedWindows.slice(-LEARNED_WINDOWS_USED).map((w) => w.peakUsedPercent));
+}
+
+/**
+ * The closed windows that ran to their reset. Before 0.4.23 a window that
+ * ended early (a reset credit, a provider-side reset, another account signed
+ * in on the host) was stored with its planned reset: the window after it
+ * starts before that reset, or the reset is still ahead. `nextStart` is the
+ * start of the window open now, when known.
+ */
+export function fullWindows(list: readonly ClosedWindow[], nextStart: number | null, now: number): ClosedWindow[] {
+  return list.filter((w, i) => {
+    const next = i + 1 < list.length ? list[i + 1]!.startedAt : nextStart;
+    return w.resetAt <= now + EARLY_RESET_MARGIN_MS && (next === null || w.resetAt <= next + EARLY_RESET_MARGIN_MS);
+  });
 }
 
 /** True when `next` is a reset of a different window than `previous`. */
