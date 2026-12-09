@@ -195,8 +195,10 @@ in the chosen styles.
   plan name shows alone.
 - **Codex reset credits.** Codex can grant credits that reset its weekly
   and 5-hour windows at once. When a host's Codex has any, the limits card
-  shows an amber pill under Codex on that host's tab, «2 resets · until
-  Dec 12», with the soonest expiry. The pill opens the list of credits: what
+  shows a pill under Codex on that host's tab, «2 resets · until Dec 12»,
+  with the soonest expiry. The expanded band over the composer shows the
+  same pill for the thread's host: under Codex's windows in a Codex thread,
+  under Codex's line otherwise. The pill opens the list of credits: what
   each resets («Full reset (Weekly + 5 hr)») and when it expires. The Reset
   button next to it asks «Spend 1 of 2? It can't be undone.» inline, and
   only Spend redeems one (Codex picks which); the card then shows

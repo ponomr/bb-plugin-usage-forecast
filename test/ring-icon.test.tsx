@@ -29,7 +29,7 @@ describe("Ring", () => {
   });
 
   it.each([
-    ["normal", "rgb(34, 184, 86)", "rgb(74, 222, 128)"],
+    ["normal", "rgb(22, 163, 74)", "rgb(74, 222, 128)"],
     ["amber", "rgb(234, 138, 12)", "rgb(251, 191, 36)"],
     ["red", "rgb(239, 68, 68)", "rgb(248, 113, 113)"],
   ] as const)("colours the arc for the %s tone inline, in light and dark", async (tone, light, dark) => {

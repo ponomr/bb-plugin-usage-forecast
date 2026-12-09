@@ -56,6 +56,7 @@ import {
 import { formatTokenCount, type TokenPair } from "../shared/tokens";
 import { RecentCompacts } from "./settings-section";
 import { CardActions } from "./card-actions";
+import { ResetCreditsRow } from "./reset-credits";
 import { headerProviders } from "./header-model";
 import { Bar, CONTROL_HOVER, Ink, SegmentBar, SMALL_BUTTON, Switch, Toned } from "./ui";
 import { Button } from "../../components/ui/button";
@@ -284,11 +285,17 @@ function ProviderHeader({ provider, now }: { provider: ProviderLimits; now: numb
   );
 }
 
-function ProviderBlock({ provider, now }: { provider: ProviderLimits; now: number }) {
+/** Codex's reset credits on the thread's host, under Codex's windows; nothing for other providers. */
+function Credits({ provider, hostId, now }: { provider: ProviderLimits; hostId: string | null; now: number }) {
+  return provider.providerId === "codex" ? <ResetCreditsRow credits={provider.resetCredits} hostId={hostId} now={now} /> : null;
+}
+
+function ProviderBlock({ provider, hostId, now }: { provider: ProviderLimits; hostId: string | null; now: number }) {
   return (
     <section className="flex flex-col gap-1" data-provider={provider.providerId}>
       <ProviderHeader provider={provider} now={now} />
       {provider.windows.length === 0 ? null : <WindowList provider={provider} now={now} />}
+      <Credits provider={provider} hostId={hostId} now={now} />
     </section>
   );
 }
@@ -317,8 +324,11 @@ function Disclosure({ summary, children, ...rest }: { summary: ReactNode; childr
 }
 
 /** Another provider: its name and each window's percent on one line, the full windows on tap. */
-/** `canHide` is false for the thread's own provider, which the band always shows. */
-function OtherProvider({ provider, now, canHide }: { provider: ProviderLimits; now: number; canHide: boolean }) {
+/**
+ * `canHide` is false for the thread's own provider, which the band always shows.
+ * Codex's reset credits stay in view under the line, outside the closed windows.
+ */
+function OtherProvider({ provider, hostId, now, canHide }: { provider: ProviderLimits; hostId: string | null; now: number; canHide: boolean }) {
   const s = useStrings();
   const summary = (
     <span className="flex flex-wrap items-baseline gap-x-2">
@@ -332,20 +342,31 @@ function OtherProvider({ provider, now, canHide }: { provider: ProviderLimits; n
     </span>
   );
   const hide = canHide ? <HideButton providerId={provider.providerId} /> : null;
+  const credits = (
+    <div className="pl-4 empty:hidden">
+      <Credits provider={provider} hostId={hostId} now={now} />
+    </div>
+  );
   if (provider.windows.length === 0) {
     // Nothing to open: the button sits on the line, outside any other button.
     return (
-      <section data-provider={provider.providerId} className="flex flex-wrap items-baseline gap-x-2 pl-4">
-        {summary}
-        {hide}
-      </section>
+      <>
+        <section data-provider={provider.providerId} className="flex flex-wrap items-baseline gap-x-2 pl-4">
+          {summary}
+          {hide}
+        </section>
+        {credits}
+      </>
     );
   }
   return (
-    <Disclosure summary={summary} data-provider={provider.providerId}>
-      <WindowList provider={provider} now={now} />
-      {hide}
-    </Disclosure>
+    <>
+      <Disclosure summary={summary} data-provider={provider.providerId}>
+        <WindowList provider={provider} now={now} />
+        {hide}
+      </Disclosure>
+      {credits}
+    </>
   );
 }
 
@@ -519,7 +540,7 @@ function Band() {
           <div className="flex flex-wrap gap-4">
             {primary === null ? null : (
               <div className="min-w-[14rem] flex-1">
-                <ProviderBlock provider={primary} now={now} />
+                <ProviderBlock provider={primary} hostId={ownHost?.hostId ?? null} now={now} />
               </div>
             )}
             {state === undefined ? null : (
@@ -531,7 +552,7 @@ function Band() {
           {view.kind === "limits" && view.others.length > 0 ? (
             <div className="flex flex-col gap-1">
               {view.others.map((p) => (
-                <OtherProvider key={p.providerId} provider={p} now={now} canHide={p.providerId !== (state?.providerId ?? null)} />
+                <OtherProvider key={p.providerId} provider={p} hostId={ownHost?.hostId ?? null} now={now} canHide={p.providerId !== (state?.providerId ?? null)} />
               ))}
             </div>
           ) : null}

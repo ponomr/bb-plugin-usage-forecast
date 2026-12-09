@@ -4,6 +4,22 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.27 — 2026-12-09
+
+### Added
+
+- **Codex reset credits in the band.** The expanded band over the composer
+  shows the reset-credits pill of the thread's host, with its list and the
+  Reset button, as the limits card does: under Codex's windows in a Codex
+  thread, under Codex's line in any other thread. Reset redeems on the
+  thread's host after the same inline question.
+
+### Changed
+
+- **The footer ring's light green is the darker text green again**
+  (#16a34a instead of the header bars' #22b856). A thin arc needs more
+  contrast than a filled bar: 3.3:1 on white instead of 2.6:1.
+
 ## 0.4.26 — 2026-12-09
 
 ### Changed

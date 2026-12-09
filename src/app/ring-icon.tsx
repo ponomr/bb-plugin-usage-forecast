@@ -25,11 +25,18 @@ const VIEW = 26;
 const C = VIEW / 2;
 
 /**
- * The tones as colours, light and dark (TONE_HEX, as the header's bars). The
- * icon renders outside the plugin's slot, where the plugin's scoped CSS (and
- * so its tone classes) does not reach, so the arcs carry the colour inline.
+ * The tones as colours, light and dark: TONE_HEX, as the header's bars,
+ * except the light normal green. A thin arc needs more contrast than a
+ * filled bar, so it keeps the darker text green (#16a34a, 3.3:1 on white).
+ * The icon renders outside the plugin's slot, where the plugin's scoped CSS
+ * (and so its tone classes) does not reach, so the arcs carry the colour
+ * inline.
  */
-const TONE_COLOR: Record<Tone, [light: string, dark: string] | null> = { muted: null, ...TONE_HEX };
+const TONE_COLOR: Record<Tone, [light: string, dark: string] | null> = {
+  muted: null,
+  ...TONE_HEX,
+  normal: ["#16a34a", TONE_HEX.normal[1]],
+};
 
 function subscribeTheme(onChange: () => void): () => void {
   if (typeof MutationObserver === "undefined" || typeof document === "undefined") return () => {};

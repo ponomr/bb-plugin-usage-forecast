@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-usage-forecast",
-  "version": "0.4.26",
+  "version": "0.4.27",
   "description": "Usage limits of every provider with a forecast to the reset: in the page header, the sidebar, above the composer and in a floating widget; the thread context fill, Compact and auto-compact.",
   "private": true,
   "type": "module",
