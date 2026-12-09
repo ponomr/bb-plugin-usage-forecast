@@ -2,7 +2,8 @@
 // the same service, so a change made from the CLI invalidates open pages too.
 
 import { isInheritOverride, normalizeOverride, type LimitsSnapshot, type ThreadOverride, type ThreadState, type CompactResult } from "../shared/contract";
-import type { HiddenProviders, HideProviderInput } from "../shared/contract";
+import type { CardStyleInput, HiddenProviders, HideProviderInput } from "../shared/contract";
+import { parseCardStyle, type CardStyle } from "../shared/card-style";
 import { joinHiddenProviders, parseHiddenProviders } from "../shared/hidden-providers";
 import type { CodexResetResult } from "../shared/contract";
 import type { AutoCompactor } from "./auto-compact";
@@ -106,4 +107,17 @@ export async function hideProvider(settings: HiddenWriter, input: HideProviderIn
   if (id === undefined || current.includes(id)) return { hiddenProviders: current };
   const next = await settings.write({ hiddenProviders: joinHiddenProviders([...current, id]) });
   return { hiddenProviders: parseHiddenProviders(next.hiddenProviders) };
+}
+
+/**
+ * RPC `setCardStyle`: writes the `cardStyle` setting and answers with the
+ * parsed value after the write. The settings' onChange invalidates the open
+ * pages, the plugin's settings form included.
+ */
+export async function setCardStyle(
+  write: (values: { cardStyle: CardStyle }) => Promise<Record<string, unknown>>,
+  input: CardStyleInput,
+): Promise<CardStyleInput> {
+  const next = await write({ cardStyle: input.cardStyle });
+  return { cardStyle: parseCardStyle(next.cardStyle) };
 }

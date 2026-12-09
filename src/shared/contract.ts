@@ -6,6 +6,7 @@ import { defineRpcContract } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { PACE_STATES } from "./pace";
 import { resetCreditsSummarySchema } from "./codex-resets";
+import { CARD_STYLE } from "./card-style";
 
 export const LIMITS_TAG = "limits";
 export const threadTag = (threadId: string) => `thread:${threadId}`;
@@ -298,6 +299,12 @@ export type HideProviderInput = z.infer<typeof hideProviderInputSchema>;
 
 /** The parsed `hiddenProviders` setting after the write. */
 const hiddenProvidersSchema = z.object({ hiddenProviders: z.array(z.string()) });
+
+// --- Limits card style --------------------------------------------------------
+
+/** The style the limits card's style button saves to the `cardStyle` setting, and the setting after the write. */
+const cardStyleSchema = z.object({ cardStyle: z.enum(CARD_STYLE) }).strict();
+export type CardStyleInput = z.infer<typeof cardStyleSchema>;
 export type HiddenProviders = z.infer<typeof hiddenProvidersSchema>;
 
 // --- Token totals ------------------------------------------------------------
@@ -367,6 +374,11 @@ export const usageForecastContract = defineRpcContract({
   hideProvider: {
     input: hideProviderInputSchema,
     output: hiddenProvidersSchema,
+  },
+  /** Saves the limits card's style; the card's style button calls it. */
+  setCardStyle: {
+    input: cardStyleSchema,
+    output: cardStyleSchema,
   },
   tokens: {
     input: tokensInputSchema,

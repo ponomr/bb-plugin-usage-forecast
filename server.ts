@@ -33,7 +33,7 @@ import { codexHostContract } from "./src/shared/codex-resets";
 import { createCli } from "./src/server/cli";
 import { LimitNotifier } from "./src/server/limit-notifier";
 import { Poller, TICK_CRON } from "./src/server/poller";
-import { createService, hideProvider } from "./src/server/rpc";
+import { createService, hideProvider, setCardStyle } from "./src/server/rpc";
 import { Storage } from "./src/server/storage";
 import { TokenCounter } from "./src/server/token-counter";
 import { parseSettings, type ThreadsSdk } from "./src/server/threads";
@@ -334,6 +334,7 @@ export default async function plugin(bb: BbPluginApi) {
     setThreadOverride: ({ threadId, override }) => service.setThreadOverride(threadId, override),
     hideProvider: (input) =>
       hideProvider({ read: () => settingsHandle.get(), write: (values) => settingsHandle.experimental_set(values) }, input),
+    setCardStyle: (input) => setCardStyle((values) => settingsHandle.experimental_set(values), input),
     tokens: ({ threadId, dayStart, monthStart }) => counter.view(threadId ?? null, dayStart, monthStart),
     codexReset: ({ hostId }) => service.codexReset(hostId),
   });

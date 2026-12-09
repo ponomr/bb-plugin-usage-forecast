@@ -190,6 +190,10 @@ export interface Strings {
   refreshLimits: string;
   /** The card's button that opens the plugin settings. */
   openSettings: string;
+  /** The limits card's style button, by the style it switches to. */
+  cardStyleTo: { rows: string; big: string };
+  /** Under the limits card's actions when its style did not save. */
+  cardStyleFailed: string;
 
   // Codex reset credits (limits card)
   /** The pill's count: "2 resets". */
@@ -402,6 +406,8 @@ export const en: Strings = {
   refreshing: "Refreshing…",
   refreshLimits: "Refresh limits",
   openSettings: "Plugin settings",
+  cardStyleTo: { rows: "Show rows", big: "Show big numbers" },
+  cardStyleFailed: "Could not save the card style; it is back as it was.",
 
   resetCount: (n) => `${n} ${n === 1 ? "reset" : "resets"}`,
   resetClosest: (when) => `until ${when}`,
@@ -612,6 +618,8 @@ export const ru: Strings = {
   refreshing: "Обновляю…",
   refreshLimits: "Обновить лимиты",
   openSettings: "Настройки плагина",
+  cardStyleTo: { rows: "Показать строками", big: "Показать крупными цифрами" },
+  cardStyleFailed: "Не удалось сохранить вид карточки, он вернулся к прежнему.",
 
   resetCount: (n) => `${n} ${ruPlural(n, "сброс", "сброса", "сбросов")}`,
   resetClosest: (when) => `до ${when}`,

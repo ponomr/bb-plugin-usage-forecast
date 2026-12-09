@@ -4,6 +4,20 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.28 — 2026-12-09
+
+### Added
+
+- **A style button in the limits card.** The sidebar and header cards have
+  a button next to refresh that switches them between rows and big numbers.
+  The card changes at the press, before the server answers; bb's own
+  settings form waits for the save, so on a slow connection the card stayed
+  as it was for seconds. The button saves the «Limits card style» setting
+  through the plugin's new `setCardStyle` RPC, so the settings form follows.
+  A failed save brings the card back and says so («Could not save the card
+  style»), where bb's form kept showing a value that was not saved. Saves
+  run one at a time, so a slow first save cannot land after a later one.
+
 ## 0.4.27 — 2026-12-09
 
 ### Added

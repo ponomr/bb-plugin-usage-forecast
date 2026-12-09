@@ -229,6 +229,15 @@ describe("plugin wiring", () => {
     expect(await harness.callRpc("hideProvider", { providerId: "codex" })).toEqual({ hiddenProviders: ["codex", "nope", "acp-opencode"] });
   });
 
+  it("setCardStyle writes the setting, answers with it and invalidates; anything but rows or big is rejected", async () => {
+    const { harness, invalidations } = await load({ cardStyle: "rows" } as never);
+    expect(await harness.callRpc("setCardStyle", { cardStyle: "big" })).toEqual({ cardStyle: "big" });
+    expect(invalidations()).toContainEqual(null);
+    expect(await harness.callRpc("setCardStyle", { cardStyle: "rows" })).toEqual({ cardStyle: "rows" });
+    await expect(harness.callRpc("setCardStyle", { cardStyle: "lines" })).rejects.toThrow();
+    await expect(harness.callRpc("setCardStyle", { cardStyle: "big", extra: 1 })).rejects.toThrow();
+  });
+
   it("hideProvider starts the setting when it is empty and rejects an empty or a list id", async () => {
     const { harness } = await load();
     await expect(harness.callRpc("hideProvider", { providerId: "" })).rejects.toThrow();
