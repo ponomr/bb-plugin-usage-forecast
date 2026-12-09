@@ -66,9 +66,90 @@ export function useFloatStyle(): FloatStyle {
   return parseFloatStyle(useSettings().values?.floatStyle);
 }
 
-/** The `cardStyle` setting; rows until the settings load. */
+// A press on the card's style button redraws every limits card at once,
+// before the settings follow the save; bb's own settings form waits for the
+// server. The pressed style stays while its saves run and until the setting
+// leaves the value it had at the press (the save landed, or another window
+// changed it). A failed save brings the setting's style back with a note.
+// Saves run one at a time, so a slow first one cannot land after a later one.
+
+/** `from`: the setting at the press; `saving`: a save of this press is running or queued. */
+type StylePress = { style: CardStyle; from: CardStyle; saving: boolean };
+
+const stylePress = createStore<StylePress | null>(
+  null,
+  (a, b) => a === b || (a !== null && b !== null && a.style === b.style && a.from === b.from && a.saving === b.saving),
+);
+/** True after a failed save, until the next press or STYLE_ERROR_MS. */
+const styleFailed = createStore(false);
+const STYLE_ERROR_MS = 8_000;
+let styleErrorTimer: ReturnType<typeof setTimeout> | undefined;
+/** The save running now, and the style the last press wants after it. */
+let styleSending = false;
+let styleQueued: CardStyle | null = null;
+
+/** Drops a pressed style and its note; for tests, whose renders share this module. */
+export function clearCardStylePress() {
+  stylePress.set(null);
+  styleFailed.set(false);
+  clearTimeout(styleErrorTimer);
+  styleSending = false;
+  styleQueued = null;
+}
+
+function sendCardStyle(send: (style: CardStyle) => Promise<unknown>, style: CardStyle) {
+  styleSending = true;
+  send(style).then(
+    () => {
+      styleSending = false;
+      const queued = styleQueued;
+      styleQueued = null;
+      if (queued !== null && queued !== style) return sendCardStyle(send, queued);
+      const press = stylePress.get();
+      if (press !== null) stylePress.set({ ...press, saving: false });
+    },
+    () => {
+      styleSending = false;
+      styleQueued = null;
+      stylePress.set(null);
+      styleFailed.set(true);
+      clearTimeout(styleErrorTimer);
+      styleErrorTimer = setTimeout(() => styleFailed.set(false), STYLE_ERROR_MS);
+    },
+  );
+}
+
+/** The `cardStyle` setting, or the style just pressed; rows until the settings load. */
 export function useCardStyle(): CardStyle {
-  return parseCardStyle(useSettings().values?.cardStyle);
+  const setting = parseCardStyle(useSettings().values?.cardStyle);
+  const press = useSyncExternalStore(stylePress.subscribe, stylePress.get, stylePress.get);
+  const settled = press !== null && !press.saving && setting !== press.from;
+  useEffect(() => {
+    if (settled) stylePress.set(null);
+  }, [settled]);
+  return press === null || settled ? setting : press.style;
+}
+
+/** True for a while after the card's style failed to save. */
+export function useCardStyleFailed(): boolean {
+  return useSyncExternalStore(styleFailed.subscribe, styleFailed.get, styleFailed.get);
+}
+
+/** The card's style button: the shown style and a toggle that applies at once. */
+export function useCardStyleToggle(): { style: CardStyle; toggle: () => void } {
+  const style = useCardStyle();
+  const setting = parseCardStyle(useSettings().values?.cardStyle);
+  const mutation = experimental_useRpcMutation({ contract: usageForecastContract, method: "setCardStyle" });
+  const toggle = useCallback(() => {
+    const next: CardStyle = style === "big" ? "rows" : "big";
+    clearTimeout(styleErrorTimer);
+    styleFailed.set(false);
+    const press = stylePress.get();
+    stylePress.set({ style: next, from: press?.saving ? press.from : setting, saving: true });
+    if (styleSending) styleQueued = next;
+    else sendCardStyle((cardStyle) => mutation.mutate({ cardStyle }), next);
+  }, [style, setting, mutation]);
+  return { style, toggle };
 }
 
 /** The `showBand` setting; on until the settings load and unless it is switched off. */

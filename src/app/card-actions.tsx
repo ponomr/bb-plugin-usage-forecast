@@ -1,9 +1,10 @@
 // The last row of every expanded limits card: when the limits were polled,
-// a button that polls them now and one that opens the plugin's settings.
+// a button that polls them now and one that opens the plugin's settings. The
+// limits card adds a button that switches its style at once (`styleToggle`).
 
 import type { ReactNode } from "react";
 import { formatAgo, formatSpan } from "./format";
-import { useOpenSettings, useRefreshLimits, useStrings } from "./hooks";
+import { useCardStyleFailed, useCardStyleToggle, useOpenSettings, useRefreshLimits, useStrings } from "./hooks";
 import { CONTROL_HOVER, Toned } from "./ui";
 import { cn } from "../../lib/utils";
 
@@ -18,6 +19,43 @@ function RefreshIcon({ spinning }: { spinning: boolean }) {
   );
 }
 
+/** Three bars: the rows style. */
+function RowsIcon() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className={ICON} aria-hidden data-icon="rows">
+      <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />
+    </svg>
+  );
+}
+
+/** A large digit over a short line: the big-numbers style. */
+function BigIcon() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={ICON} aria-hidden data-icon="big">
+      <path d="M5 4.5l2.5-2v8.5M5 11h5" />
+      <path d="M10.5 14h3" />
+    </svg>
+  );
+}
+
+/** Switches the limits card between rows and big numbers; the icon shows the style it switches to. */
+function StyleToggle() {
+  const s = useStrings();
+  const { style, toggle } = useCardStyleToggle();
+  const next = style === "big" ? "rows" : "big";
+  return (
+    <IconButton label={s.cardStyleTo[next]} onClick={toggle} testId="card-style-toggle">
+      {next === "rows" ? <RowsIcon /> : <BigIcon />}
+    </IconButton>
+  );
+}
+
+/** Shown under the actions after a failed style save. */
+function StyleError() {
+  const s = useStrings();
+  return useCardStyleFailed() ? <Toned tone="red">{s.cardStyleFailed}</Toned> : null;
+}
+
 /** An eight-toothed cog with a hole: the usual settings sign. */
 function GearIcon() {
   return (
@@ -28,10 +66,23 @@ function GearIcon() {
   );
 }
 
-function IconButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+function IconButton({
+  label,
+  onClick,
+  disabled,
+  testId,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  testId?: string;
+  children: ReactNode;
+}) {
   return (
     <button
       type="button"
+      data-testid={testId}
       title={label}
       aria-label={label}
       disabled={disabled}
@@ -52,12 +103,14 @@ export function CardActions({
   now,
   onNavigate,
   short = false,
+  styleToggle = false,
   children,
 }: {
   polledAt: number | null;
   now: number;
   onNavigate?: () => void;
   short?: boolean;
+  styleToggle?: boolean;
   children?: ReactNode;
 }) {
   const s = useStrings();
@@ -75,6 +128,7 @@ export function CardActions({
         >
           {text}
         </span>
+        {styleToggle ? <StyleToggle /> : null}
         <IconButton label={s.refreshLimits} onClick={refresh} disabled={pending}>
           <RefreshIcon spinning={pending} />
         </IconButton>
@@ -90,6 +144,7 @@ export function CardActions({
         {children}
       </div>
       {error === null ? null : <Toned tone="red">{error}</Toned>}
+      {styleToggle ? <StyleError /> : null}
     </div>
   );
 }

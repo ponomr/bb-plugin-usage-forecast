@@ -3,7 +3,7 @@
 // of the ring's worst window. Compact (к1): one line per window (label, bar,
 // percent, time to reset); the forecast is the bar's colour, its words are the
 // row's tooltip, and only a window that runs out before its reset names the
-// time. Big numbers (`cardStyle`): each window's percent in large type over
+// time. Big numbers (`cardStyle`, or the style button in the action row): each window's percent in large type over
 // its short label, the note and pace in its tooltip. The plan and the other hosts of an account are the name's tooltip;
 // token sums live in the band and the CLI.
 
@@ -217,7 +217,7 @@ export function LimitsCard({ onNavigate, className }: { onNavigate?: () => void;
   return (
     <div className={cn("flex flex-col gap-1.5 px-3 py-2 text-xs leading-4", className ?? "max-h-[19rem] overflow-y-auto")} data-testid="limits-card">
       {body}
-      <CardActions polledAt={polledAt} now={now} onNavigate={onNavigate} short />
+      <CardActions polledAt={polledAt} now={now} onNavigate={onNavigate} short styleToggle />
     </div>
   );
 }

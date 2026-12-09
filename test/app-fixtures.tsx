@@ -135,11 +135,13 @@ export interface Backend {
   tokens: (input: TokensInput) => Promise<Tokens>;
   /** The `codexReset` answer; a reset with one credit left by default. */
   codexReset: (input: { hostId: string }) => Promise<CodexResetResult>;
+  /** The `setCardStyle` answer; echoes the input by default. */
+  setCardStyle: (input: { cardStyle: "rows" | "big" }) => Promise<{ cardStyle: "rows" | "big" }>;
   calls: { method: string; input: unknown }[];
   overrides: ThreadOverride[];
 }
 
-export function backend(over: Partial<Pick<Backend, "snapshot" | "thread" | "compact" | "hideProvider" | "tokens" | "codexReset">> = {}): Backend {
+export function backend(over: Partial<Pick<Backend, "snapshot" | "thread" | "compact" | "hideProvider" | "tokens" | "codexReset" | "setCardStyle">> = {}): Backend {
   return {
     snapshot: over.snapshot ?? snapshot([provider("claude-code", [win("Current session", 40)])]),
     thread: over.thread ?? threadState(),
@@ -147,6 +149,7 @@ export function backend(over: Partial<Pick<Backend, "snapshot" | "thread" | "com
     hideProvider: over.hideProvider ?? (async (input) => ({ hiddenProviders: [input.providerId] })),
     tokens: over.tokens ?? (async () => ({ thread: null, providers: [], backfillDone: true })),
     codexReset: over.codexReset ?? (async () => ({ status: "ok", outcome: "reset", available: 1 })),
+    setCardStyle: over.setCardStyle ?? (async (input) => input),
     calls: [],
     overrides: [],
   };
@@ -184,6 +187,7 @@ export function render<P extends object>(
       hideProvider: log("hideProvider", (input: { providerId: string }) => b.hideProvider(input)),
       tokens: log("tokens", (input: TokensInput) => b.tokens(input)),
       codexReset: log("codexReset", (input: { hostId: string }) => b.codexReset(input)),
+      setCardStyle: log("setCardStyle", (input: { cardStyle: "rows" | "big" }) => b.setCardStyle(input)),
       setThreadOverride: log("setThreadOverride", (input: { threadId: string; override: ThreadOverride }) => {
         b.overrides.push(input.override);
         const override = normalizeOverride(input.override);

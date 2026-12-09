@@ -156,7 +156,10 @@ in the chosen styles.
   («● 97%»).
 - **Refresh and settings in every card.** The expanded band, the sidebar
   card and the header card end with the time of the last poll, a button that
-  polls the limits now and a button that opens the plugin's settings.
+  polls the limits now and a button that opens the plugin's settings. The
+  sidebar and header cards also have a style button that switches them
+  between rows and big numbers at once and saves the «Limits card style»
+  setting; if the save fails, the card goes back and says so.
 - **Rings in the sidebar footer.** Next to bb's own footer buttons, a 26 px
   icon by the «Sidebar icon» setting. Two rings (the default): the 5-hour
   window outside and the weekly one inside, of the provider of the worst
@@ -286,7 +289,7 @@ in the styles chosen above.
 | Band above the composer | on | on (Auto), off | The limits and context band above the message field. On: one row of bars while all is calm; the headline, the switch and Compact appear when a window runs out or hits its limit, or the context passes 80%. Off: the band and its Compact button are gone; the context card, the sidebar ring, pushes and auto-compact work as before |
 | Floating widget | off | on, off | A panel at the right edge of the window; a press folds it into a round badge with two rings; drag it up or down. The place and the fold are kept per device |
 | Floating widget style | Big numbers | Big numbers, Lines | Big numbers: per provider a small name over the two percents in large type. Lines: one line per provider with its 5-hour and weekly percents |
-| Limits card style | Rows | Rows, Big numbers | The card the sidebar icon and the header limits open. Rows: one line per window with bar, percent and the time to reset. Big numbers: each window's percent in large type over its label; host tabs, provider names and the refresh and settings buttons stay |
+| Limits card style | Rows | Rows, Big numbers | The card the sidebar icon and the header limits open; its style button switches this too. Rows: one line per window with bar, percent and the time to reset. Big numbers: each window's percent in large type over its label; host tabs, provider names and the refresh and settings buttons stay |
 | LIMITS · Push notifications | on | — | Push through the `push-notifications` plugin when a limit window reaches the threshold below, and again when it runs out |
 | Push at, % used | 90 | 50–100 | Share of a limit window used that sends the push, in either percent mode |
 | Check every, min | 2 | 1–10 | How often the server asks bb for limits |
