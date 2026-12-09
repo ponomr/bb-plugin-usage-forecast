@@ -8,6 +8,7 @@ import {
   threadIdSchema,
   THRESHOLD_MAX_PERCENT,
   THRESHOLD_MIN_PERCENT,
+  type CodexResetResult,
   type CompactLogEntry,
   type HostLimits,
   type LimitsSnapshot,
@@ -26,6 +27,8 @@ import { headroomReport, windowVerdict, type HeadroomEntry, type HeadroomReport 
 import { formatTokenCount, localPeriodStarts, type TokenPair } from "../shared/tokens";
 import { providerCompactsAtPercent } from "./threads";
 import type { Service } from "./rpc";
+import { CODEX_PROVIDER_ID } from "./codex-resets";
+import type { ResetCreditsSummary } from "../shared/codex-resets";
 import type { TokenCounter, TokenThreadRow, TokenView } from "./token-counter";
 
 const STATUS_WORDS: Record<ProviderLimits["status"], string> = {
@@ -126,6 +129,49 @@ function formatProvider(lines: string[], p: ProviderLimits, now: number, on: str
     lines.push(`    last good data from ${formatTime(p.measuredAt)}`);
   }
   for (const w of p.windows) lines.push(formatWindow(w, now));
+  if (p.resetCredits) lines.push(`    ${formatCredits(p.resetCredits)}`);
+}
+
+/** "reset credits: 2, the next expires 2026-12-12 10:00 UTC (Full reset (Weekly + 5 hr))". */
+export function formatCredits(c: ResetCreditsSummary): string {
+  if (c.available === 0) return "reset credits: none";
+  const expiry = c.nextExpiresAt === null ? "" : `, the next expires ${formatTime(c.nextExpiresAt)}`;
+  const title = c.title === null ? "" : ` (${c.title})`;
+  return `reset credits: ${c.available}${expiry}${title}`;
+}
+
+/** The words for a redeem's answer. */
+export function formatResetResult(r: CodexResetResult, host: string): string {
+  switch (r.status) {
+    case "not_installed":
+      return `Codex is not installed on ${host}.`;
+    case "unsupported":
+      return `Codex on ${host} does not support reset credits; update Codex.`;
+    case "error":
+      return `Reset failed on ${host}: ${r.message}`;
+    case "ok": {
+      const left = r.available === null ? "" : ` Credits left: ${r.available}.`;
+      if (r.outcome === "reset") return `Codex limits reset on ${host}.${left}`;
+      if (r.outcome === "nothingToReset") return `Codex reports nothing to reset on ${host}.${left}`;
+      if (r.outcome === "noCredit") return `No reset credit is available on ${host}.`;
+      if (r.outcome === "alreadyRedeemed") return `The credit was already redeemed.${left}`;
+      return `Codex answered "${r.outcome}".${left}`;
+    }
+  }
+}
+
+/** The host `codex-reset` acts on: `--host`, else the only host with Codex. */
+function codexResetHost(s: LimitsSnapshot, host: string | undefined): HostLimits {
+  const withCodex = s.hosts.filter((h) => h.hostId !== null && h.providers.some((p) => p.providerId === CODEX_PROVIDER_ID && p.status === "ok"));
+  if (host !== undefined) {
+    const id = headroomHost(s, host);
+    const found = s.hosts.find((h) => h.hostId === id);
+    if (found === undefined || found.hostId === null) throw new PluginCliError(`Unknown host "${host}"`, { code: "not_found" });
+    return found;
+  }
+  if (withCodex.length === 1) return withCodex[0]!;
+  if (withCodex.length === 0) throw new PluginCliError("No connected host has Codex signed in", { code: "not_found" });
+  throw new PluginCliError(`Codex runs on several hosts; give --host (${withCodex.map(hostName).join(", ")})`, { code: "invalid" });
 }
 
 /** `hidden`: the parsed `hiddenProviders` setting; those providers get the mark `[hidden]`. */
@@ -455,6 +501,33 @@ export function createCli(
               },
             }),
           }),
+      "codex-reset": cliCommand({
+        summary: "Show Codex reset credits, or redeem one with --yes",
+        description:
+          "Codex grants credits that reset its weekly and 5-hour windows at once. Without --yes this shows the host's credits; with --yes it redeems one. A redeemed credit cannot be returned.",
+        options: {
+          ...json,
+          host: { type: "string", description: "The host whose Codex to reset (id or name); needed with several" },
+          yes: { type: "boolean", description: "Redeem one credit now" },
+        },
+        async run({ options }) {
+          const snapshot = await service.snapshot();
+          const host = codexResetHost(snapshot, options.host);
+          const name = hostName(host);
+          const credits = host.providers.find((p) => p.providerId === CODEX_PROVIDER_ID)?.resetCredits ?? null;
+          if (!options.yes) {
+            if (options.json) return { exitCode: 0, stdout: JSON.stringify({ hostId: host.hostId, resetCredits: credits }, null, 2) };
+            const line = credits === null ? "reset credits: not read yet" : formatCredits(credits);
+            const hint = credits !== null && credits.available > 0 ? "\nRun with --yes to redeem one; it cannot be undone." : "";
+            return { exitCode: 0, stdout: `Codex on ${name}: ${line}${hint}` };
+          }
+          if (credits !== null && credits.available === 0) throw new PluginCliError(`No Codex reset credits on ${name}`, { code: "not_found" });
+          const result = await service.codexReset(host.hostId!);
+          if (options.json) return { exitCode: result.status === "ok" ? 0 : 1, stdout: JSON.stringify(result, null, 2) };
+          if (result.status !== "ok") throw new PluginCliError(formatResetResult(result, name), { code: "failed" });
+          return { exitCode: 0, stdout: formatResetResult(result, name) };
+        },
+      }),
       override: cliCommand({
         summary: "Set auto-compact and the context limit for one thread",
         description:

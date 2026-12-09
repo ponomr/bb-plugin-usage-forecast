@@ -44,6 +44,8 @@ import {
 } from "./storage";
 
 export const TICK_CRON = "* * * * *";
+/** A window whose reset time is further ahead than this when it resets ended early. */
+export const EARLY_RESET_MARGIN_MS = 10 * 60_000;
 const BACKOFF_MINUTES = [5, 15] as const;
 /** Ticks fire on minute boundaries; a poll that ran a little late still counts as on time. */
 const TICK_SLACK_MS = 5_000;
@@ -546,7 +548,10 @@ export class Poller {
       let closedWindows: ClosedWindow[] | null = null;
       const reset = prevWindow && prevOpen && isNewWindow(prevWindow.resetsAt, resetsAt);
       if (reset) {
-        if (prevWindow.resetsAt !== null) {
+        // A window that ended before its reset time (a redeemed reset credit)
+        // is not a full window: its peak would drag the learned pace down.
+        const early = prevWindow.resetsAt !== null && prevWindow.resetsAt > now + EARLY_RESET_MARGIN_MS;
+        if (prevWindow.resetsAt !== null && !early) {
           closedWindows = await storage.appendClosedWindow(key, {
             startedAt: durationMs !== null ? prevWindow.resetsAt - durationMs : prevOpen.firstSeenAt,
             resetAt: prevWindow.resetsAt,

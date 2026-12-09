@@ -193,6 +193,16 @@ in the chosen styles.
   the limits card and the CLI show it after the plan name: «Claude Code · Max 5×». A label that already names a
   multiplier is left as it is. On bb 0.49.0 no provider sent one yet, so the
   plan name shows alone.
+- **Codex reset credits.** Codex can grant credits that reset its weekly
+  and 5-hour windows at once. When a host's Codex has any, the limits card
+  shows «Reset credits: 2» under Codex on that host's tab; the tooltip names
+  the credit and when the next one expires. Use asks «Spend 1 of 2? It can't
+  be undone.» inline, and only Spend redeems one; the card then shows
+  Codex's answer («Codex limits reset. Credits left: 1.») and the new
+  limits. The server reads the credits from each host's own Codex after a
+  limits poll, at most every 15 minutes and on Refresh, only on hosts where
+  Codex reports limits. A read starts `codex app-server` on that host for a
+  few seconds through the plugin's host part. Nothing is redeemed on its own.
 - **Hide providers you do not use.** The «Hidden providers» setting lists
   provider ids (`acp-opencode, codex`). A hidden provider drops out of the
   band's other providers, the sidebar ring and its card, the header, the
@@ -326,6 +336,7 @@ bb usage-forecast thread <threadId> [--json]
 bb usage-forecast compact <threadId>
 bb usage-forecast override <threadId> inherit|off|on [--threshold 50-95] [--limit <tokens>|0]
 bb usage-forecast tokens [--json]
+bb usage-forecast codex-reset [--host <id or name>] [--yes] [--json]
 ```
 
 `status` puts the state after the percent, for example
@@ -370,6 +381,15 @@ Recent threads:
 Until the first collection has read every thread it adds a line with its
 progress. `--json` gives the same numbers in full.
 
+`status` adds a line under Codex with its reset credits
+(`reset credits: 2, the next expires 2026-12-12 22:54 UTC (Full reset
+(Weekly + 5 hr))`, or `reset credits: none`); `status --json` has them as
+`resetCredits`. `codex-reset` shows one host's credits; with `--yes` it
+redeems one and prints Codex's answer (`Codex limits reset on Server.
+Credits left: 1.`); `--json` gives the outcome as Codex names it (`reset`,
+`nothingToReset`, `noCredit`, `alreadyRedeemed`). Without `--host` it acts on the only host with
+Codex and asks for `--host` when there are several.
+
 Agents in bb threads get the same reference from
 [skills/usage-forecast/SKILL.md](skills/usage-forecast/SKILL.md).
 
@@ -377,6 +397,10 @@ Agents in bb threads get the same reference from
 
 Only from BB itself (`bb.sdk.system.usageLimits` and `bb.sdk.threads.context`).
 The plugin never calls a provider API and never reads provider credentials.
+The one exception is Codex's reset credits, which bb does not report: the
+plugin's host part asks the host's own `codex app-server` for them (the
+same local program bb runs Codex threads with), and Codex uses its own
+sign-in. The account id in that answer is dropped at once.
 Account e-mail and account keys are dropped before anything is stored, and
 e-mail addresses in error texts are masked.
 

@@ -1,6 +1,6 @@
 ---
 name: usage-forecast
-description: Read provider usage limits and their reset forecasts, check a thread's context fill, compact a thread, or set per-thread auto-compact with the Ultimate Usage Widgets plugin's `bb usage-forecast` CLI (plugin id `usage-forecast`, formerly named Usage Forecast). Use when asked how much of a Claude Code or Codex limit is left, which provider has headroom, when a window resets, whether a thread needs compacting, why auto-compact did or did not run, or how many tokens BB threads used today or this month.
+description: Read provider usage limits and their reset forecasts, check a thread's context fill, compact a thread, or set per-thread auto-compact with the Ultimate Usage Widgets plugin's `bb usage-forecast` CLI (plugin id `usage-forecast`, formerly named Usage Forecast). Use when asked how much of a Claude Code or Codex limit is left, which provider has headroom, when a window resets, whether a thread needs compacting, why auto-compact did or did not run, how many tokens BB threads used today or this month, or how many Codex reset credits are left and how to redeem one.
 ---
 
 # Ultimate Usage Widgets (`usage-forecast`)
@@ -70,6 +70,15 @@ identified by provider and label (`claude-code` / `Current session`).
   earlier runtime runs). While the first collection runs, a last line gives its progress;
   `--json` has `providers`, `threads` and `backfill`.
 
+- `bb usage-forecast codex-reset [--host <id or name>] [--yes] [--json]` —
+  Codex reset credits on one host (a credit resets Codex's weekly and
+  5-hour windows at once). Without `--yes` it only shows them: `Codex on
+  <host>: reset credits: 2, the next expires <UTC time> (<title>)`. With
+  `--yes` it redeems one; that cannot be undone. Without `--host` it uses
+  the only host with Codex and fails with the host list when there are
+  several. `status` shows the same count under Codex (`resetCredits` in
+  JSON); credits are re-read at most every 15 minutes and on `--refresh`.
+
 The current thread id is in `bb status` or `$BB_THREAD_ID`.
 
 `verdict` of a window in `status --json`, computed at the moment of the call:
@@ -89,6 +98,9 @@ The current thread id is in `bb status` or `$BB_THREAD_ID`.
   (or `--json`) and prefer a provider whose verdict is `headroom`.
 - When the provider in use is `short`, `critical` or `hit`, tell the user and
   name the providers with headroom; do not switch providers on your own.
+- Never run `codex-reset --yes` on your own. When Codex is `short`,
+  `critical` or `hit` and its host has reset credits, tell the user the
+  count and when the next one expires, and redeem one only when they ask.
 - A provider missing from `headroom` may be hidden by the user (see
   `hidden`); do not suggest it, and do not change the setting unless asked.
 - With `stale` data, run it again with `--refresh` before deciding; an

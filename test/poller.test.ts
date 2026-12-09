@@ -188,6 +188,21 @@ describe("poll", () => {
     });
   });
 
+  it("an early reset (a redeemed credit) starts a new window without recording the cut one", async () => {
+    let session = 70;
+    let resetsAt = NOW + 4 * HOUR_MS;
+    const t = setup(() => claudeLimits(session, 10, resetsAt));
+    await t.poller.poll();
+    // An hour later the window resets four hours early: usage drops, the reset moves.
+    session = 0;
+    resetsAt = NOW + 6 * HOUR_MS;
+    t.clock.advance(HOUR_MS);
+    await t.poller.poll();
+    expect(await t.storage.closedWindows(windowKey("claude-code", "Current session"))).toEqual([]);
+    const latest = await t.storage.latest();
+    expect(latest.providers[0]!.open["Current session"]).toMatchObject({ peakUsedPercent: 0, firstSeenAt: t.clock.value });
+  });
+
   it("keeps at most MAX_CLOSED_WINDOWS closed windows", async () => {
     const storage = makeStorage();
     for (let i = 0; i < MAX_CLOSED_WINDOWS + 5; i += 1) {

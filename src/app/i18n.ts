@@ -2,7 +2,7 @@
 // Every user-visible string of the app and of the server's push notifications
 // lives here; formatters take the table. No app imports, so the server can use it.
 
-import type { CompactLogEntry, ContextLimitSource, ProviderStatus, ThreadOverride } from "../shared/contract";
+import type { CodexResetResult, CompactLogEntry, ContextLimitSource, ProviderStatus, ThreadOverride } from "../shared/contract";
 import type { Lang } from "../shared/language";
 import type { PaceState } from "../shared/pace";
 import type { PercentMode } from "../shared/percent-mode";
@@ -190,6 +190,21 @@ export interface Strings {
   refreshLimits: string;
   /** The card's button that opens the plugin settings. */
   openSettings: string;
+
+  // Codex reset credits (limits card)
+  /** "Reset credits: 2". */
+  resetCredits(count: number): string;
+  /** The row's tooltip: the next credit's title and expiry; null parts are left out. */
+  resetCreditsTitle(title: string | null, expires: string | null): string;
+  /** The button that asks to redeem a credit. */
+  resetUse: string;
+  /** The question before redeeming. */
+  resetConfirm(count: number): string;
+  resetConfirmYes: string;
+  resetConfirmNo: string;
+  resetting: string;
+  /** The answer of a redeem. */
+  resetResult(result: CodexResetResult): string;
   pollError(message: string): string;
   providerUsageNote: string;
 
@@ -381,6 +396,25 @@ export const en: Strings = {
   refreshing: "Refreshing…",
   refreshLimits: "Refresh limits",
   openSettings: "Plugin settings",
+
+  resetCredits: (n) => `Reset credits: ${n}`,
+  resetCreditsTitle: (title, expires) => [title, expires === null ? null : `the next expires ${expires}`].filter((x) => x !== null).join(" · "),
+  resetUse: "Use",
+  resetConfirm: (n) => `Spend 1 of ${n}? It can't be undone.`,
+  resetConfirmYes: "Spend",
+  resetConfirmNo: "Cancel",
+  resetting: "Resetting…",
+  resetResult: (r) => {
+    if (r.status === "not_installed") return "Codex is not installed on this host.";
+    if (r.status === "unsupported") return "This Codex can't redeem reset credits; update Codex.";
+    if (r.status === "error") return `Reset failed: ${r.message}`;
+    const left = r.available === null ? "" : ` Credits left: ${r.available}.`;
+    if (r.outcome === "reset") return `Codex limits reset.${left}`;
+    if (r.outcome === "nothingToReset") return `Codex reports nothing to reset.${left}`;
+    if (r.outcome === "noCredit") return "No reset credit left.";
+    if (r.outcome === "alreadyRedeemed") return `The credit was already redeemed.${left}`;
+    return `Codex answered: ${r.outcome}.${left}`;
+  },
   pollError: (m) => `Poll error: ${m}`,
   providerUsageNote: "The built-in «Provider usage» plugin can stay on.",
 
@@ -569,6 +603,25 @@ export const ru: Strings = {
   refreshing: "Обновляю…",
   refreshLimits: "Обновить лимиты",
   openSettings: "Настройки плагина",
+
+  resetCredits: (n) => `Сбросы лимитов: ${n}`,
+  resetCreditsTitle: (title, expires) => [title, expires === null ? null : `ближайший сгорает ${expires}`].filter((x) => x !== null).join(" · "),
+  resetUse: "Сбросить",
+  resetConfirm: (n) => `Потратить 1 из ${n}? Отменить нельзя.`,
+  resetConfirmYes: "Потратить",
+  resetConfirmNo: "Отмена",
+  resetting: "Сбрасываю…",
+  resetResult: (r) => {
+    if (r.status === "not_installed") return "Codex не установлен на этой машине.";
+    if (r.status === "unsupported") return "Этот Codex не умеет сбрасывать лимиты; обновите Codex.";
+    if (r.status === "error") return `Сброс не удался: ${r.message}`;
+    const left = r.available === null ? "" : ` Осталось сбросов: ${r.available}.`;
+    if (r.outcome === "reset") return `Лимиты Codex сброшены.${left}`;
+    if (r.outcome === "nothingToReset") return `Codex: сбрасывать нечего.${left}`;
+    if (r.outcome === "noCredit") return "Сбросов не осталось.";
+    if (r.outcome === "alreadyRedeemed") return `Этот сброс уже использован.${left}`;
+    return `Ответ Codex: ${r.outcome}.${left}`;
+  },
   pollError: (m) => `Ошибка опроса: ${m}`,
   providerUsageNote: "Встроенный плагин «Provider usage» можно не выключать.",
 

@@ -5,6 +5,7 @@
 import { defineRpcContract } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { PACE_STATES } from "./pace";
+import { resetCreditsSummarySchema } from "./codex-resets";
 
 export const LIMITS_TAG = "limits";
 export const threadTag = (threadId: string) => `thread:${threadId}`;
@@ -116,6 +117,12 @@ const providerLimitsSchema = z.object({
    * sorted; absent when none. Decided per poll; the account itself is never stored.
    */
   sharedWith: z.array(z.string()).optional(),
+  /**
+   * Codex only: the host's rate-limit reset credits, read through the host
+   * entry. Absent when unknown, when Codex reports none and on other providers;
+   * never stored.
+   */
+  resetCredits: resetCreditsSummarySchema.optional(),
 });
 export type ProviderLimits = z.infer<typeof providerLimitsSchema>;
 
@@ -318,6 +325,22 @@ export type Tokens = z.infer<typeof tokensSchema>;
 
 const threadInput = z.object({ threadId: threadIdSchema });
 
+// --- Codex reset credits ----------------------------------------------------------
+
+export const codexResetResultSchema = z.union([
+  z.object({
+    status: z.literal("ok"),
+    /** Codex's outcome: `reset`, `nothingToReset`, `noCredit`, `alreadyRedeemed`, or a newer one. */
+    outcome: z.string(),
+    /** The credits left after the call, or null when the re-read failed. */
+    available: z.number().int().nullable(),
+  }),
+  z.object({ status: z.literal("not_installed") }),
+  z.object({ status: z.literal("unsupported") }),
+  z.object({ status: z.literal("error"), message: z.string() }),
+]);
+export type CodexResetResult = z.infer<typeof codexResetResultSchema>;
+
 export const usageForecastContract = defineRpcContract({
   snapshot: {
     input: z.null(),
@@ -349,6 +372,11 @@ export const usageForecastContract = defineRpcContract({
     input: tokensInputSchema,
     output: tokensSchema,
     tags: () => [TOKENS_TAG],
+  },
+  /** Redeems one Codex reset credit on the host. Spends the credit: call it only on the user's explicit request. */
+  codexReset: {
+    input: z.object({ hostId: z.string().min(1).max(128) }),
+    output: codexResetResultSchema,
   },
 });
 export type UsageForecastContract = typeof usageForecastContract;
