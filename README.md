@@ -34,7 +34,9 @@ and settings buttons.
 ![The expanded band with limit windows, the context breakdown and token totals](docs/screenshots/expanded.png)
 
 The header limits and the limits card a press on them opens: one tab per
-host, one line per window with bar, percent and the time to reset.
+host, one line per window with bar, percent and the time to reset, Codex's
+reset credits with a Reset button, and the refresh, style and settings
+buttons.
 
 ![The limits in the page header and the limits card below them](docs/screenshots/header.png)
 
