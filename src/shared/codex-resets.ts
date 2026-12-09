@@ -132,10 +132,15 @@ export const resetCreditsSummarySchema = z.object({
   nextExpiresAt: z.number().nullable(),
   /** The title of the credit that expires first, or null. */
   title: z.string().nullable(),
+  /** The available credits, soonest expiry first, at most CREDITS_LISTED. */
+  credits: z.array(creditSchema),
   /** Epoch ms of the read. */
   checkedAt: z.number(),
 });
 export type ResetCreditsSummary = z.infer<typeof resetCreditsSummarySchema>;
+
+/** The card lists at most this many credits. */
+export const CREDITS_LISTED = 10;
 
 export function summarize(answer: ResetCreditsAnswer & { status: "ok" }, checkedAt: number): ResetCreditsSummary {
   const first = answer.credits[0];
@@ -143,6 +148,7 @@ export function summarize(answer: ResetCreditsAnswer & { status: "ok" }, checked
     available: answer.available,
     nextExpiresAt: first?.expiresAt ?? null,
     title: first?.title ?? null,
+    credits: answer.credits.slice(0, CREDITS_LISTED),
     checkedAt,
   };
 }
