@@ -77,7 +77,7 @@ identified by provider and label (`claude-code` / `Current session`).
   `--yes` it redeems one; that cannot be undone. Without `--host` it uses
   the only host with Codex and fails with the host list when there are
   several. `status` shows the same count under Codex (`resetCredits` in
-  JSON, with `credits`: each credit's `title` and `expiresAt`); credits are re-read at most every 15 minutes and on `--refresh`.
+  JSON); credits are re-read at most every 15 minutes and on `--refresh`.
 
 The current thread id is in `bb status` or `$BB_THREAD_ID`.
 
