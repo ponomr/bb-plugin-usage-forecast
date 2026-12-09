@@ -63,8 +63,9 @@ export function createService(deps: ServiceDeps): Service {
       if (!deps.resets) return { status: "unsupported" };
       const result = await deps.resets.consume(hostId);
       if (result.status === "ok") {
-        // The windows changed on the provider's side; show them now.
-        await deps.poller.poll();
+        // The windows changed on the provider's side; show them now. The
+        // credit is spent either way, so a failed poll must not hide that.
+        await deps.poller.poll().catch(() => {});
         deps.invalidateLimits?.();
       }
       return result;
