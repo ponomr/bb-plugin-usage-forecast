@@ -6,9 +6,9 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Installed
 
-- 0.4.32 is installed on the owner's server host from the git source `^0.4.0`
+- 0.4.33 is installed on the owner's server host from the git source `^0.4.0`
   (checked 2026-12-09 with `bb plugin list`; settings did not change after the
-  update). Update with `bb plugin update usage-forecast --yes`.
+  update). The laptop host is not updated yet (pending). Update with `bb plugin update usage-forecast --yes`.
 - Settings there: auto-compact off globally, `summaryClearEnabled` on,
   `codexContextLimitTokens = 250000`, Claude limit auto, limit push on at 90 %.
 - Marketplace entry follows the git source with the range `^0.4.0`, so a
