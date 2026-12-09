@@ -66,7 +66,7 @@ export function useFloatStyle(): FloatStyle {
   return parseFloatStyle(useSettings().values?.floatStyle);
 }
 
-// A press on the card's style button redraws every limits card at once,
+// A press on the card's style switch redraws every limits card at once,
 // before the settings follow the save; bb's own settings form waits for the
 // server. The pressed style stays while its saves run and until the setting
 // leaves the value it had at the press (the save landed, or another window
@@ -135,21 +135,24 @@ export function useCardStyleFailed(): boolean {
   return useSyncExternalStore(styleFailed.subscribe, styleFailed.get, styleFailed.get);
 }
 
-/** The card's style button: the shown style and a toggle that applies at once. */
-export function useCardStyleToggle(): { style: CardStyle; toggle: () => void } {
+/** The card's style switch: the shown style and a choice that applies at once; choosing the shown style does nothing. */
+export function useCardStyleChoice(): { style: CardStyle; choose: (next: CardStyle) => void } {
   const style = useCardStyle();
   const setting = parseCardStyle(useSettings().values?.cardStyle);
   const mutation = experimental_useRpcMutation({ contract: usageForecastContract, method: "setCardStyle" });
-  const toggle = useCallback(() => {
-    const next: CardStyle = style === "big" ? "rows" : "big";
-    clearTimeout(styleErrorTimer);
-    styleFailed.set(false);
-    const press = stylePress.get();
-    stylePress.set({ style: next, from: press?.saving ? press.from : setting, saving: true });
-    if (styleSending) styleQueued = next;
-    else sendCardStyle((cardStyle) => mutation.mutate({ cardStyle }), next);
-  }, [style, setting, mutation]);
-  return { style, toggle };
+  const choose = useCallback(
+    (next: CardStyle) => {
+      if (next === style) return;
+      clearTimeout(styleErrorTimer);
+      styleFailed.set(false);
+      const press = stylePress.get();
+      stylePress.set({ style: next, from: press?.saving ? press.from : setting, saving: true });
+      if (styleSending) styleQueued = next;
+      else sendCardStyle((cardStyle) => mutation.mutate({ cardStyle }), next);
+    },
+    [style, setting, mutation],
+  );
+  return { style, choose };
 }
 
 /** The `showBand` setting; on until the settings load and unless it is switched off. */

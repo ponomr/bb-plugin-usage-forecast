@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// The limits card's style button: the card switches at the press, before the
-// save answers; a failed save brings the setting's style back with a note;
+// The limits card's style switch: the card switches at the press, before the
+// save answers; a press on the shown style does nothing; a failed save brings the setting's style back with a note;
 // saves run one at a time and a press that comes back to the running save's
 // style sends nothing more.
 
@@ -27,23 +27,27 @@ function deferredSaves() {
 }
 
 const shown = () => document.querySelector("[data-testid=limits-card] ul[data-style]")?.getAttribute("data-style");
-const button = () => screen.getByTestId("card-style-toggle");
+const option = (style: Style) => screen.getByTestId(`card-style-${style}`);
+const pressed = (style: Style) => option(style).getAttribute("aria-pressed");
 
 async function open(b: ReturnType<typeof backend>, settings: Record<string, string> = { cardStyle: "rows" }) {
   render(SidebarCard, props, b, { settings });
   await waitFor(() => expect(shown()).toBe(settings.cardStyle));
 }
 
-describe("limits card style button", () => {
+describe("limits card style switch", () => {
   it("switches the card at the press and saves the style", async () => {
     const saves = deferredSaves();
     const b = backend({ snapshot: snapshot([provider("codex", [win("Weekly limit", 40)])]), setCardStyle: saves.save });
     await open(b);
-    expect(button().getAttribute("aria-label")).toBe("Show big numbers");
-    fireEvent.click(button());
+    expect(option("big").getAttribute("aria-label")).toBe("Big numbers");
+    expect(pressed("rows")).toBe("true");
+    expect(pressed("big")).toBe("false");
+    fireEvent.click(option("big"));
     // The save has not answered yet.
     expect(shown()).toBe("big");
-    expect(button().getAttribute("aria-label")).toBe("Show rows");
+    expect(pressed("big")).toBe("true");
+    expect(pressed("rows")).toBe("false");
     await waitFor(() => expect(saves.pending).toHaveLength(1));
     expect(saves.pending[0]!.input).toEqual({ cardStyle: "big" });
     saves.pending[0]!.resolve();
@@ -56,14 +60,14 @@ describe("limits card style button", () => {
     const saves = deferredSaves();
     const b = backend({ snapshot: snapshot([provider("codex", [win("Weekly limit", 40)])]), setCardStyle: saves.save });
     await open(b, { cardStyle: "big" });
-    fireEvent.click(button());
+    fireEvent.click(option("rows"));
     expect(shown()).toBe("rows");
     await waitFor(() => expect(saves.pending).toHaveLength(1));
     saves.pending[0]!.reject(new Error("Could not reach the server"));
     await waitFor(() => expect(shown()).toBe("big"));
     expect(screen.getByText("Could not save the card style; it is back as it was.")).toBeTruthy();
     // The next press clears the note.
-    fireEvent.click(button());
+    fireEvent.click(option("rows"));
     expect(screen.queryByText(/Could not save the card style/)).toBeNull();
     expect(shown()).toBe("rows");
   });
@@ -72,8 +76,8 @@ describe("limits card style button", () => {
     const saves = deferredSaves();
     const b = backend({ snapshot: snapshot([provider("codex", [win("Weekly limit", 40)])]), setCardStyle: saves.save });
     await open(b);
-    fireEvent.click(button());
-    fireEvent.click(button());
+    fireEvent.click(option("big"));
+    fireEvent.click(option("rows"));
     expect(shown()).toBe("rows");
     await waitFor(() => expect(saves.pending).toHaveLength(1));
     saves.pending[0]!.resolve();
@@ -84,13 +88,22 @@ describe("limits card style button", () => {
     expect(shown()).toBe("rows");
   });
 
+  it("a press on the shown style sends nothing", async () => {
+    const b = backend({ snapshot: snapshot([provider("codex", [win("Weekly limit", 40)])]) });
+    await open(b);
+    fireEvent.click(option("rows"));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(callsTo(b, "setCardStyle")).toHaveLength(0);
+    expect(shown()).toBe("rows");
+  });
+
   it("a press back to the running save's style sends nothing more", async () => {
     const saves = deferredSaves();
     const b = backend({ snapshot: snapshot([provider("codex", [win("Weekly limit", 40)])]), setCardStyle: saves.save });
     await open(b);
-    fireEvent.click(button());
-    fireEvent.click(button());
-    fireEvent.click(button());
+    fireEvent.click(option("big"));
+    fireEvent.click(option("rows"));
+    fireEvent.click(option("big"));
     expect(shown()).toBe("big");
     await waitFor(() => expect(saves.pending).toHaveLength(1));
     saves.pending[0]!.resolve();

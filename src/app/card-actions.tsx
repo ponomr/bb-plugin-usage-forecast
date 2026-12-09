@@ -1,10 +1,11 @@
 // The last row of every expanded limits card: when the limits were polled,
 // a button that polls them now and one that opens the plugin's settings. The
-// limits card adds a button that switches its style at once (`styleToggle`).
+// limits card adds a two-way switch at the row's start that sets its style at
+// once (`styleToggle`), kept apart from the data's age and the buttons.
 
 import type { ReactNode } from "react";
 import { formatAgo, formatSpan } from "./format";
-import { useCardStyleFailed, useCardStyleToggle, useOpenSettings, useRefreshLimits, useStrings } from "./hooks";
+import { useCardStyleChoice, useCardStyleFailed, useOpenSettings, useRefreshLimits, useStrings } from "./hooks";
 import { CONTROL_HOVER, Toned } from "./ui";
 import { cn } from "../../lib/utils";
 
@@ -19,34 +20,59 @@ function RefreshIcon({ spinning }: { spinning: boolean }) {
   );
 }
 
-/** Three bars: the rows style. */
+/** A list: the rows style. */
 function RowsIcon() {
   return (
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className={ICON} aria-hidden data-icon="rows">
-      <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />
+      <path d="M2.5 4h.5M6 4h7.5M2.5 8h.5M6 8h7.5M2.5 12h.5M6 12h7.5" />
     </svg>
   );
 }
 
-/** A large digit over a short line: the big-numbers style. */
+/** Four tiles: the big-numbers style. */
 function BigIcon() {
   return (
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={ICON} aria-hidden data-icon="big">
-      <path d="M5 4.5l2.5-2v8.5M5 11h5" />
-      <path d="M10.5 14h3" />
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" className={ICON} aria-hidden data-icon="big">
+      <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" />
+      <rect x="9" y="2.5" width="4.5" height="4.5" rx="1" />
+      <rect x="2.5" y="9" width="4.5" height="4.5" rx="1" />
+      <rect x="9" y="9" width="4.5" height="4.5" rx="1" />
     </svg>
   );
 }
 
-/** Switches the limits card between rows and big numbers; the icon shows the style it switches to. */
-function StyleToggle() {
+const STYLES = [
+  { style: "rows", Icon: RowsIcon },
+  { style: "big", Icon: BigIcon },
+] as const;
+
+/** The limits card's style: two segments, the shown one marked; a press on the other switches at once. */
+function StyleSwitch() {
   const s = useStrings();
-  const { style, toggle } = useCardStyleToggle();
-  const next = style === "big" ? "rows" : "big";
+  const { style, choose } = useCardStyleChoice();
   return (
-    <IconButton label={s.cardStyleTo[next]} onClick={toggle} testId="card-style-toggle">
-      {next === "rows" ? <RowsIcon /> : <BigIcon />}
-    </IconButton>
+    <div role="group" aria-label={s.cardStyleLabel} className="inline-flex shrink-0 gap-px rounded-md border border-border p-px" data-testid="card-style-toggle">
+      {STYLES.map(({ style: option, Icon }) => {
+        const on = option === style;
+        return (
+          <button
+            key={option}
+            type="button"
+            data-testid={`card-style-${option}`}
+            title={s.cardStyleOption[option]}
+            aria-label={s.cardStyleOption[option]}
+            aria-pressed={on}
+            onClick={() => choose(option)}
+            className={cn(
+              "inline-flex h-5 w-6 cursor-pointer items-center justify-center rounded-[5px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              on ? "bg-muted text-foreground" : cn("text-muted-foreground hover:text-foreground", CONTROL_HOVER),
+            )}
+          >
+            <Icon />
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -121,6 +147,7 @@ export function CardActions({
   return (
     <div className="flex flex-col gap-0.5" data-testid="card-actions">
       <div className="flex items-center gap-1">
+        {styleToggle ? <StyleSwitch /> : null}
         <span
           className={cn("min-w-0 flex-1 truncate text-muted-foreground", short && "text-right tabular-nums")}
           title={short ? full : undefined}
@@ -128,7 +155,6 @@ export function CardActions({
         >
           {text}
         </span>
-        {styleToggle ? <StyleToggle /> : null}
         <IconButton label={s.refreshLimits} onClick={refresh} disabled={pending}>
           <RefreshIcon spinning={pending} />
         </IconButton>
