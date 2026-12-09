@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import { formatAgo, formatSpan } from "./format";
 import { useOpenSettings, useRefreshLimits, useStrings } from "./hooks";
-import { Toned } from "./ui";
+import { CONTROL_HOVER, Toned } from "./ui";
 import { cn } from "../../lib/utils";
 
 const ICON = "size-3.5";
@@ -36,7 +36,7 @@ function IconButton({ label, onClick, disabled, children }: { label: string; onC
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60"
+      className={`inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground ${CONTROL_HOVER} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60`}
     >
       {children}
     </button>

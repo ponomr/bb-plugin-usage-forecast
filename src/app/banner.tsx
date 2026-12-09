@@ -57,7 +57,7 @@ import { formatTokenCount, type TokenPair } from "../shared/tokens";
 import { RecentCompacts } from "./settings-section";
 import { CardActions } from "./card-actions";
 import { headerProviders } from "./header-model";
-import { Bar, Ink, SegmentBar, Switch, Toned } from "./ui";
+import { Bar, CONTROL_HOVER, Ink, SegmentBar, SMALL_BUTTON, Switch, Toned } from "./ui";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 
@@ -442,7 +442,7 @@ function Band() {
         <Button
           size="sm"
           variant="outline"
-          className="h-6 px-2 text-xs"
+          className={SMALL_BUTTON}
           disabled={state?.active || compact.pending}
           onClick={() => {
             compact.compact();
@@ -451,7 +451,7 @@ function Band() {
         >
           {s.now}
         </Button>
-        <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setAskAt(null)}>
+        <Button size="sm" variant="ghost" className={SMALL_BUTTON} onClick={() => setAskAt(null)}>
           {s.afterNextReply}
         </Button>
       </div>
@@ -462,7 +462,7 @@ function Band() {
       <Button
         size="sm"
         variant="ghost"
-        className="h-6 w-6 px-0 text-xs"
+        className={`h-6 w-6 px-0 text-xs ${CONTROL_HOVER}`}
         aria-label={expanded ? s.hideDetails : s.showDetails}
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
@@ -543,7 +543,7 @@ function Band() {
             </Disclosure>
           )}
           <CardActions polledAt={ownHost?.polledAt ?? null} now={now}>
-            <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setExpanded(false)}>
+            <Button size="sm" variant="ghost" className={SMALL_BUTTON} onClick={() => setExpanded(false)}>
               ▲ {s.collapse}
             </Button>
           </CardActions>

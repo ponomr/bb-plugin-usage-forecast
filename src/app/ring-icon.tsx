@@ -8,6 +8,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "../../lib/utils";
 import type { Tone } from "../shared/thresholds";
 import { useIndicatorState } from "./indicator-store";
+import { TONE_HEX } from "./ui";
 
 export const RING_ICON = "usage-forecast/ring";
 
@@ -24,16 +25,11 @@ const VIEW = 26;
 const C = VIEW / 2;
 
 /**
- * The tones as colours, light and dark, matching INK_CLASS in ui.tsx. The icon
- * renders outside the plugin's slot, where the plugin's scoped CSS (and so its
- * tone classes) does not reach, so the arcs carry the colour inline.
+ * The tones as colours, light and dark (TONE_HEX, as the header's bars). The
+ * icon renders outside the plugin's slot, where the plugin's scoped CSS (and
+ * so its tone classes) does not reach, so the arcs carry the colour inline.
  */
-const TONE_COLOR: Record<Tone, [light: string, dark: string] | null> = {
-  muted: null,
-  normal: ["#16a34a", "#4ade80"],
-  amber: ["#ea8a0c", "#fbbf24"],
-  red: ["#ef4444", "#f87171"],
-};
+const TONE_COLOR: Record<Tone, [light: string, dark: string] | null> = { muted: null, ...TONE_HEX };
 
 function subscribeTheme(onChange: () => void): () => void {
   if (typeof MutationObserver === "undefined" || typeof document === "undefined") return () => {};

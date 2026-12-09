@@ -22,7 +22,7 @@ import { useHeaderShow, useHiddenProviders, useNow, usePathThreadId, useSnapshot
 import type { Strings } from "./i18n";
 import { windowView, type WindowView } from "./model";
 import { LimitsCard } from "./sidebar-card";
-import { Bar, Ink } from "./ui";
+import { Bar, Ink, SURFACE, SURFACE_HOVER } from "./ui";
 
 const HEADER_ROW = "[data-testid=app-page-header-content-row]";
 const DOCK = "data-bb-header-addons";
@@ -325,7 +325,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
       <button
         ref={button}
         type="button"
-        className="inline-flex h-8 cursor-pointer items-center justify-center gap-3 rounded-full border border-border bg-muted/60 px-2 text-[13px] leading-none text-foreground sm:px-3 hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className={`inline-flex h-8 cursor-pointer items-center justify-center gap-3 rounded-full px-2 text-[13px] leading-none sm:px-3 ${SURFACE} ${SURFACE_HOVER} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
         aria-label={label}
         title={label}
         aria-expanded={open}

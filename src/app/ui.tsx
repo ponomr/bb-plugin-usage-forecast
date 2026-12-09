@@ -22,7 +22,38 @@ export const INK_CLASS: Record<Tone, string> = {
   red: TONE_CLASS.red,
 };
 
-const FILL_CLASS: Record<Tone, string> = {
+/**
+ * The tone colours, light and dark: the header limits' bars, and the base of
+ * every widget's fills. FILL_CLASS spells the same values as Tailwind classes;
+ * the footer ring, drawn outside the plugin's CSS, uses them inline.
+ */
+export const TONE_HEX: Record<Exclude<Tone, "muted">, [light: string, dark: string]> = {
+  normal: ["#22b856", "#4ade80"],
+  amber: ["#ea8a0c", "#fbbf24"],
+  red: ["#ef4444", "#f87171"],
+};
+
+/**
+ * Widget surfaces, after the header limits pill: the theme's border and its
+ * muted fill at 60 %, the full muted fill on hover. SURFACE_SOLID is the same
+ * colour made opaque over the page background, for a widget floating over
+ * content.
+ */
+export const SURFACE = "border border-border bg-muted/60 text-foreground";
+export const SURFACE_SOLID = "border border-border bg-[color-mix(in_oklab,var(--muted)_60%,var(--background))] text-foreground";
+export const SURFACE_HOVER = "hover:bg-muted";
+/**
+ * Hover for a control inside a widget (cards, band, context row). The cards
+ * sit on a translucent panel whose dark colour is close to the muted fill, so
+ * a muted hover would not show there; a foreground tint shows in both themes.
+ */
+export const CONTROL_HOVER = "hover:bg-foreground/10";
+/** The widgets' small button: pass with a vendored Button of size "sm". */
+export const SMALL_BUTTON = `h-6 px-2 text-xs ${CONTROL_HOVER}`;
+/** A chip inside a card (the reset credits): the header's border, the tabs' muted fill, lighter. */
+export const CHIP = `border border-border bg-muted/40 text-foreground ${CONTROL_HOVER}`;
+
+export const FILL_CLASS: Record<Tone, string> = {
   muted: "bg-muted-foreground/60",
   normal: "bg-[#22b856] dark:bg-[#4ade80]",
   amber: "bg-[#ea8a0c] dark:bg-[#fbbf24]",
@@ -35,7 +66,7 @@ const SEGMENT_CLASS: Record<Exclude<SegmentKey, "used">, string> = {
   other: "bg-muted-foreground/60",
 };
 
-const BUFFER_CLASS = "bg-[#b9bec9] dark:bg-[#4b5163]";
+const BUFFER_CLASS = "bg-foreground/25";
 
 const TRACK_CLASS = "relative flex h-[7px] overflow-hidden rounded-full bg-foreground/10";
 
@@ -144,7 +175,7 @@ export function Switch({
       onClick={() => onChange(!checked)}
       className={cn(
         "relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors disabled:opacity-50",
-        checked ? "bg-[#22c55e] dark:bg-[#4ade80]" : "bg-[#b4b9c4] dark:bg-[#4b5163]",
+        checked ? FILL_CLASS.normal : "bg-input",
       )}
     >
       <span
