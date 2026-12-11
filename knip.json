@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["server.ts", "host.ts", "app.tsx"],
+  "project": ["**/*.{ts,tsx}"],
+  "ignore": ["components/**", "lib/**", "dist/**"],
+  "ignoreExportsUsedInFile": true,
+  "ignoreBinaries": ["bb"]
+}

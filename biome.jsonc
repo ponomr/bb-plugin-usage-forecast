@@ -1,0 +1,47 @@
+{
+  // Lint only (no formatter): `npm run check` runs `biome lint --error-on-warnings`.
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      "**",
+      // Vendored BB UI kit: kept unchanged.
+      "!components",
+      "!lib",
+      // Assets, docs and skill text, not plugin source.
+      "!assets",
+      "!docs",
+      "!skills",
+      "!dist"
+    ]
+  },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "style": {
+        // Baseline: 310 `!` assertions (mostly tests) after lookups the code already guards.
+        "noNonNullAssertion": "off"
+      },
+      "suspicious": {
+        // Baseline: 4 `any` in test/cli-headroom.test.ts (loose fake of the CLI context);
+        // one assignment-in-expression in test/codex-resets.test.ts;
+        // `escape` handler in src/app/header-widget.tsx shadows the global (local only).
+        "noExplicitAny": "off",
+        "noAssignInExpressions": "off",
+        "noShadowRestrictedNames": "off"
+      },
+      "correctness": {
+        // Baseline: unused `ae6` in test/model.test.ts (keeps its comment as a spec note).
+        "noUnusedVariables": "off"
+      },
+      "a11y": {
+        // Baseline: 3 UI findings (aria props on generic elements, role on div).
+        // Fixing them changes markup; not part of the tooling change.
+        "useAriaPropsSupportedByRole": "off",
+        "useSemanticElements": "off"
+      }
+    }
+  }
+}

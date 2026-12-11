@@ -40,6 +40,15 @@ auto-compact without open clients.
 - `components/`, `lib/` — vendored BB UI components (only the ones `src/`
   imports); import them by relative path and keep them unchanged.
 
+## Map
+
+Tests are in `test/`, one file per module: `src/shared/<x>.ts` → `<x>.test.ts`
+(forecast, pace, headroom, tokens…), `src/server/` → `auto-compact`, `limit-notifier`,
+`codex-resets`, `cli*`, `hosts-cli-push`; app → `banner*`, `header`, `float-widget`,
+`context-row`, `*-style`. Terms: window (a limit period), pace (usage vs time to
+reset), headroom (CLI verdict), compact / auto-compact, account group (hosts sharing
+an account). Detail: Layout above and `docs/`.
+
 ## Critical Rules
 
 1. **Limits only through `bb.sdk.system.usageLimits`.** Never call provider
@@ -67,7 +76,12 @@ auto-compact without open clients.
 
 ## Commands
 
-- Check: `npm ci && npm run typecheck && npm test && npm run build`.
+- Check: `npm run check` (tsc, Biome lint with warnings as errors, knip, vitest), then
+  `npm run build` (needs the bb CLI). The pre-push hook runs `check`; install it once
+  per clone with `scripts/install-hooks.sh`. CI runs both.
+- knip is pinned to 5.60.2: newer versions load `oxc-parser`, whose native binding
+  crashes (SIGILL) on clovis. Raise the pin only after `npm run knip` passes there.
+- Biome baseline (rules off, with reasons) is in `biome.jsonc`; knip's in `knip.json`.
 - Live test from the checkout: `npm run build && bb plugin install "$PWD" --yes`,
   then `bb plugin logs usage-forecast` and `bb plugin list`.
 - RPC from the shell: `bb plugin rpc call usage-forecast <method> --input-file
@@ -338,7 +352,7 @@ the server, a two-host install):
   host names shown as Server and Laptop; the context card is from 0.4.20).
   Its `displayName` and `description` are set in the marketplace entry, not
   read from `package.json`.
-- Checks: the command above; GitHub Actions (`.github/workflows/ci.yml`) runs
+- Checks: the commands above; GitHub Actions (`.github/workflows/ci.yml`) runs
   it on every PR and on `main`, with the bb CLI from npm (`bb-app`).
 - Release: bump `version` in `package.json` and `package-lock.json` and add
   the version to `CHANGELOG.md` in the PR, merge it, tag the merge commit `vX.Y.Z` and push the tag.

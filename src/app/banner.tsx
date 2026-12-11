@@ -6,7 +6,7 @@
 // expanded part scrolls inside a capped height, so the header with the
 // collapse button never leaves the screen.
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { ProviderLimits, ThreadState } from "../shared/contract";
 import { planText } from "../shared/plan";
 import { formatPercent } from "../shared/thresholds";

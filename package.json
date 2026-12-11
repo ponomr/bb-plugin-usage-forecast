@@ -17,7 +17,10 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build": "bb plugin build"
+    "build": "bb plugin build",
+    "lint": "biome lint --error-on-warnings .",
+    "knip": "knip",
+    "check": "npm run typecheck && npm run lint && npm run knip && npm test"
   },
   "bb": {
     "name": "Ultimate Usage Widgets",
@@ -35,6 +38,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.10",
     "@testing-library/react": "^16.3.3",
     "@types/better-sqlite3": "^7.6.12",
     "@types/node": "^22.0.0",
@@ -46,6 +50,7 @@
     "cron-parser": "^5.5.0",
     "hono": "^4.11.9",
     "jsdom": "^31.0.0",
+    "knip": "5.60.2",
     "tailwind-merge": "^3.7.0",
     "typescript": "^5.7.0",
     "vitest": "^4.1.12"
