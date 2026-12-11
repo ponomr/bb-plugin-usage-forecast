@@ -20,7 +20,8 @@
     "build": "bb plugin build",
     "lint": "biome lint --error-on-warnings .",
     "knip": "knip",
-    "check": "npm run typecheck && npm run lint && npm run knip && npm test"
+    "check": "npm run check:fast && npm test",
+    "check:fast": "npm run typecheck && npm run lint && npm run knip"
   },
   "bb": {
     "name": "Ultimate Usage Widgets",
