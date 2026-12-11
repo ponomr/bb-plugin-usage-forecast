@@ -77,8 +77,10 @@ an account). Detail: Layout above and `docs/`.
 ## Commands
 
 - Check: `npm run check` (tsc, Biome lint with warnings as errors, knip, vitest), then
-  `npm run build` (needs the bb CLI). The pre-push hook runs `check`; install it once
-  per clone with `scripts/install-hooks.sh`. CI runs both.
+  `npm run build` (needs the bb CLI). `npm run check:fast` is the same without vitest
+  (about 55-70 s against 85 s: tsc dominates, tests take 18 s). The pre-push hook runs `check:fast`; install it once per clone
+  with `scripts/install-hooks.sh`. CI runs the full `check` and `build`; run the full
+  `check` yourself before merging.
 - knip is pinned to 5.60.2: newer versions load `oxc-parser`, whose native binding
   crashes (SIGILL) on clovis. Raise the pin only after `npm run knip` passes there.
 - Biome baseline (rules off, with reasons) is in `biome.jsonc`; knip's in `knip.json`.
