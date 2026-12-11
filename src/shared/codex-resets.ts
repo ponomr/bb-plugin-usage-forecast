@@ -20,6 +20,7 @@ const creditSchema = z.object({
   /** Epoch ms, or null when the credit does not expire. */
   expiresAt: z.number().nullable(),
 });
+/** @public One listed credit; kept as the named type of the host answer. */
 export type ResetCredit = z.infer<typeof creditSchema>;
 
 /** Why the host could not answer: no `codex` on PATH, a Codex without reset credits, or another failure. */
@@ -112,6 +113,7 @@ export function parseResetConsume(result: unknown): ResetConsumeAnswer {
   return { status: "ok", outcome: parsed.data.outcome };
 }
 
+/** @public True for an outcome the Codex docs list; unknown strings pass through elsewhere. */
 export function isKnownOutcome(outcome: string): outcome is ResetOutcome {
   return (RESET_OUTCOMES as readonly string[]).includes(outcome);
 }

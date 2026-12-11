@@ -18,7 +18,7 @@
 // stays visible) and sends the summary back as the next turn. Nothing is
 // cleared without a summary, and a turn the user starts meanwhile cancels it.
 
-import { type CompactLogEntry, type CompactMethod, type CompactResult, type ThreadContext } from "../shared/contract";
+import type { CompactLogEntry, CompactMethod, CompactResult, ThreadContext } from "../shared/contract";
 import { STRINGS } from "../app/i18n";
 import { readSummary } from "../shared/summary";
 import type { Storage } from "./storage";
@@ -304,7 +304,7 @@ export class AutoCompactor {
 
   /** Reads the after-fill once the compact turn is over and updates the log and cooldown. */
   private async finishAfter(entry: CompactLogEntry, idle: Promise<boolean>): Promise<void> {
-    const { threads, storage } = this.deps;
+    const { storage } = this.deps;
     try {
       await idle;
       if (this.disposed) return;

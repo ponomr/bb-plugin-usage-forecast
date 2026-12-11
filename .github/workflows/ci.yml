@@ -23,8 +23,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
+      # typecheck, Biome lint, knip and tests: the same command as the pre-push hook.
+      - run: npm run check
       # `bb plugin build` comes from the bb CLI; the version matches the
       # host the plugin is checked against (AGENTS.md, Host facts).
       - name: Install the bb CLI

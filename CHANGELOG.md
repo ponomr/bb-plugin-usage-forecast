@@ -4,6 +4,10 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## Unreleased
+
+- Tooling only: `npm run check` (typecheck, Biome lint, knip, tests), `scripts/install-hooks.sh`, CI runs `check`; no runtime change.
+
 ## 0.4.33 — 2026-12-09
 
 ### Fixed
