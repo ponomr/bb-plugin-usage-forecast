@@ -419,3 +419,10 @@ describe("plan multiplier", () => {
     expect((await failing.poller.poll()).latest.providers[0]!.planMultiplier).toBeNull();
   });
 });
+
+it("records a provider error when the limits payload is invalid", async () => {
+  const { poller, storage } = setup(() => ({ codex: null }));
+  await expect(poller.tick()).rejects.toThrow("Unexpected answer for this provider");
+  const latest = await storage.latest();
+  expect(latest.providers[0]).toMatchObject({ providerId: "codex", status: "error", windows: [] });
+});
