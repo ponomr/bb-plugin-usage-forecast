@@ -4,6 +4,14 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## Unreleased
+
+### Docs
+
+- `PLUGIN_OVERVIEW.md`, the marketplace's long description, describes the
+  account pool; shorter header-style, forecast and auto-compact paragraphs keep
+  it under 4000 characters.
+
 ## 0.4.34 — 2026-12-13
 
 ### Added
