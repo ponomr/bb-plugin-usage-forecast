@@ -54,6 +54,7 @@ one file. Splitting it would break reproducible installation.
 |---|---:|---:|---:|---:|---:|
 | b5eab05 | 632 | 3650 | 876 | 8 | 8 |
 | Break ring import cycles in the view model | 633 | 3650 | 876 | 8 | 0 |
+| Link earlier releases and supplementary screenshots | 633 | 3650 | 876 | 6 | 0 |
 
 ## Modules
 

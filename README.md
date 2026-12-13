@@ -21,41 +21,7 @@ right edge and the two rings in the sidebar footer.
 
 ![Ultimate Usage Widgets: the header limits, the band above the composer, the floating widget and the sidebar rings](docs/screenshots/overview.png)
 
-The band above the composer. While all is calm it is one row of bars; here
-the context has passed 80%, so the headline, the auto-compact switch and
-Compact are in view.
-
-![The band above the composer with the headline, the auto-compact switch, the Compact button and one bar per window](docs/screenshots/band.png)
-
-The expanded band: every window of the thread's provider with its pace note,
-the context breakdown, the other providers, the token totals and the refresh
-and settings buttons.
-
-![The expanded band with limit windows, the context breakdown and token totals](docs/screenshots/expanded.png)
-
-The header limits and the limits card a press on them opens: one tab per
-host, one line per window with bar, percent and the time to reset, Codex's
-reset credits with a Reset button, and the refresh, style and settings
-buttons.
-
-![The limits in the page header and the limits card below them](docs/screenshots/header.png)
-
-The same card from the rings in the sidebar footer.
-
-![The limits card above the sidebar footer rings](docs/screenshots/sidebar-card.png)
-
-The floating widget in its Big numbers style.
-
-![The floating widget with each provider's 5-hour and weekly percents in large type](docs/screenshots/float.png)
-
-The plugin's section of the thread context card.
-
-![The thread context card section with the context breakdown and the Compact button](docs/screenshots/context-card.png)
-
-The settings in three groups, with «How it looks» below drawing every widget
-in the chosen styles.
-
-![The Ultimate Usage Widgets settings with the How it looks section](docs/screenshots/settings.png)
+[See the band, cards, floating widget and settings](docs/widgets.md)
 
 ## What it does
 
