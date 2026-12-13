@@ -57,6 +57,7 @@ one file. Splitting it would break reproducible installation.
 | Link earlier releases and supplementary screenshots | 633 | 3650 | 876 | 6 | 0 |
 | Separate CLI output from command execution | 634 | 3650 | 876 | 5 | 0 |
 | Keep provider parsing and account grouping together | 635 | 3650 | 876 | 4 | 0 |
+| Separate translation schemas from bilingual text | 636 | 3650 | 736 | 3 | 0 |
 
 ## Modules
 
@@ -80,7 +81,8 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/app/header-model.ts | Header projection | i18n, indicator, model, contract |
 | src/app/header-widget.tsx | Header overlay | format, header-model, hooks, i18n, indicator, model, sidebar-card, ui, contract, header-show, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
 | src/app/hooks.ts | SDK subscriptions | header-model, i18n, store, card-style, contract, float-style, header-show, hidden-providers, language, percent-mode, tokens, @get-bb/plugin-sdk/app, react |
-| src/app/i18n.ts | Bilingual text | account-pool, card-style, contract, float-style, header-show, language, pace, percent-mode, sidebar-show, summary |
+| src/app/i18n-types.ts | Text schemas | account-pool, card-style, contract, float-style, header-show, language, pace, percent-mode, sidebar-show |
+| src/app/i18n.ts | Bilingual text | i18n-types, language, summary |
 | src/app/indicator-store.ts | Indicator feeder | format, header-model, hooks, i18n, indicator, model, store, contract, sidebar-show, @get-bb/plugin-sdk/app, react |
 | src/app/indicator.ts | Worst window | format, i18n, model, src/app/pool.ts, accounts, contract, hidden-providers, pace, thresholds |
 | src/app/model.ts | Band projections | format, i18n, src/app/pool.ts, contract, forecast, hidden-providers, pace, thresholds, windows |

@@ -261,3 +261,9 @@ describe("percent mode: left", () => {
     expect(limitPercent(left, 120)).toBe(0);
   });
 });
+
+it("exposes the same widget keys and unit keys in both languages", () => {
+  expect(Object.keys(ru).sort()).toEqual(Object.keys(en).sort());
+  expect(Object.keys(ru.unit)).toEqual(Object.keys(en.unit));
+  expect([en.locale, ru.locale]).toEqual(["en-US", "ru-RU"]);
+});
