@@ -150,3 +150,9 @@ describe("IndicatorFeeder", () => {
     expect(app.appOverlays.map((o) => o.id)).toContain("indicator-feeder");
   });
 });
+
+it("clamps a negative reading to an empty ring without losing its tone", () => {
+  const { container } = rtl(<Ring worst={{ percent: -1, tone: "amber" }} title="t" />);
+  expect(arc(container)?.getAttribute("data-arc")).toBe("0");
+  expect(arc(container)?.getAttribute("data-tone")).toBe("amber");
+});
