@@ -385,7 +385,12 @@ builtin, with `bb plugin rpc list|inspect|call account-pool`):
   expanded band, header card, sidebar card, floating widget and settings with
   host names shown as Server and Laptop; the context card is from 0.4.20).
   Its `displayName` and `description` are set in the marketplace entry, not
-  read from `package.json`.
+  read from `package.json`. The entry (`entries/usage-forecast.json`) is a
+  frozen v1 entry: any change to it, tags included, fails the marketplace's
+  `validate` check unless its maintainers add the `v1-change` label
+  (get-bb/marketplace#1150); the overview file is not frozen. A local
+  `node scripts/build.mjs` in a marketplace clone needs full history
+  (`git fetch --unshallow`).
 - Checks: the commands above; GitHub Actions (`.github/workflows/ci.yml`) runs
   it on every PR and on `main`, with the bb CLI from npm (`bb-app`).
 - Release: bump `version` in `package.json` and `package-lock.json` and add
