@@ -55,6 +55,7 @@ one file. Splitting it would break reproducible installation.
 | b5eab05 | 632 | 3650 | 876 | 8 | 8 |
 | Break ring import cycles in the view model | 633 | 3650 | 876 | 8 | 0 |
 | Link earlier releases and supplementary screenshots | 633 | 3650 | 876 | 6 | 0 |
+| Separate CLI output from command execution | 634 | 3650 | 876 | 5 | 0 |
 
 ## Modules
 
@@ -92,7 +93,8 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/app/ui.tsx | Shared controls | utils, model, thresholds |
 | src/host/codex-app-server.ts | Codex subprocess | node:child_process, node:readline |
 | src/server/auto-compact.ts | Compaction policy | i18n, messages, storage, threads, contract, summary |
-| src/server/cli.ts | CLI commands | src/server/codex-resets.ts, rpc, threads, token-counter, accounts, src/shared/codex-resets.ts, contract, forecast, headroom, hidden-providers, pace, plan, thresholds, tokens, windows, @get-bb/plugin-sdk |
+| src/server/cli-format.ts | CLI presentation | accounts, src/shared/codex-resets.ts, contract, forecast, headroom, hidden-providers, pace, plan, thresholds, windows |
+| src/server/cli.ts | CLI commands | cli-format, src/server/codex-resets.ts, rpc, threads, token-counter, contract, headroom, hidden-providers, thresholds, tokens, @get-bb/plugin-sdk |
 | src/server/codex-resets.ts | Reset cache | src/shared/codex-resets.ts, contract, node:crypto |
 | src/server/form-language.ts | Form reload | language |
 | src/server/limit-notifier.ts | Limit pushes | format, i18n, messages, storage, threads, forecast, hidden-providers, thresholds, windows |

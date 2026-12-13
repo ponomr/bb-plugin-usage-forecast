@@ -473,3 +473,8 @@ describe("tokens command (UF-12 R10)", () => {
     expect((await run("tokens")).exitCode).not.toBe(0);
   });
 });
+
+it("rounds the CLI duration before choosing days or hours", () => {
+  expect(formatDuration(24 * HOUR_MS - 30_001)).toBe("23h 59m");
+  expect(formatDuration(24 * HOUR_MS - 30_000)).toBe("1d 0h");
+});
