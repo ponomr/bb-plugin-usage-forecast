@@ -58,6 +58,7 @@ one file. Splitting it would break reproducible installation.
 | Separate CLI output from command execution | 634 | 3650 | 876 | 5 | 0 |
 | Keep provider parsing and account grouping together | 635 | 3650 | 876 | 4 | 0 |
 | Separate translation schemas from bilingual text | 636 | 3650 | 736 | 3 | 0 |
+| Separate composer window rows and their test fixtures | 637 | 3650 | 499 | 1 | 0 |
 
 ## Modules
 
@@ -73,7 +74,8 @@ Local imports use file stems except for the pool and codex-resets modules.
 | host.ts | Host dispatch | codex-app-server, src/shared/codex-resets.ts, @get-bb/plugin-sdk/host |
 | lib/utils.ts | Class merging | clsx, tailwind-merge |
 | server.ts | Server wiring | i18n, auto-compact, cli, src/server/codex-resets.ts, form-language, limit-notifier, poller, src/server/pool.ts, rpc, storage, threads, token-counter, account-pool, card-style, src/shared/codex-resets.ts, contract, float-style, header-show, language, percent-mode, sidebar-show, @get-bb/plugin-sdk, zod |
-| src/app/banner.tsx | Composer band | button, utils, card-actions, context-row, format, header-model, hooks, model, reset-credits, settings-section, ui, contract, plan, thresholds, tokens, react |
+| src/app/banner-windows.tsx | Limit rows and bars | utils, format, hooks, model, reset-credits, ui, contract, plan, thresholds |
+| src/app/banner.tsx | Composer band | button, banner-windows, card-actions, context-row, format, header-model, hooks, model, settings-section, ui, contract, plan, thresholds, tokens, react |
 | src/app/card-actions.tsx | Card controls | utils, format, hooks, ui, react |
 | src/app/context-row.tsx | Context panel | button, input, format, hooks, i18n, model, ui, contract, thresholds, @get-bb/plugin-sdk/app, react |
 | src/app/float-widget.tsx | Floating widget | format, header-model, hooks, i18n, model, ring-icon, ui, contract, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
@@ -136,8 +138,10 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
 | test/app-fixtures.tsx | src/shared/contract.ts, src/shared/windows.ts |
 | test/auto-compact.test.ts | src/server/auto-compact.ts, src/server/storage.ts, src/server/threads.ts, test/helpers.ts |
 | test/band-resets.test.tsx | app.tsx, test/app-fixtures.tsx |
+| test/banner-fixtures.tsx | app.tsx, src/app/hooks.ts, src/shared/windows.ts, test/app-fixtures.tsx |
 | test/banner-hosts.test.tsx | app.tsx, test/app-fixtures.tsx |
-| test/banner.test.tsx | app.tsx, src/app/hooks.ts, src/app/model.ts, src/shared/contract.ts, src/shared/windows.ts, test/app-fixtures.tsx |
+| test/banner-providers.test.tsx | src/app/model.ts, src/shared/contract.ts, test/app-fixtures.tsx, test/banner-fixtures.tsx |
+| test/banner.test.tsx | src/app/model.ts, src/shared/contract.ts, src/shared/windows.ts, test/app-fixtures.tsx, test/banner-fixtures.tsx |
 | test/card-style.test.tsx | src/app/hooks.ts, src/app/sidebar-card.tsx, test/app-fixtures.tsx |
 | test/cli-headroom.fixture.ts | src/shared/contract.ts, src/shared/forecast.ts, src/shared/windows.ts |
 | test/cli-headroom.test.ts | src/server/cli.ts, src/server/rpc.ts, src/shared/contract.ts, src/shared/headroom.ts, src/shared/windows.ts, test/cli-headroom.fixture.ts |
@@ -175,3 +179,11 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
 | test/thread-host.test.ts | src/server/threads.ts, test/helpers.ts |
 | test/token-counter.test.ts | src/server/storage.ts, src/server/token-counter.ts, src/shared/windows.ts, test/helpers.ts |
 | test/tokens.test.ts | src/shared/tokens.ts, src/shared/windows.ts |
+
+## Review against b5eab05
+
+The final local run of `npm run check` and `npm run build` passed.
+Comparing TypeScript syntax trees across the split CLI, poller, dictionaries and
+banner found the same declarations and bodies after excluding imports and exports.
+Original entry modules continue to expose the moved exports. The split adds no
+runtime wrapper. SDK registration, shared schemas, pool integration and storage are unchanged.
