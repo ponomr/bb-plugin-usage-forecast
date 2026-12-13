@@ -56,6 +56,7 @@ one file. Splitting it would break reproducible installation.
 | Break ring import cycles in the view model | 633 | 3650 | 876 | 8 | 0 |
 | Link earlier releases and supplementary screenshots | 633 | 3650 | 876 | 6 | 0 |
 | Separate CLI output from command execution | 634 | 3650 | 876 | 5 | 0 |
+| Keep provider parsing and account grouping together | 635 | 3650 | 876 | 4 | 0 |
 
 ## Modules
 
@@ -99,8 +100,9 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/server/form-language.ts | Form reload | language |
 | src/server/limit-notifier.ts | Limit pushes | format, i18n, messages, storage, threads, forecast, hidden-providers, thresholds, windows |
 | src/server/messages.ts | Message cleaning | — |
-| src/server/poller.ts | Host polling | messages, storage, contract, forecast, pace, plan, windows, zod |
+| src/server/poller.ts | Host polling | messages, provider-data, storage, contract |
 | src/server/pool.ts | Pool source | messages, poller, storage, account-pool, contract, headroom, node:crypto, zod |
+| src/server/provider-data.ts | Provider parsing and grouping | messages, storage, contract, forecast, pace, plan, windows, zod |
 | src/server/rpc.ts | RPC service | auto-compact, src/server/codex-resets.ts, poller, src/server/pool.ts, storage, threads, card-style, contract, hidden-providers |
 | src/server/storage.ts | KV persistence | contract, forecast, language, pace, tokens, @get-bb/plugin-sdk |
 | src/server/threads.ts | Thread operations | storage, account-pool, contract, hidden-providers, language, percent-mode, zod |
