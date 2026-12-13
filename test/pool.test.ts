@@ -1,0 +1,258 @@
+import { describe, expect, it } from "vitest";
+import { PoolPoller, poolAccountId, poolUsage, poolWindowLabel, readPool, type PoolRpc } from "../src/server/pool";
+import { poolScope, type Storage } from "../src/server/storage";
+import type { AccountPool } from "../src/shared/account-pool";
+import { HOUR_MS } from "../src/shared/windows";
+import { Clock, iso, makeStorage, MIN, NOW } from "./helpers";
+
+const EMAIL = "someone@example.com";
+const KEY = "acct-key-123";
+
+function usage(session: number, weekly: number, over: Record<string, unknown> = {}) {
+  return {
+    status: "ok",
+    planLabel: "Plus",
+    plan: { id: "plus", multiplier: null },
+    accountEmail: EMAIL,
+    accountKey: KEY,
+    message: null,
+    windows: [
+      { kind: "five-hour", id: "w1", label: "5-hour limit", usedPercent: session, resetsAt: iso(NOW + 2 * HOUR_MS), model: null, cost: null },
+      { kind: "weekly", id: "w2", label: "Weekly", usedPercent: weekly, resetsAt: iso(NOW + 72 * HOUR_MS), model: null, cost: null },
+    ],
+    ...over,
+  };
+}
+
+interface Resource {
+  id: string;
+  providerId: string;
+  usage: unknown;
+  observedAt?: number | null;
+  fail?: string;
+}
+
+/** A stand-in for the `account-pool` plugin's `provider-usage.v1` RPC. */
+class FakePool {
+  resources: Resource[] = [];
+  listFails: string | null = null;
+  calls: { method: string; input: Record<string, string | boolean> }[] = [];
+  rpc: PoolRpc = async (method, input, output) => {
+    this.calls.push({ method, input });
+    if (method === "provider-usage.v1.listResources") {
+      if (this.listFails !== null) throw new Error(this.listFails);
+      return output.parse({
+        resources: this.resources.map((r) => ({ id: r.id, accountKey: KEY, providerId: r.providerId, label: EMAIL, scope: "global" })),
+      });
+    }
+    expect(method).toBe("provider-usage.v1.getResource");
+    const r = this.resources.find((x) => x.id === input.resourceId);
+    if (r === undefined) throw new Error("unknown resource");
+    if (r.fail !== undefined) throw new Error(r.fail);
+    return output.parse({ accountKey: KEY, observedAt: r.observedAt ?? null, usage: r.usage });
+  };
+}
+
+function setup(setting: AccountPool = "first") {
+  const fake = new FakePool();
+  const storage = makeStorage();
+  const clock = new Clock();
+  const state = { setting, invalidations: 0, warnings: [] as string[] };
+  const poller = new PoolPoller({
+    rpc: fake.rpc,
+    storage,
+    setting: async () => state.setting,
+    intervalMinutes: async () => 2,
+    invalidate: () => {
+      state.invalidations += 1;
+    },
+    now: clock.now,
+    log: { warn: (m) => state.warnings.push(m) },
+  });
+  return { fake, storage, clock, state, poller };
+}
+
+/** Every string stored under the plugin's keys, for leak checks. */
+async function dump(storage: Storage, accountIds: string[]): Promise<string> {
+  const parts = [JSON.stringify(await storage.poolIndex())];
+  for (const id of accountIds) parts.push(JSON.stringify(await storage.latest(poolScope(id))));
+  return parts.join("\n");
+}
+
+describe("pool window labels", () => {
+  it("names the pool's windows like the host's", () => {
+    expect(poolWindowLabel({ label: "5-hour limit", kind: "five-hour" })).toBe("Current session");
+    expect(poolWindowLabel({ label: "Weekly", kind: "weekly" })).toBe("Weekly limit");
+    expect(poolWindowLabel({ label: "Weekly", kind: "weekly", model: "fable" })).toBe("Fable");
+    expect(poolWindowLabel({ label: "Daily cap", kind: "daily" })).toBe("Daily cap");
+  });
+
+  it("drops the e-mail and the account key from the usage", () => {
+    const out = JSON.stringify(poolUsage(usage(10, 20)));
+    expect(out).not.toContain(EMAIL);
+    expect(out).not.toContain(KEY);
+    expect(out).toContain("Current session");
+    expect(poolUsage({ status: "nonsense" })).toBeNull();
+  });
+
+  it("gives a resource a short stable id", () => {
+    expect(poolAccountId("res_1")).toMatch(/^[0-9a-f]{12}$/);
+    expect(poolAccountId("res_1")).toBe(poolAccountId("res_1"));
+    expect(poolAccountId("res_1")).not.toBe(poolAccountId("res_2"));
+  });
+});
+
+describe("PoolPoller", () => {
+  it("does nothing while the setting is off", async () => {
+    const { fake, poller, storage, state } = setup("off");
+    fake.resources = [{ id: "res_1", providerId: "codex", usage: usage(10, 20) }];
+    await poller.tick();
+    await poller.poll();
+    expect(fake.calls).toEqual([]);
+    expect(await storage.poolIndex()).toBeNull();
+    expect(await readPool(storage, "off", NOW)).toBeNull();
+    expect(state.invalidations).toBe(0);
+  });
+
+  it("stores each account under its own scope without identifiers and numbers them", async () => {
+    const { fake, poller, storage, state } = setup("after");
+    fake.resources = [
+      { id: "res_1", providerId: "codex", usage: usage(10, 20), observedAt: NOW - MIN },
+      { id: "res_2", providerId: "codex", usage: usage(50, 60) },
+      { id: "res_3", providerId: "claude-code", usage: usage(5, 15) },
+    ];
+    await poller.tick();
+    expect(fake.calls.filter((c) => c.method === "provider-usage.v1.getResource").map((c) => c.input.refresh)).toEqual([false, false, false]);
+    expect(state.invalidations).toBe(1);
+
+    const pool = (await readPool(storage, "after", NOW))!;
+    expect(pool).toMatchObject({ position: "after", polledAt: NOW, pollError: null });
+    expect(pool.accounts.map((a) => [a.providerId, a.number, a.count])).toEqual([
+      ["codex", 1, 2],
+      ["codex", 2, 2],
+      ["claude-code", 1, 1],
+    ]);
+    const first = pool.accounts[0]!;
+    expect(first).toMatchObject({ status: "ok", planLabel: "Plus", measuredAt: NOW - MIN, checkedAt: NOW });
+    expect(first.windows.map((w) => [w.label, w.usedPercent])).toEqual([
+      ["Current session", 10],
+      ["Weekly limit", 20],
+    ]);
+
+    const stored = await dump(storage, pool.accounts.map((a) => a.accountId));
+    for (const secret of [EMAIL, KEY, "res_1", "res_2", "res_3"]) expect(stored).not.toContain(secret);
+    expect(JSON.stringify(pool)).not.toContain(EMAIL);
+  });
+
+  it("asks bb for fresh numbers on a manual poll", async () => {
+    const { fake, poller } = setup();
+    fake.resources = [{ id: "res_1", providerId: "codex", usage: usage(10, 20) }];
+    await poller.poll();
+    expect(fake.calls.find((c) => c.method === "provider-usage.v1.getResource")?.input).toEqual({ resourceId: "res_1", refresh: true });
+  });
+
+  it("waits for the interval between ticks and backs off after a failure", async () => {
+    const { fake, poller, clock } = setup();
+    fake.listFails = "Plugin account-pool is not installed";
+    await poller.tick();
+    expect(fake.calls).toHaveLength(1);
+    clock.advance(2 * MIN);
+    await poller.tick();
+    // After one failure the next try waits 5 minutes.
+    expect(fake.calls).toHaveLength(1);
+    clock.advance(3 * MIN);
+    fake.listFails = null;
+    await poller.tick();
+    expect(fake.calls).toHaveLength(2);
+    clock.advance(MIN);
+    await poller.tick();
+    expect(fake.calls).toHaveLength(2);
+    clock.advance(2 * MIN);
+    await poller.tick();
+    expect(fake.calls).toHaveLength(3);
+  });
+
+  it("reports a pool that cannot be listed and keeps the accounts read before", async () => {
+    const { fake, poller, storage, state, clock } = setup();
+    fake.resources = [{ id: "res_1", providerId: "codex", usage: usage(10, 20) }];
+    await poller.poll();
+    fake.listFails = "Plugin account-pool is not installed";
+    clock.advance(MIN);
+    await poller.poll();
+    const pool = (await readPool(storage, "first", clock.value))!;
+    expect(pool.pollError).toBe("Account Pooler: Plugin account-pool is not installed");
+    expect(pool.accounts).toHaveLength(1);
+    expect(state.warnings).toEqual(["account pool poll: Account Pooler: Plugin account-pool is not installed"]);
+  });
+
+  it("keeps one account's failure on its own row", async () => {
+    const { fake, poller, storage, clock } = setup();
+    fake.resources = [
+      { id: "res_1", providerId: "codex", usage: usage(10, 20) },
+      { id: "res_2", providerId: "codex", usage: usage(30, 40) },
+    ];
+    await poller.poll();
+    fake.resources[1]!.fail = "timed out";
+    clock.advance(MIN);
+    await poller.poll();
+    const pool = (await readPool(storage, "first", clock.value))!;
+    expect(pool.pollError).toBeNull();
+    expect(pool.accounts.map((a) => a.status)).toEqual(["ok", "error"]);
+    const failed = pool.accounts[1]!;
+    expect(failed.message).toBe("timed out");
+    // The last numbers stay, without forecast and pace.
+    expect(failed.windows.map((w) => [w.usedPercent, w.forecast, w.pace])).toEqual([
+      [30, null, null],
+      [40, null, null],
+    ]);
+  });
+
+  it("forgets an account that left the pool", async () => {
+    const { fake, poller, storage } = setup();
+    fake.resources = [
+      { id: "res_1", providerId: "codex", usage: usage(10, 20) },
+      { id: "res_2", providerId: "codex", usage: usage(30, 40) },
+    ];
+    await poller.poll();
+    const gone = poolAccountId("res_2");
+    expect((await storage.latest(poolScope(gone))).providers).toHaveLength(1);
+    fake.resources.pop();
+    await poller.poll();
+    expect((await storage.latest(poolScope(gone))).providers).toEqual([]);
+    const pool = (await readPool(storage, "first", NOW))!;
+    expect(pool.accounts.map((a) => [a.number, a.count])).toEqual([[1, 1]]);
+  });
+
+  it("keeps history per account, so each gets its own forecast", async () => {
+    const { fake, poller, storage, clock } = setup();
+    fake.resources = [
+      { id: "res_1", providerId: "codex", usage: usage(10, 20) },
+      { id: "res_2", providerId: "codex", usage: usage(10, 20) },
+    ];
+    await poller.poll();
+    clock.advance(30 * MIN);
+    fake.resources[0]!.usage = usage(40, 22);
+    fake.resources[1]!.usage = usage(11, 20);
+    await poller.poll();
+    const [busy, idle] = (await readPool(storage, "first", clock.value))!.accounts;
+    const session = (a: typeof busy) => a!.windows.find((w) => w.label === "Current session")!;
+    expect(session(busy).forecast?.current?.projectedPercent ?? 0).toBeGreaterThan(session(idle).forecast?.current?.projectedPercent ?? 0);
+  });
+
+  it("drops the forecast of numbers older than 30 minutes", async () => {
+    const { fake, poller, storage } = setup();
+    fake.resources = [{ id: "res_1", providerId: "codex", usage: usage(10, 20) }];
+    await poller.poll();
+    const fresh = (await readPool(storage, "first", NOW))!.accounts[0]!;
+    expect(fresh.windows.some((w) => w.forecast !== null)).toBe(true);
+    const old = (await readPool(storage, "first", NOW + 31 * MIN))!.accounts[0]!;
+    expect(old.windows.every((w) => w.forecast === null && w.pace === null)).toBe(true);
+  });
+
+  it("shows an account that was never read as an error row", async () => {
+    const storage = makeStorage();
+    await storage.setPoolIndex({ polledAt: NOW, pollError: null, accounts: [{ accountId: "abc123abc123", providerId: "codex" }] });
+    const pool = (await readPool(storage, "first", NOW))!;
+    expect(pool.accounts[0]).toMatchObject({ status: "error", message: "Not read yet", windows: [] });
+  });
+});

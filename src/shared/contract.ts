@@ -144,6 +144,33 @@ const hostLimitsSchema = z.object({
 });
 export type HostLimits = z.infer<typeof hostLimitsSchema>;
 
+/** Where the pool tab stands: `first` also makes it the compact widgets' source. */
+export const POOL_POSITIONS = ["first", "after"] as const;
+export type PoolPosition = (typeof POOL_POSITIONS)[number];
+
+/** One account of bb's Account Pooler; no e-mail, account key or resource id. */
+const poolAccountSchema = providerLimitsSchema.extend({
+  /** A short hash of the pool's resource id: stable, not reversible. */
+  accountId: z.string(),
+  /** 1-based number of the account among the pool's accounts of this provider, in pool order. */
+  number: z.number().int(),
+  /** How many pool accounts this provider has. */
+  count: z.number().int(),
+});
+export type PoolAccount = z.infer<typeof poolAccountSchema>;
+
+/** bb's Account Pooler as a limits source, when the `accountPool` setting is on. */
+const poolSchema = z.object({
+  position: z.enum(POOL_POSITIONS),
+  /** Epoch ms of the latest pool poll, or null before the first one. */
+  polledAt: z.number().nullable(),
+  /** Why the latest pool poll failed as a whole (no pool plugin, no answer). */
+  pollError: z.string().nullable(),
+  /** In pool order. */
+  accounts: z.array(poolAccountSchema),
+});
+export type PoolLimits = z.infer<typeof poolSchema>;
+
 // --- Auto-compact log --------------------------------------------------------
 
 const COMPACT_RESULTS = ["compacted", "failed", "unsupported", "cancelled"] as const;
@@ -180,6 +207,8 @@ export const snapshotSchema = z.object({
   hosts: z.array(hostLimitsSchema),
   /** Newest first, at most RECENT_COMPACTIONS. */
   recentCompactions: z.array(compactLogEntrySchema),
+  /** bb's Account Pooler; absent or null while the `accountPool` setting is off. */
+  pool: poolSchema.nullable().optional(),
 });
 export type LimitsSnapshot = z.infer<typeof snapshotSchema>;
 

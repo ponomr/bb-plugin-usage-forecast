@@ -10,7 +10,7 @@ import { parseSidebarShow, type SidebarShow } from "../shared/sidebar-show";
 import { limitPercent, limitPercentText, providerName, windowLabel } from "./format";
 import { headerView } from "./header-model";
 import { STRINGS, type Strings } from "./i18n";
-import { indicatorTitle, indicatorView, providerStaleAt, staleNote } from "./indicator";
+import { indicatorTitle, indicatorView, providerStaleAt, staleNote, worstSource } from "./indicator";
 import { ringWindow, windowView } from "./model";
 import type { RingWindow } from "./ring-icon";
 import { createStore } from "./store";
@@ -80,7 +80,7 @@ export function IndicatorFeeder() {
       outer = ringWindow(s, view.session, now);
       inner = ringWindow(s, view.weekly, now);
       const id = view.provider.providerId;
-      title = ringsTitle(s, worst?.hostName ?? null, id, [view.session, view.weekly], now, providerStaleAt(snapshot, id));
+      title = ringsTitle(s, worstSource(s, worst), id, [view.session, view.weekly], now, providerStaleAt(snapshot, id, now));
     }
   }
   const ring = worst === null ? null : { percent: limitPercent(s, worst.usedPercent), tone: worst.tone };

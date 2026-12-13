@@ -4,7 +4,7 @@
 // (`sharedWith`) is one account: every one of its hosts lists it, from its
 // newest answer, and the ring counts it once.
 
-import type { HostLimits, LimitsSnapshot, ProviderLimits } from "../shared/contract";
+import type { HostLimits, LimitsSnapshot, PoolLimits, ProviderLimits } from "../shared/contract";
 import { paceRank, type PaceState } from "../shared/pace";
 import type { Tone } from "../shared/thresholds";
 import { formatClock, limitPercentText, providerName, windowLabel } from "./format";
@@ -12,10 +12,15 @@ import type { Strings } from "./i18n";
 import { hostStale, windowView, withoutForecast } from "./model";
 import { accountGroups } from "../shared/accounts";
 import { isHidden } from "../shared/hidden-providers";
+import { isPoolAccount, POOL_GROUP_ID, poolStaleAt, sourceHosts } from "./pool";
 
 export interface WorstWindow {
-  /** The host the window is listed under; null when only one host is known. */
+  /** The host the window is listed under; null when only one source is shown, and for the pool. */
   hostName: string | null;
+  /** The source host the window was found on (see `sourceHosts`); the header and the card match it. */
+  hostId: string | null;
+  /** The window is a pool account's, standing in for its provider (`accountPool` on `first`). */
+  pool: boolean;
   providerId: string;
   label: string;
   model: string | null;
@@ -34,18 +39,28 @@ export interface IndicatorProvider {
   provider: ProviderLimits;
   /** The other hosts that share this provider's account. */
   alsoOn: string[];
+  /** A pool account's number among the pool's accounts of its provider, and how many there are. */
+  account?: { number: number; count: number };
 }
 
-interface IndicatorGroup {
+export interface IndicatorGroup {
+  /** The host's id; `POOL_GROUP_ID` for the pool. */
   hostId: string | null;
+  /** The host's name; empty for the pool, whose tab name is a UI string. */
   hostName: string;
+  pool: boolean;
   providers: IndicatorProvider[];
 }
 
 interface IndicatorView {
   worst: WorstWindow | null;
+  /** The card's tabs: the hosts, and the pool first or last when it is on. */
   groups: IndicatorGroup[];
-  /** True when more than one host is known: the card shows one host at a time, picked by tabs. */
+  /** The hosts the compact widgets draw from, a pool account standing in when the pool is first (`sourceHosts`). */
+  source: IndicatorGroup[];
+  /** The tab the card opens on: the pool when it is first, else the worst window's host. */
+  defaultGroup: IndicatorGroup | undefined;
+  /** True when more than one tab is shown: the card shows one at a time, picked by tabs. */
   showHosts: boolean;
   /** Hosts that cannot be read now and have nothing listed, by name. */
   unavailable: string[];
@@ -66,13 +81,18 @@ function hostName(host: HostLimits): string {
   return host.name ?? host.hostId ?? "";
 }
 
-const EMPTY: IndicatorView = { worst: null, groups: [], showHosts: false, unavailable: [] };
+const EMPTY: IndicatorView = { worst: null, groups: [], source: [], defaultGroup: undefined, showHosts: false, unavailable: [] };
 
-/** `hidden`: provider ids the ring and the card leave out. */
-export function indicatorView(snapshot: LimitsSnapshot | undefined, now: number, hidden: readonly string[] = []): IndicatorView {
-  if (snapshot === undefined || snapshot.polledAt === null) return EMPTY;
-  const hosts = snapshot.hosts;
-  const showHosts = hosts.length > 1;
+interface HostGroups {
+  groups: IndicatorGroup[];
+  /** Per listed provider, when its data is not current (see `WorstWindow.staleAt`). */
+  staleAt: Map<ProviderLimits, number | null>;
+  /** Hosts that cannot be read now and have nothing listed. */
+  unavailable: HostLimits[];
+}
+
+/** One group per host that lists a provider with windows; an account shared by hosts is listed on each from its newest answer. */
+function hostGroups(hosts: readonly HostLimits[], now: number, hidden: readonly string[]): HostGroups {
   const providersOf = hosts.map((h) => (hostStale(h) ? withoutForecast(h.providers) : h.providers).filter((p) => !isHidden(hidden, p.providerId)));
   const groups: IndicatorProvider[][] = hosts.map(() => []);
   const listed = new Set<number>();
@@ -92,22 +112,61 @@ export function indicatorView(snapshot: LimitsSnapshot | undefined, now: number,
       }
     }
     if (best === null || best.windows.length === 0) continue;
-    staleAt.set(best, hostStale(hosts[bestHost]!) ? (best.measuredAt ?? hosts[bestHost]!.polledAt) : null);
+    const stale = isPoolAccount(best)
+      ? poolStaleAt(best, now)
+      : hostStale(hosts[bestHost]!)
+        ? (best.measuredAt ?? hosts[bestHost]!.polledAt)
+        : null;
+    staleAt.set(best, stale);
     for (const i of members) {
       listed.add(i);
       groups[i]!.push({ provider: best, alsoOn: members.filter((j) => j !== i).map((j) => hostName(hosts[j]!)) });
     }
   }
+  return {
+    groups: groups.flatMap((providers, i) =>
+      providers.length === 0 ? [] : [{ hostId: hosts[i]!.hostId, hostName: hostName(hosts[i]!), pool: false, providers }],
+    ),
+    staleAt,
+    unavailable: hosts.filter((h, i) => hostStale(h) && !listed.has(i)),
+  };
+}
 
+/** The pool's tab: every pool account but those of hidden providers, in pool order. */
+function poolGroup(pool: PoolLimits, hidden: readonly string[]): IndicatorGroup {
+  return {
+    hostId: POOL_GROUP_ID,
+    hostName: "",
+    pool: true,
+    providers: pool.accounts
+      .filter((a) => !isHidden(hidden, a.providerId))
+      .map((a) => ({ provider: a, alsoOn: [], account: { number: a.number, count: a.count } })),
+  };
+}
+
+/** `hidden`: provider ids the ring and the card leave out. */
+export function indicatorView(snapshot: LimitsSnapshot | undefined, now: number, hidden: readonly string[] = []): IndicatorView {
+  if (snapshot === undefined || snapshot.polledAt === null) return EMPTY;
+  const machines = hostGroups(snapshot.hosts, now, hidden);
+  const pool = snapshot.pool ?? null;
+  const tab = pool === null ? null : poolGroup(pool, hidden);
+  const groups = tab === null ? machines.groups : pool!.position === "first" ? [tab, ...machines.groups] : [...machines.groups, tab];
+  const showHosts = groups.length > 1;
+
+  const hosts = sourceHosts(snapshot, now);
+  const source = hosts === snapshot.hosts ? machines : hostGroups(hosts, now, hidden);
   let worst: WorstWindow | null = null;
-  groups.forEach((entries, i) => {
-    for (const { provider } of entries) {
+  for (const group of source.groups) {
+    for (const { provider } of group.providers) {
+      const pooled = isPoolAccount(provider);
       for (const window of provider.windows) {
         // A passed reset: the percent belongs to the finished window.
         if (window.resetsAt !== null && window.resetsAt <= now) continue;
         const view = windowView(window, now);
         const candidate: WorstWindow = {
-          hostName: showHosts ? hostName(hosts[i]!) : null,
+          hostName: showHosts && !pooled ? group.hostName : null,
+          hostId: group.hostId,
+          pool: pooled,
           providerId: provider.providerId,
           label: window.label,
           model: window.model,
@@ -116,31 +175,38 @@ export function indicatorView(snapshot: LimitsSnapshot | undefined, now: number,
           state: view.pace,
           tone: view.tone,
           even: view.even,
-          staleAt: staleAt.get(provider) ?? null,
+          staleAt: source.staleAt.get(provider) ?? null,
         };
         if (worst === null || compareWorst(candidate, worst) < 0) worst = candidate;
       }
     }
-  });
+  }
+  const w = worst as WorstWindow | null;
+  const defaultGroup =
+    (pool?.position === "first" ? tab! : undefined) ??
+    (w === null ? undefined : groups.find((g) => !g.pool && g.hostId === w.hostId)) ??
+    groups[0];
 
   return {
     worst,
-    groups: groups.flatMap((providers, i) =>
-      providers.length === 0 ? [] : [{ hostId: hosts[i]!.hostId, hostName: hostName(hosts[i]!), providers }],
-    ),
+    groups,
+    source: source.groups,
+    defaultGroup,
     showHosts,
-    unavailable: hosts.filter((h, i) => hostStale(h) && !listed.has(i)).map(hostName),
+    unavailable: machines.unavailable.map(hostName),
   };
 }
 
 /**
  * P4: when a provider's data is not current, the time it was measured: every
- * host that lists it with windows cannot be read now. Null while one can.
+ * host that lists it with windows cannot be read now, or the pool account
+ * standing in for it is not current. Null while one can.
  */
-export function providerStaleAt(snapshot: LimitsSnapshot, providerId: string): number | null {
+export function providerStaleAt(snapshot: LimitsSnapshot, providerId: string, now: number): number | null {
   let latest: number | null = null;
-  for (const host of snapshot.hosts) {
+  for (const host of sourceHosts(snapshot, now)) {
     const p = host.providers.find((x) => x.providerId === providerId);
+    if (p !== undefined && isPoolAccount(p)) return poolStaleAt(p, now);
     if (p?.status !== "ok" || p.windows.length === 0) continue;
     if (!hostStale(host)) return null;
     const at = p.measuredAt ?? host.polledAt;
@@ -154,12 +220,19 @@ export function staleNote(s: Strings, staleAt: number | null, now: number): stri
   return staleAt === null ? "" : `. ${s.hostStale(formatClock(s, staleAt, now))}`;
 }
 
+/** The name a title puts first: the pool's, or the host's when there are several sources. */
+export function worstSource(s: Strings, worst: Pick<WorstWindow, "hostName" | "pool"> | null): string | null {
+  if (worst === null) return null;
+  return worst.pool ? s.poolTab : worst.hostName;
+}
+
 /** The ring's title, e.g. "laptop · Claude Code · 5 Hour: 92%, critical". */
 export function indicatorTitle(s: Strings, worst: WorstWindow | null, now: number): string {
   if (worst === null) return `${s.indicatorLabel}: ${s.noLimitsData}`;
   const value = limitPercentText(s, worst.usedPercent);
   const parts = [providerName(s, worst.providerId), windowLabel(s, worst.label, worst.model)];
-  if (worst.hostName !== null) parts.unshift(worst.hostName);
+  const source = worstSource(s, worst);
+  if (source !== null) parts.unshift(source);
   const state = worst.state === null ? "" : `, ${s.paceStateName[worst.state]}`;
   return `${parts.join(" · ")}: ${value}${state}${staleNote(s, worst.staleAt, now)}`;
 }

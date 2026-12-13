@@ -207,6 +207,43 @@ describe("SidebarCard", () => {
   });
 });
 
+describe("SidebarCard, account pool", () => {
+  const pooled = (position: "first" | "after") =>
+    snapshot([], {
+      hosts: [
+        host("server", [provider("codex", [win("Weekly limit", 40)])], { primary: true }),
+        host("laptop", [provider("claude-code", [win("Current session", 70)])]),
+      ],
+      pool: {
+        position,
+        polledAt: Date.now(),
+        pollError: null,
+        accounts: [
+          { ...provider("codex", [win("Current session", 10)]), accountId: "aaaaaaaaaaaa", number: 1, count: 2 },
+          { ...provider("codex", [], { status: "error", message: "timed out" }), accountId: "bbbbbbbbbbbb", number: 2, count: 2 },
+        ],
+      },
+    });
+
+  it("first: the pool is the first tab and opens by default, its accounts numbered", async () => {
+    render(SidebarCard, props, backend({ snapshot: pooled("first") }));
+    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(3));
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Pool", "server", "laptop"]);
+    expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Pool");
+    const section = card().querySelector('[data-host="~pool"]') as HTMLElement;
+    expect(within(section).getByText("Codex 1")).toBeTruthy();
+    expect(within(section).getByText("Codex 2")).toBeTruthy();
+    expect(section.textContent).toContain("timed out");
+  });
+
+  it("after: the pool is the last tab and the card opens on a machine", async () => {
+    render(SidebarCard, props, backend({ snapshot: pooled("after") }));
+    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(3));
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["server", "laptop", "Pool"]);
+    expect(screen.getByRole("tab", { selected: true }).textContent).toBe("laptop");
+  });
+});
+
 describe("hidden providers (UF-11)", () => {
   it("leaves hidden providers out of the card; all hidden is the empty state (AE4)", async () => {
     const s = snapshot([provider("claude-code", [win("Current session", 30)]), provider("codex", [win("Weekly limit", 97)])]);

@@ -3,6 +3,7 @@
 // override from plugin metadata, and the effective auto-compact policy.
 // Host answers are parsed here, at the boundary.
 
+import { parseAccountPool, type AccountPool } from "../shared/account-pool";
 import { z } from "zod";
 import {
   CONTEXT_LIMIT_DEFAULT_TOKENS,
@@ -52,6 +53,8 @@ export interface PluginSettings {
   percentMode: PercentMode;
   /** Provider ids left out of the band, the sign, limit pushes and `headroom`. */
   hiddenProviders: string[];
+  /** Whether and where the widgets show bb's Account Pooler. */
+  accountPool: AccountPool;
 }
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
@@ -102,6 +105,7 @@ export function parseSettings(raw: Record<string, unknown> | null | undefined): 
     language: parseLang(raw?.language),
     percentMode: parsePercentMode(raw?.percentMode),
     hiddenProviders: parseHiddenProviders(raw?.hiddenProviders),
+    accountPool: parseAccountPool(raw?.accountPool),
   };
 }
 

@@ -11,11 +11,14 @@
 // percent; a window whose reset has passed does not count, since its percent
 // belongs to the finished window.
 //
+// bb's Account Pooler accounts, when the snapshot has them, rank as their own
+// entries next to the hosts' accounts.
+//
 // Pure: no SDK, no clock. Callers pass `now`.
 
 import { accountBlocks } from "./accounts";
 import { isHidden } from "./hidden-providers";
-import type { LimitsSnapshot, LimitWindow, ProviderStatus } from "./contract";
+import type { LimitsSnapshot, LimitWindow, ProviderLimits, ProviderStatus } from "./contract";
 import { mainProjection } from "./forecast";
 import { paceRank, rawPaceState, worsePace, type PaceState } from "./pace";
 import { LIMIT_AMBER_PERCENT } from "./thresholds";
@@ -88,8 +91,10 @@ export interface HeadroomEntry {
   planLabel: string | null;
   /** The plan's multiplier, or null (see `src/shared/plan.ts`). */
   planMultiplier: number | null;
-  /** Every host signed in to this account, primary first. */
+  /** Every host signed in to this account, primary first; empty for a pool account. */
   hosts: { hostId: string | null; hostName: string | null }[];
+  /** A pool account of bb's Account Pooler: its number among the provider's pool accounts and their count; else null. */
+  pool: { number: number; count: number } | null;
   verdict: ProviderVerdict;
   /** For `hit`: the latest reset among the used-up windows, null when one has no reset time. */
   availableAt: number | null;
@@ -155,48 +160,65 @@ export function providerHeadroom(snapshot: LimitsSnapshot, now: number, options:
   const entries: HeadroomEntry[] = [];
   for (const block of blocksOf(snapshot, options)) {
     if (leftOut(block.provider.providerId, options)) continue;
-    const p = block.provider;
-    const base = {
-      providerId: p.providerId,
-      planLabel: p.planLabel,
-      planMultiplier: p.planMultiplier ?? null,
-      hosts: block.members.map((m) => ({ hostId: m.host.hostId, hostName: m.host.name })),
-      status: p.status,
-      measuredAt: p.measuredAt,
-      stale: p.status === "ok" && p.measuredAt !== null && now - p.measuredAt > STALE_AFTER_MS,
-      message: p.message,
-    };
-    const counted = (p.status === "ok" ? p.windows : [])
-      .filter((w) => w.resetsAt === null || w.resetsAt > now)
-      .map((w) => {
-        const verdict = windowVerdict(w, now);
-        const worst: WorstWindow = { label: w.label, model: w.model, usedPercent: w.usedPercent, resetsAt: w.resetsAt, ...verdict };
-        const score = verdict.projectedPercent ?? w.usedPercent;
-        return { worst, state: countedState(verdict, w.usedPercent), score };
-      });
-    if (counted.length === 0) {
-      entries.push({ ...base, verdict: "unknown", availableAt: null, worstWindow: null });
-      continue;
-    }
-    const tightest = counted.reduce((a, b) =>
-      paceRank(b.state) > paceRank(a.state) || (paceRank(b.state) === paceRank(a.state) && b.score > a.score) ? b : a,
-    );
-    const verdict: ProviderVerdict = tightest.state === "calm" ? "headroom" : tightest.state;
-    let availableAt: number | null = null;
-    if (verdict === "hit") {
-      const resets = counted.filter((c) => c.state === "hit").map((c) => c.worst.resetsAt);
-      availableAt = resets.includes(null) ? null : Math.max(...(resets as number[]));
-    }
-    entries.push({ ...base, verdict, availableAt, worstWindow: tightest.worst });
+    const hosts = block.members.map((m) => ({ hostId: m.host.hostId, hostName: m.host.name }));
+    entries.push(entryOf(block.provider, hosts, null, now));
+  }
+  for (const a of poolOf(snapshot, options)) {
+    if (leftOut(a.providerId, options)) continue;
+    entries.push(entryOf(a, [], { number: a.number, count: a.count }, now));
   }
   // A stable sort: a tie keeps the snapshot order.
   return entries.sort((a, b) => VERDICT_ORDER[a.verdict] - VERDICT_ORDER[b.verdict] || sortScore(a) - sortScore(b));
 }
 
+/** The pool accounts the ranking considers: all of them unless it is limited to one host. */
+function poolOf(snapshot: LimitsSnapshot, options: HeadroomOptions) {
+  return options.hostId === undefined ? (snapshot.pool?.accounts ?? []) : [];
+}
+
+function entryOf(
+  p: ProviderLimits,
+  hosts: HeadroomEntry["hosts"],
+  pool: HeadroomEntry["pool"],
+  now: number,
+): HeadroomEntry {
+  const base = {
+    providerId: p.providerId,
+    planLabel: p.planLabel,
+    planMultiplier: p.planMultiplier ?? null,
+    hosts,
+    pool,
+    status: p.status,
+    measuredAt: p.measuredAt,
+    stale: p.status === "ok" && p.measuredAt !== null && now - p.measuredAt > STALE_AFTER_MS,
+    message: p.message,
+  };
+  const counted = (p.status === "ok" ? p.windows : [])
+    .filter((w) => w.resetsAt === null || w.resetsAt > now)
+    .map((w) => {
+      const verdict = windowVerdict(w, now);
+      const worst: WorstWindow = { label: w.label, model: w.model, usedPercent: w.usedPercent, resetsAt: w.resetsAt, ...verdict };
+      const score = verdict.projectedPercent ?? w.usedPercent;
+      return { worst, state: countedState(verdict, w.usedPercent), score };
+    });
+  if (counted.length === 0) return { ...base, verdict: "unknown", availableAt: null, worstWindow: null };
+  const tightest = counted.reduce((a, b) =>
+    paceRank(b.state) > paceRank(a.state) || (paceRank(b.state) === paceRank(a.state) && b.score > a.score) ? b : a,
+  );
+  const verdict: ProviderVerdict = tightest.state === "calm" ? "headroom" : tightest.state;
+  let availableAt: number | null = null;
+  if (verdict === "hit") {
+    const resets = counted.filter((c) => c.state === "hit").map((c) => c.worst.resetsAt);
+    availableAt = resets.includes(null) ? null : Math.max(...(resets as number[]));
+  }
+  return { ...base, verdict, availableAt, worstWindow: tightest.worst };
+}
+
 export function headroomReport(snapshot: LimitsSnapshot, now: number, options: HeadroomOptions = {}): HeadroomReport {
   const ageMs = snapshot.polledAt === null ? null : Math.max(0, now - snapshot.polledAt);
   const polled = snapshot.polledAt !== null;
-  const hidden = polled ? blocksOf(snapshot, options).map((b) => b.provider.providerId).filter((id) => leftOut(id, options)) : [];
+  const ids = [...blocksOf(snapshot, options).map((b) => b.provider.providerId), ...poolOf(snapshot, options).map((a) => a.providerId)];
+  const hidden = polled ? ids.filter((id) => leftOut(id, options)) : [];
   return {
     polledAt: snapshot.polledAt,
     ageMs,

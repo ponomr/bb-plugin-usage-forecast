@@ -2,7 +2,8 @@
 // windows. In a thread it is the provider the band shows (the thread's own
 // provider when it has windows, else the worst one of the thread's host);
 // elsewhere, or while the thread is not known, the provider of the worst
-// window across every host.
+// window across every host. With the pool first, a pool account stands in
+// for its provider (`sourceHosts`).
 
 import type { LimitWindow, LimitsSnapshot, ProviderLimits } from "../shared/contract";
 import type { Strings } from "./i18n";
@@ -46,7 +47,7 @@ export function headerView(
     const view = indicatorView(snapshot, now, hidden);
     const worst = view.worst;
     if (worst !== null) {
-      const group = view.groups.find((g) => worst.hostName === null || g.hostName === worst.hostName) ?? view.groups[0];
+      const group = view.source.find((g) => g.hostId === worst.hostId) ?? view.source[0];
       provider = group?.providers.find((e) => e.provider.providerId === worst.providerId)?.provider ?? null;
     }
   }
@@ -75,7 +76,7 @@ export function headerProviders(
   }
   const view = indicatorView(snapshot, now, hidden);
   const worst = view.worst;
-  const group = view.groups.find((g) => worst === null || worst.hostName === null || g.hostName === worst.hostName) ?? view.groups[0];
+  const group = view.source.find((g) => worst === null || g.hostId === worst.hostId) ?? view.source[0];
   return (group?.providers ?? []).map((e) => e.provider).filter((p) => p.windows.length > 0);
 }
 
