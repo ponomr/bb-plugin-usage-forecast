@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Tokens } from "../src/shared/contract";
 import { worstProvider } from "../src/app/model";
 import { backend, callsTo, forecastOf, provider, render, snapshot, T, threadState, win } from "./app-fixtures";
-import { Banner, twoProviders, findWindow, opened, providerBlock } from "./banner-fixtures";
+import { Banner, twoProviders, findWindow, providerBlock } from "./banner-fixtures";
 
 describe("band, Russian", () => {
   it("follows the language setting", async () => {

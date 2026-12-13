@@ -179,3 +179,11 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
 | test/thread-host.test.ts | src/server/threads.ts, test/helpers.ts |
 | test/token-counter.test.ts | src/server/storage.ts, src/server/token-counter.ts, src/shared/windows.ts, test/helpers.ts |
 | test/tokens.test.ts | src/shared/tokens.ts, src/shared/windows.ts |
+
+## Review against b5eab05
+
+The final local run of `npm run check` and `npm run build` passed.
+Comparing TypeScript syntax trees across the split CLI, poller, dictionaries and
+banner found the same declarations and bodies after excluding imports and exports.
+Original entry modules continue to expose the moved exports. The split adds no
+runtime wrapper. SDK registration, shared schemas, pool integration and storage are unchanged.
