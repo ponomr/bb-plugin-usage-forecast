@@ -33,6 +33,8 @@ export const keys = {
   hostLatest: (hostId: string) => `limits:latest:${enc(hostId)}`,
   hostWindows: (hostId: string, windowKey: string) => `limits:windows:${enc(hostId)}:${windowKey}`,
   hostIndex: "limits:hosts",
+  /** bb's Account Pooler: its accounts in pool order; each account's limits are on `poolScope(accountId)`. */
+  poolIndex: "limits:pool",
   /** Set once the closed windows stored before 0.4.23 were checked (`dropEarlyClosedWindows`). */
   windowsChecked: "limits:windows-checked",
   log: "autocompact:log",
@@ -105,6 +107,28 @@ export interface HostEntry {
   connected: boolean;
   polledAt: number | null;
   pollError: string | null;
+}
+
+/** Pool accounts kept; the pool's later accounts are dropped. */
+export const MAX_POOL_ACCOUNTS = 20;
+
+/**
+ * The scope a pool account's limits live on, like a host's. Host ids never
+ * contain "~" (they look like `host_bw9xvk997t`), so a pool scope never equals one.
+ */
+export const poolScope = (accountId: string): string => `pool~${accountId}`;
+
+/** One pool account: a hash of the pool's resource id and its provider. No account field. */
+export interface PoolEntry {
+  accountId: string;
+  providerId: string;
+}
+
+export interface PoolIndex {
+  polledAt: number | null;
+  pollError: string | null;
+  /** In pool order. */
+  accounts: PoolEntry[];
 }
 
 export interface HostIndex {
@@ -291,6 +315,23 @@ export class Storage {
     const keptIds = new Set(kept.map((h) => h.hostId));
     await this.kv.set(keys.hostIndex, { legacyOwner: index.legacyOwner, hosts: index.hosts.filter((h) => keptIds.has(h.hostId)) });
     return others.slice(room).map((h) => h.hostId);
+  }
+
+  /** Null before the first pool poll. Entries in another shape are dropped. */
+  async poolIndex(): Promise<PoolIndex | null> {
+    const v = (await this.kv.get<unknown>(keys.poolIndex)) as PoolIndex | null;
+    if (typeof v !== "object" || v === null || !Array.isArray(v.accounts)) return null;
+    return {
+      polledAt: isNum(v.polledAt) ? v.polledAt : null,
+      pollError: typeof v.pollError === "string" ? v.pollError : null,
+      accounts: v.accounts.filter(
+        (a): a is PoolEntry => typeof a === "object" && a !== null && typeof a.accountId === "string" && typeof a.providerId === "string",
+      ),
+    };
+  }
+
+  async setPoolIndex(index: PoolIndex): Promise<void> {
+    await this.kv.set(keys.poolIndex, { ...index, accounts: index.accounts.slice(0, MAX_POOL_ACCOUNTS) });
   }
 
   /** Deletes one host's scoped keys. The legacy keys are never touched. */

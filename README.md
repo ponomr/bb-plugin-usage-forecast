@@ -222,6 +222,18 @@ in the chosen styles.
   to the setting; to show it again, remove the id in the settings. Limits
   are still polled, and `bb usage-forecast status` lists every provider,
   hidden ones marked `[hidden]`.
+- **Account Pooler accounts as a source.** The «Account Pooler» setting
+  (off by default) reads the subscription accounts of bb's built-in Account
+  Pooler plugin. Each pool account keeps its own history, forecast and pace.
+  **First tab**: the limits card opens on a Pool tab before the machines,
+  and the band, the header, the sidebar ring and the floating widget show,
+  per provider, the pool account with the most headroom (the pool does not
+  say which account is in use). **After machines**: the Pool tab comes last
+  and the widgets keep the machines' own numbers. Accounts of one provider
+  are numbered («Codex 1», «Codex 2»); the plugin stores no e-mail, account
+  key or pool resource id. The pool is read on the same schedule as the
+  hosts, through the Account Pooler's `provider-usage.v1` RPC; Refresh asks
+  it for fresh numbers.
 - **Push before a limit runs out.** After each poll the server checks every
   limit window. When one reaches the threshold (90 % by default) it sends one
   push through bb's `push-notifications` plugin («Claude Code: 5 Hour limit at
@@ -297,6 +309,7 @@ in the styles chosen above.
 | Push at, % used | 90 | 50–100 | Share of a limit window used that sends the push, in either percent mode |
 | Check every, min | 2 | 1–10 | How often the server asks bb for limits |
 | Hidden providers | empty | provider ids, separated by commas or spaces | Providers left out of the band's other providers, the sidebar ring and card, the header, the floating widget, limit pushes and `headroom`; a thread's own provider stays. Case does not matter; an unknown id is ignored. `bb usage-forecast status` prints the ids |
+| Account Pooler | Off | Off, First tab, After machines | Limits of the accounts in bb's Account Pooler. First tab: the card opens on the Pool tab and the band, header, ring and floating widget show each provider's freest pool account. After machines: the Pool tab comes after the machines' tabs. Needs the built-in `account-pool` plugin |
 | CONTEXT · Limit, tokens | 150 000 | 10 000–2 000 000 | The global working limit: used when neither a provider limit nor the provider's own compaction point applies; a smaller model window caps it |
 | Claude Code context limit | 0 (auto) | 0, 10 000–2 000 000 | Working limit for Claude Code threads; auto uses the point where Claude Code compacts on its own, as bb reports it |
 | Codex context limit | 0 (auto) | 0, 10 000–2 000 000 | Working limit for Codex threads; bb reports no compaction point for Codex, so auto uses the global limit. Set it to your `model_auto_compact_token_limit` to measure against where Codex compacts |
@@ -373,6 +386,11 @@ of the call: `state` (the pace state, `early` or `unknown`), `lasts`,
 an even spend so far) and `resetsInMs`. Every provider has `planMultiplier`
 (a number above 1, or `null`) and `hidden` (from the «Hidden providers»
 setting); the text marks a hidden provider `[hidden]` after its status.
+With the «Account Pooler» setting on, `status` prints an `Account pool`
+block before or after the machines, per the setting, with each account as
+`codex 2 (Plus): ok`; `--json` has it in `pool` (`position`, `polledAt`,
+`pollError`, `accounts` with `number`, `count`, `hidden` and window
+verdicts), `null` while the setting is off.
 
 `headroom` ranks provider accounts from the most headroom to the tightest by
 their tightest window, for agents choosing where to send a job:
@@ -390,6 +408,10 @@ keeps one host's accounts; data older than 30 minutes is marked stale, for
 the whole report or for one account (`measured 2d 3h ago`). Hidden providers
 are left out of the ranking and listed in a last line `hidden: <ids>`
 (`hidden` in JSON); with `--thread` the thread's own provider stays in.
+With the «Account Pooler» setting on, every pool account is ranked too
+(`codex 2 in the account pool (Plus): headroom – …`; in JSON `pool:
+{number, count}`, `null` for a machine's account); `--host` and `--thread`
+leave the pool out.
 
 `tokens` prints each provider's sums for the server's day and month, without
 cache reads and, in brackets, with them, then the ten most recently counted

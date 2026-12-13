@@ -4,9 +4,25 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
-## Unreleased
+## 0.4.34 — 2026-12-13
 
-- Tooling only: `npm run check` (typecheck, Biome lint, knip, tests), `scripts/install-hooks.sh`, CI runs `check`; no runtime change.
+### Added
+
+- **Account Pooler accounts as a limits source** (#74). A new setting,
+  «Account Pooler»: Off (default), First tab, After machines. While it is
+  on, the server reads bb's built-in Account Pooler over its
+  `provider-usage.v1` RPC on the limits schedule; each pool account keeps
+  its own history, forecast and pace. First tab: the limits card opens on a
+  Pool tab before the machines, and the band, the header, the sidebar ring
+  and the floating widget show each provider's pool account with the most
+  headroom (the pool does not report which account is in use). After
+  machines: the Pool tab comes last and the widgets keep the machines'
+  numbers. Accounts of one provider are numbered («Codex 2»). `status`
+  prints an `Account pool` block and `headroom` ranks the pool accounts.
+  The plugin stores no e-mail, account key or pool resource id: an account
+  is kept under a short hash of its resource id.
+- Tooling: `npm run check` (typecheck, Biome lint, knip, tests),
+  `scripts/install-hooks.sh`, CI runs `check`.
 
 ## 0.4.33 — 2026-12-09
 

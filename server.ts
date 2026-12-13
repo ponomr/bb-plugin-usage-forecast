@@ -33,6 +33,8 @@ import { codexHostContract } from "./src/shared/codex-resets";
 import { createCli } from "./src/server/cli";
 import { LimitNotifier } from "./src/server/limit-notifier";
 import { Poller, TICK_CRON } from "./src/server/poller";
+import { ACCOUNT_POOL_PLUGIN_ID, PoolPoller } from "./src/server/pool";
+import { ACCOUNT_POOL, DEFAULT_ACCOUNT_POOL } from "./src/shared/account-pool";
 import { createService, hideProvider, setCardStyle } from "./src/server/rpc";
 import { Storage } from "./src/server/storage";
 import { TokenCounter } from "./src/server/token-counter";
@@ -147,6 +149,14 @@ export default async function plugin(bb: BbPluginApi) {
       experimental_schema: pollIntervalSchema,
     },
     hiddenProviders: { type: "string", label: f.hiddenProviders.label, description: f.hiddenProviders.description, default: "" },
+    accountPool: {
+      type: "select",
+      label: f.accountPool.label,
+      description: f.accountPool.description,
+      options: [...ACCOUNT_POOL],
+      experimental_optionLabels: f.accountPool.options,
+      default: DEFAULT_ACCOUNT_POOL,
+    },
     contextLimitTokens: {
       type: "number",
       label: f.contextLimitTokens.label,
@@ -254,6 +264,26 @@ export default async function plugin(bb: BbPluginApi) {
     log: bb.log,
   });
 
+  // bb's Account Pooler, read over its own RPC while the `accountPool` setting is on.
+  const pool = new PoolPoller({
+    rpc: (method, input, outputSchema) =>
+      bb.sdk.plugins.callRpc({ pluginId: ACCOUNT_POOL_PLUGIN_ID, method, input, outputSchema }),
+    storage,
+    setting: async () => (await settings()).accountPool,
+    intervalMinutes: async () => (await settings()).pollIntervalMinutes,
+    invalidate: invalidateLimits,
+    log: bb.log,
+  });
+  // Turning the pool on reads it at once instead of on the next due tick.
+  let poolSetting = (await settings()).accountPool;
+  settingsHandle.onChange(() => {
+    void settings().then((next) => {
+      const was = poolSetting;
+      poolSetting = next.accountPool;
+      if (was === "off" && next.accountPool !== "off") void pool.poll(false);
+    });
+  });
+
   const compactor = new AutoCompactor({ threads, storage, settings, invalidate: invalidateThread, log: bb.log });
   bb.onDispose(() => compactor.dispose());
 
@@ -265,7 +295,7 @@ export default async function plugin(bb: BbPluginApi) {
   });
   bb.onDispose(() => counter.dispose());
 
-  const service = createService({ threads, storage, settings, poller, compactor, invalidateThread, resets, invalidateLimits });
+  const service = createService({ threads, storage, settings, poller, pool, compactor, invalidateThread, resets, invalidateLimits });
 
   // Before the first poll, so no poll writes a list while it is checked.
   try {
@@ -274,7 +304,11 @@ export default async function plugin(bb: BbPluginApi) {
   } catch (err) {
     bb.log.warn(`closed windows check failed: ${err instanceof Error ? err.message : String(err)}`);
   }
-  bb.background.schedule(POLL_SCHEDULE, TICK_CRON, () => poller.tick());
+  bb.background.schedule(POLL_SCHEDULE, TICK_CRON, async () => {
+    // The pool never throws; the hosts' tick may, to mark the schedule failed.
+    await pool.tick();
+    await poller.tick();
+  });
 
   bb.events.on("thread.active", ({ thread }) => compactor.onActive(thread.id));
   // A turn that moved the context number, or a compaction, invalidates the

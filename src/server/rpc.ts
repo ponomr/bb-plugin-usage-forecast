@@ -9,12 +9,15 @@ import type { CodexResetResult } from "../shared/contract";
 import type { AutoCompactor } from "./auto-compact";
 import { CODEX_PROVIDER_ID, codexHosts, type CodexResets } from "./codex-resets";
 import { readHosts, toSnapshot, type Poller } from "./poller";
+import { readPool, type PoolPoller } from "./pool";
 import type { Storage } from "./storage";
 import { readThreadState, type ThreadReaderDeps } from "./threads";
 
 interface ServiceDeps extends ThreadReaderDeps {
   storage: Storage;
   poller: Poller;
+  /** bb's Account Pooler; without it the snapshot has no pool. */
+  pool?: Pick<PoolPoller, "poll">;
   compactor: AutoCompactor;
   invalidateThread: (threadId: string) => void;
   /** Codex reset credits; without it the snapshot carries none and `codexReset` answers `unsupported`. */
@@ -36,14 +39,24 @@ export interface Service {
 export function createService(deps: ServiceDeps): Service {
   const now = deps.now ?? Date.now;
   const snapshot = async () => {
-    const [hosts, log] = await Promise.all([readHosts(deps.storage), deps.storage.log()]);
-    return withResetCredits(toSnapshot(hosts, log, now()), deps.resets);
+    const [hosts, log, pool] = await Promise.all([readHosts(deps.storage), deps.storage.log(), poolOf()]);
+    const out = withResetCredits(toSnapshot(hosts, log, now()), deps.resets);
+    return pool === null ? out : { ...out, pool };
+  };
+  /** The pool part, or null while it is off; a failed read leaves the hosts' snapshot intact. */
+  const poolOf = async () => {
+    if (!deps.pool) return null;
+    try {
+      return await readPool(deps.storage, (await deps.settings()).accountPool ?? "off", now());
+    } catch {
+      return null;
+    }
   };
   return {
     snapshot,
     thread: (threadId) => readThreadState(deps, threadId),
     async refresh() {
-      await deps.poller.poll();
+      await Promise.all([deps.poller.poll(), deps.pool?.poll(true)]);
       // The user asked for fresh numbers: re-read the credits too, without
       // holding the answer for a cold `codex app-server`; a change invalidates.
       if (deps.resets) void readHosts(deps.storage).then((hosts) => deps.resets!.refresh(codexHosts(hosts), { force: true })).catch(() => {});

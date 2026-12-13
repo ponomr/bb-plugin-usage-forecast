@@ -28,7 +28,11 @@ identified by provider and label (`claude-code` / `Current session`).
   ends with `[hidden]`. A plan multiplier shows after the plan name
   (`claude-code (Max 5×)`). `--json` has the same data per host in `hosts`;
   every provider has `planMultiplier` (number or `null`) and `hidden`, and
-  every window gains a `verdict` object (below).
+  every window gains a `verdict` object (below). With the `accountPool`
+  setting on, an `Account pool` block lists bb's Account Pooler accounts
+  (`codex 2 (Plus): ok`), before the machines for `first`, after them for
+  `after`; `--json` has them in `pool.accounts` (`number`, `count`,
+  `hidden`, window verdicts); `pool` is `null` while the setting is off.
 - `bb usage-forecast headroom [--refresh] [--json] [--host <id or name> | --thread <threadId>]` —
   one line per provider account, from the most headroom to the tightest:
   `1. codex (Plus): headroom – Weekly limit 57%, on pace for 69% at reset in 1d 6h`.
@@ -46,7 +50,10 @@ identified by provider and label (`claude-code` / `Current session`).
   window and its `verdict` fields), `status`, `message`, `measuredAt` and
   `stale`, and `hidden`: the provider ids the `hiddenProviders` setting left
   out of the ranking (the text ends with `hidden: <ids>`). With `--thread`
-  the thread's own provider stays in even when hidden.
+  the thread's own provider stays in even when hidden. With the
+  `accountPool` setting on, each Account Pooler account is ranked as well
+  (`codex 2 in the account pool (Plus): …`; JSON `pool: {number, count}`,
+  `null` for a machine's account); `--host` and `--thread` leave them out.
 - `bb usage-forecast thread <threadId> [--json]` — context fill (tokens and % of the working limit), the limit and its source
   (this thread, the provider setting, where the provider compacts on its own, the global setting, or the model window),
   whether the agent is answering, the effective auto-compact policy and its
@@ -132,6 +139,7 @@ its section «How it looks» draws every widget in the chosen styles.
 | `floatStyle` | `big` | `big`, `lines` (the floating widget: per provider its name over the 5-hour and weekly percents in large type, or one line per provider) |
 | `cardStyle` | `rows` | `rows`, `big` (the limits card opened from the sidebar icon and the header: one line per window with bar, percent and time to reset, or each window's percent in large type) |
 | `showBand` | `true` | — (the band above the composer; on is Auto: one row of bars while all is calm, the headline and Compact when a window runs out or the context passes 80%; off removes the band and its Compact button, everything else works as before) |
+| `accountPool` | `off` | `off`, `first`, `after` (bb's Account Pooler accounts: `first` puts a Pool tab first in the limits card and draws the band, header, ring and floating widget from each provider's freest pool account; `after` adds the Pool tab after the machines) |
 | `hiddenProviders` | empty | provider ids separated by commas or spaces; left out of the band's other providers, the sidebar icon and card, the header, the floating widget, limit pushes and `headroom` |
 
 The thread's working limit is, in order: the thread's own limit, the provider

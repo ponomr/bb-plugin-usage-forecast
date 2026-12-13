@@ -313,7 +313,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
   const worstView = worst === null ? null : windowView(worst, now);
 
   const name = view === null ? null : providerName(s, view.provider.providerId);
-  const staleAt = view === null || snapshot === undefined ? null : providerStaleAt(snapshot, view.provider.providerId);
+  const staleAt = view === null || snapshot === undefined ? null : providerStaleAt(snapshot, view.provider.providerId, now);
   const label = empty
     ? `${s.indicatorLabel}: ${s.noLimitsData}`
     : style === "providers"

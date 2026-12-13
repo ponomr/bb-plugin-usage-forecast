@@ -54,7 +54,9 @@ describe("status --json verdict", () => {
       paceDeviationPercent: -4.7,
       resetsInMs: 100 * 60_000,
     });
-    const stripped = { ...out, hosts: out.hosts.map((h) => ({ ...h, providers: h.providers.map(({ hidden: _h, ...p }: any) => ({ ...p, windows: p.windows.map(({ verdict: _v, ...w }: any) => w) })) })) };
+    const { pool: _pool, ...rest } = out;
+    expect(_pool).toBeNull();
+    const stripped = { ...rest, hosts: out.hosts.map((h) => ({ ...h, providers: h.providers.map(({ hidden: _h, ...p }: any) => ({ ...p, windows: p.windows.map(({ verdict: _v, ...w }: any) => w) })) })) };
     expect(stripped).toEqual(s);
     expect(keys(out).filter((k) => /account|email/i.test(k))).toEqual([]);
   });
@@ -148,6 +150,7 @@ describe("headroom", () => {
       measuredAt: NOW,
       stale: false,
       message: null,
+      pool: null,
     });
     expect(keys(out).filter((k) => /account|email/i.test(k))).toEqual([]);
   });

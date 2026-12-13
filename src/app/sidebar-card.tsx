@@ -1,6 +1,6 @@
 // The card the footer ring and the header limits open: every provider's windows. With more than
-// one host the hosts are tabs and the card shows one of them, first the host
-// of the ring's worst window. Compact (к1): one line per window (label, bar,
+// one host, or with bb's Account Pooler on, the hosts and the pool are tabs and the card shows
+// one of them: first the pool when it is first, else the host of the ring's worst window. Compact (к1): one line per window (label, bar,
 // percent, time to reset); the forecast is the bar's colour, its words are the
 // row's tooltip, and only a window that runs out before its reset names the
 // time. Big numbers (`cardStyle`, or the style switch at the start of the action row): each window's percent in large type over
@@ -14,13 +14,14 @@ import type { ResetCreditsSummary } from "../shared/codex-resets";
 import { ResetCreditsRow } from "./reset-credits";
 import { planText } from "../shared/plan";
 import { ResetTime, WindowBar, WindowPercent } from "./banner";
-import { formatClock, formatRunOut, limitPercent, providerName, shortWindowLabel, windowLabel } from "./format";
+import { formatClock, formatRunOut, limitPercent, providerName, shortWindowLabel, statusText, windowLabel } from "./format";
 import { errorText, useCardStyle, useHiddenProviders, useNow, useSnapshot, useStrings } from "./hooks";
 import type { Strings } from "./i18n";
 import { indicatorView, type IndicatorProvider } from "./indicator";
 import { hostStale, paceDetails, windowNote, windowView } from "./model";
 import { cn } from "../../lib/utils";
 import { CardActions } from "./card-actions";
+import { isPoolAccount, poolStaleAt } from "./pool";
 import { CONTROL_HOVER, Ink, Toned } from "./ui";
 
 function runOutParts(s: Strings, at: number, now: number): [string, string | null] {
@@ -105,9 +106,13 @@ function ProviderSection({
   now: number;
 }) {
   const s = useStrings();
-  const { provider, alsoOn } = entry;
+  const { provider, alsoOn, account } = entry;
   const plan = planText(provider.planLabel, provider.planMultiplier);
-  const name = providerName(s, provider.providerId);
+  // Several pool accounts of one provider are told apart by number, in pool order.
+  const name = account !== undefined && account.count > 1 ? `${providerName(s, provider.providerId)} ${account.number}` : providerName(s, provider.providerId);
+  const pooled = isPoolAccount(provider);
+  const status = pooled && provider.status !== "ok" ? statusText(s, provider.status, provider.message) : null;
+  const staleAt = pooled && status === null && provider.windows.length > 0 ? poolStaleAt(provider, now) : null;
   const also = alsoOn.length === 0 ? undefined : s.alsoOn(alsoOn.join(", "));
   const extra = [plan, also].filter((x) => x != null).join(" · ") || undefined;
   const big = useCardStyle() === "big";
@@ -121,6 +126,8 @@ function ProviderSection({
       >
         {name}
       </span>
+      {status === null ? null : <Toned tone="amber">{status}</Toned>}
+      {staleAt === null ? null : <Toned tone="amber">{s.poolStale(formatClock(s, staleAt, now))}</Toned>}
       <ul className={big ? "flex flex-wrap gap-x-4 gap-y-1" : "flex flex-col"} data-style={big ? "big" : "rows"}>
         {provider.windows.map((w) =>
           big ? (
@@ -130,7 +137,7 @@ function ProviderSection({
           ),
         )}
       </ul>
-      {provider.providerId === "codex" ? <ResetCreditsRow credits={credits ?? provider.resetCredits} hostId={hostId} now={now} /> : null}
+      {provider.providerId === "codex" && !pooled ? <ResetCreditsRow credits={credits ?? provider.resetCredits} hostId={hostId} now={now} /> : null}
     </section>
   );
 }
@@ -193,10 +200,10 @@ export function LimitsCard({ onNavigate, className, steady: keep = true }: { onN
     body = query.error ? <Toned tone="amber">{errorText(query.error)}</Toned> : <span className="text-muted-foreground">{s.loading}</span>;
   } else {
     const view = indicatorView(snapshot, now, hidden);
-    const shown =
-      view.groups.find((g) => g.hostId === picked) ?? view.groups.find((g) => g.hostName === view.worst?.hostName) ?? view.groups[0];
-    const host = shown === undefined ? undefined : snapshot.hosts.find((h) => h.hostId === shown.hostId);
-    polledAt = host?.polledAt ?? snapshot.polledAt;
+    const shown = view.groups.find((g) => g.hostId === picked) ?? view.defaultGroup;
+    const host = shown === undefined || shown.pool ? undefined : snapshot.hosts.find((h) => h.hostId === shown.hostId);
+    const pool = shown?.pool === true ? (snapshot.pool ?? null) : null;
+    polledAt = pool?.polledAt ?? host?.polledAt ?? snapshot.polledAt;
     const stale = host !== undefined && hostStale(host) && host.polledAt !== null;
     const unavailable =
       view.unavailable.length === 0 ? null : (
@@ -223,7 +230,7 @@ export function LimitsCard({ onNavigate, className, steady: keep = true }: { onN
                   )}
                   onClick={() => setPicked(group.hostId)}
                 >
-                  {group.hostName}
+                  {group.pool ? s.poolTab : group.hostName}
                 </button>
               );
             })}
@@ -233,10 +240,14 @@ export function LimitsCard({ onNavigate, className, steady: keep = true }: { onN
           <section className="flex flex-col gap-1.5" data-host={shown.hostId ?? ""}>
             {stale ? <Toned tone="amber">{s.hostStale(formatClock(s, staleSince(host!), now))}</Toned> : null}
             {host?.pollError ? <Toned tone="amber">{s.pollFailed(host.pollError)}</Toned> : null}
+            {pool?.pollError ? <Toned tone="amber">{s.pollFailed(pool.pollError)}</Toned> : null}
+            {shown.pool && shown.providers.length === 0 && !pool?.pollError ? (
+              <span className="text-muted-foreground">{s.noLimitsData}</span>
+            ) : null}
             <div className="flex flex-col gap-1.5 [&>section+section]:border-border [&>section+section]:border-t [&>section+section]:pt-1.5">
               {shown.providers.map((entry) => (
                 <ProviderSection
-                  key={entry.provider.providerId}
+                  key={isPoolAccount(entry.provider) ? entry.provider.accountId : entry.provider.providerId}
                   entry={entry}
                   hostId={shown.hostId}
                   credits={host?.providers.find((p) => p.providerId === entry.provider.providerId)?.resetCredits}

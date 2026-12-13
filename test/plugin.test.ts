@@ -54,13 +54,13 @@ describe("plugin wiring", () => {
     const defs = define.mock.calls[0]![0] as Record<string, { label: string; description: string }>;
     expect(Object.keys(defs)).toEqual([
       "language", "percentMode", "headerShow", "sidebarShow", "showBand", "showFloat", "floatStyle", "cardStyle",
-      "limitNotifyEnabled", "limitNotifyPercent", "pollIntervalMinutes", "hiddenProviders",
+      "limitNotifyEnabled", "limitNotifyPercent", "pollIntervalMinutes", "hiddenProviders", "accountPool",
       "contextLimitTokens", "claudeCodeContextLimitTokens", "codexContextLimitTokens",
       "autoCompactEnabled", "autoCompactThresholdPercent", "summaryClearEnabled",
     ]);
     const group = (label: string) => /^([A-Z]+) · /.exec(label)?.[1] ?? null;
     expect(Object.values(defs).map((d) => group(d.label))).toEqual([
-      "DISPLAY", ...Array(7).fill(null), "LIMITS", ...Array(3).fill(null), "CONTEXT", ...Array(5).fill(null),
+      "DISPLAY", ...Array(7).fill(null), "LIMITS", ...Array(4).fill(null), "CONTEXT", ...Array(5).fill(null),
     ]);
     for (const d of Object.values(defs)) expect(d.label).not.toMatch(/^(Display|Limits|Context):/);
     for (const d of Object.values(defs)) expect(d.description.length).toBeLessThanOrEqual(170);

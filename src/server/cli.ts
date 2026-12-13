@@ -13,6 +13,8 @@ import {
   type HostLimits,
   type LimitsSnapshot,
   type LimitWindow,
+  type PoolAccount,
+  type PoolLimits,
   type ProviderLimits,
   type ThreadState,
 } from "../shared/contract";
@@ -23,7 +25,7 @@ import type { PaceState } from "../shared/pace";
 import { accountBlocks } from "../shared/accounts";
 import { planText } from "../shared/plan";
 import { isHidden } from "../shared/hidden-providers";
-import { headroomReport, windowVerdict, type HeadroomEntry, type HeadroomReport } from "../shared/headroom";
+import { headroomReport, STALE_AFTER_MS, windowVerdict, type HeadroomEntry, type HeadroomReport } from "../shared/headroom";
 import { formatTokenCount, localPeriodStarts, type TokenPair } from "../shared/tokens";
 import { providerCompactsAtPercent } from "./threads";
 import type { Service } from "./rpc";
@@ -119,12 +121,19 @@ function hostName(h: HostLimits): string {
   return h.name ?? h.hostId ?? "default host";
 }
 
-function formatProvider(lines: string[], p: ProviderLimits, now: number, on: string, hidden: readonly string[]): void {
+function formatProvider(
+  lines: string[],
+  p: ProviderLimits,
+  now: number,
+  on: string,
+  hidden: readonly string[],
+  label: string = p.providerId,
+): void {
   const name = planText(p.planLabel, p.planMultiplier);
   const plan = name === null ? "" : ` (${name})`;
   const status = p.status === "error" && p.message ? `error: ${p.message}` : STATUS_WORDS[p.status];
   const mark = isHidden(hidden, p.providerId) ? " [hidden]" : "";
-  lines.push(`  ${p.providerId}${plan}${on}: ${status}${mark}`);
+  lines.push(`  ${label}${plan}${on}: ${status}${mark}`);
   if (p.windows.length && p.status !== "ok" && p.measuredAt !== null) {
     lines.push(`    last good data from ${formatTime(p.measuredAt)}`);
   }
@@ -175,8 +184,30 @@ function codexResetHost(s: LimitsSnapshot, host: string | undefined): HostLimits
 }
 
 /** `hidden`: the parsed `hiddenProviders` setting; those providers get the mark `[hidden]`. */
-export function formatStatus(s: LimitsSnapshot, now: number, hidden: readonly string[] = []): string {
+/** A pool account's name: the provider id, numbered when the pool has several of that provider ("codex 2"). */
+export function poolAccountLabel(a: Pick<PoolAccount, "providerId" | "number" | "count">): string {
+  return a.count > 1 ? `${a.providerId} ${a.number}` : a.providerId;
+}
+
+/** The `status` block of bb's Account Pooler. */
+function formatPool(pool: PoolLimits, now: number, hidden: readonly string[]): string[] {
   const lines: string[] = [];
+  if (pool.polledAt === null) lines.push("Account pool: not polled yet.");
+  else lines.push(`Account pool, polled ${formatTime(pool.polledAt)} (${formatDuration(now - pool.polledAt)} ago)`);
+  if (pool.pollError) lines.push(`Last pool poll failed: ${pool.pollError}`);
+  if (pool.polledAt !== null && pool.accounts.length === 0 && !pool.pollError) lines.push("  No accounts in the pool.");
+  for (const a of pool.accounts) {
+    formatProvider(lines, a, now, "", hidden, poolAccountLabel(a));
+    if (a.status === "ok" && a.measuredAt !== null && now - a.measuredAt > STALE_AFTER_MS) {
+      lines.push(`    data from ${formatTime(a.measuredAt)}`);
+    }
+  }
+  return lines;
+}
+
+export function formatStatus(s: LimitsSnapshot, now: number, hidden: readonly string[] = []): string {
+  const pool = s.pool ? formatPool(s.pool, now, hidden) : [];
+  const lines: string[] = s.pool?.position === "first" ? [...pool] : [];
   if (s.polledAt === null) lines.push("Limits: not polled yet.");
   else lines.push(`Limits, polled ${formatTime(s.polledAt)} (${formatDuration(now - s.polledAt)} ago)`);
   if (s.pollError) lines.push(`Last poll failed: ${s.pollError}`);
@@ -192,6 +223,7 @@ export function formatStatus(s: LimitsSnapshot, now: number, hidden: readonly st
       }
     }
   }
+  if (s.pool?.position === "after") lines.push(...pool);
   lines.push(s.recentCompactions.length ? "Recent compacts:" : "Recent compacts: none");
   for (const e of s.recentCompactions) lines.push(formatEntry(e));
   return lines.join("\n");
@@ -212,6 +244,16 @@ function statusJson(s: LimitsSnapshot, now: number, hidden: readonly string[] = 
         windows: p.windows.map((w) => ({ ...w, verdict: windowVerdict(w, now) })),
       })),
     })),
+    pool: s.pool
+      ? {
+          ...s.pool,
+          accounts: s.pool.accounts.map((a) => ({
+            ...a,
+            hidden: isHidden(hidden, a.providerId),
+            windows: a.windows.map((w) => ({ ...w, verdict: windowVerdict(w, now) })),
+          })),
+        }
+      : null,
   };
 }
 
@@ -244,12 +286,14 @@ function formatHeadroom(r: HeadroomReport, s: LimitsSnapshot, now: number): stri
   if (r.stale) lines.push(`Stale: data is ${formatDuration(r.ageMs ?? 0)} old; run with --refresh to poll now.`);
   const several = s.hosts.length > 1;
   r.entries.forEach((e, i) => {
-    const on = several ? ` on ${e.hosts.map((h) => h.hostName ?? h.hostId ?? "default host").join(", ")}` : "";
+    const pooled = e.pool !== null;
+    const label = e.pool === null ? e.providerId : poolAccountLabel({ providerId: e.providerId, ...e.pool });
+    const on = pooled ? " in the account pool" : several ? ` on ${e.hosts.map((h) => h.hostName ?? h.hostId ?? "default host").join(", ")}` : "";
     const name = planText(e.planLabel, e.planMultiplier);
     const plan = name === null ? "" : ` (${name})`;
     // The whole report's stale line already covers an old poll; this marks one old account, as on a host that is not connected.
     const old = e.stale && !r.stale && e.measuredAt !== null ? `; measured ${formatDuration(now - e.measuredAt)} ago` : "";
-    lines.push(`  ${i + 1}. ${e.providerId}${on}${plan}: ${e.verdict} – ${formatWorst(e, now)}${old}`);
+    lines.push(`  ${i + 1}. ${label}${on}${plan}: ${e.verdict} – ${formatWorst(e, now)}${old}`);
   });
   if (r.entries.length === 0) lines.push("  No providers to rank.");
   if (r.hidden.length > 0) lines.push(`hidden: ${r.hidden.join(", ")}`);

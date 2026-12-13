@@ -26,6 +26,7 @@ export function settingsOf(over: Partial<PluginSettings> = {}): () => Promise<Pl
     limitNotifyPercent: 90,
     language: "en",
     hiddenProviders: [],
+    accountPool: "off",
     ...over,
   };
   return async () => value;

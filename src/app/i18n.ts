@@ -10,6 +10,7 @@ import type { FloatStyle } from "../shared/float-style";
 import type { HeaderShow } from "../shared/header-show";
 import type { PercentMode } from "../shared/percent-mode";
 import type { SidebarShow } from "../shared/sidebar-show";
+import type { AccountPool } from "../shared/account-pool";
 import { SUMMARY_MARKER } from "../shared/summary";
 
 export interface Strings {
@@ -93,6 +94,10 @@ export interface Strings {
   noDataYet: string;
   /** The thread's host is disconnected or its last poll failed. */
   hostStale(clock: string): string;
+  /** The Account Pooler's card tab, and the source named in the compact widgets' titles. */
+  poolTab: string;
+  /** A pool account whose numbers are old or whose last read failed. */
+  poolStale(clock: string): string;
   /** In the sidebar card: hosts that cannot be read and have no data to show. */
   hostsUnavailable(hosts: string): string;
   /** The thread's host could not be determined, or has no data yet. */
@@ -299,6 +304,8 @@ export const en: Strings = {
   unavailable: (m) => `Limits unavailable: ${m}`,
   noDataYet: "No limit data yet",
   hostStale: (clock) => `Host unavailable, data from ${clock}`,
+  poolTab: "Pool",
+  poolStale: (clock) => `No fresh data, from ${clock}`,
   hostsUnavailable: (hosts) => `Unavailable: ${hosts}`,
   hostUnknown: "No data for this host",
   pollFailed: (m) => `Poll failed: ${m}`,
@@ -512,6 +519,8 @@ export const ru: Strings = {
   unavailable: (m) => `Лимиты недоступны: ${m}`,
   noDataYet: "Данные ещё не получены",
   hostStale: (clock) => `Хост недоступен, данные от ${clock}`,
+  poolTab: "Пул",
+  poolStale: (clock) => `Нет свежих данных, от ${clock}`,
   hostsUnavailable: (hosts) => `Недоступны: ${hosts}`,
   hostUnknown: "Нет данных хоста",
   pollFailed: (m) => `Опрос не удался: ${m}`,
@@ -703,6 +712,7 @@ export interface FormStrings {
   limitNotifyPercent: { label: string; description(min: number, max: number): string };
   pollIntervalMinutes: { label: string; description(min: number, max: number): string };
   hiddenProviders: FieldText;
+  accountPool: FieldText & { options: Record<AccountPool, string> };
   contextLimitTokens: { label: string; description(min: string, max: string): string };
   claudeContextLimit: FieldText;
   codexContextLimit: FieldText;
@@ -763,6 +773,12 @@ export const FORM: Record<Lang, FormStrings> = {
     hiddenProviders: {
       label: "Hidden providers",
       description: "Ids to hide everywhere, pushes included, e.g. acp-opencode. A thread's own provider stays. Ids: bb usage-forecast status.",
+    },
+    accountPool: {
+      label: "Account Pooler",
+      description:
+        "Limits of bb's account pool. First tab: the card opens on the pool and the band, header, ring and widget show its freest account. After machines: a last tab.",
+      options: { off: "Off", first: "First tab", after: "After machines" },
     },
     contextLimitTokens: {
       label: "CONTEXT · Limit, tokens",
@@ -830,6 +846,12 @@ export const FORM: Record<Lang, FormStrings> = {
     hiddenProviders: {
       label: "Скрытые провайдеры",
       description: "Id, которые скрыть везде, в уведомлениях тоже, например acp-opencode. Провайдер самого треда остаётся. Id: bb usage-forecast status.",
+    },
+    accountPool: {
+      label: "Пул аккаунтов",
+      description:
+        "Лимиты пула аккаунтов bb. Первой вкладкой: карточка открывается на пуле, а полоса, шапка, кольцо и виджет берут его самый свободный аккаунт. После машин: последняя вкладка.",
+      options: { off: "Выключено", first: "Первой вкладкой", after: "После машин" },
     },
     contextLimitTokens: {
       label: "КОНТЕКСТ · Лимит, токены",

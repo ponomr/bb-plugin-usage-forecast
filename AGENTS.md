@@ -24,11 +24,13 @@ auto-compact without open clients.
   `hiddenProviders` setting's parser (`hidden-providers.ts`), and the token
   totals' pure core: counting, trims, sums and number format (`tokens.ts`),
   and the host-entry contract with the parsers of Codex's reset-credit
-  answers (`codex-resets.ts`).
+  answers (`codex-resets.ts`), and the `accountPool` setting's values
+  (`account-pool.ts`).
 - `src/server/` — poller, KV storage, auto-compact, limit push notifications
   (through the `push-notifications` plugin), the token counter with its first
   collection (`token-counter.ts`), the per-host Codex reset credits cache and
-  redeem (`codex-resets.ts`), CLI.
+  redeem (`codex-resets.ts`), the Account Pooler reader (`pool.ts`: each
+  pool account stored like a host under `pool~<hash>`), CLI.
 - `src/app/` — composer band (design after `claude-code-usage-quota-mod`),
   context card section, settings section with its live preview (`preview-section.tsx`), the sidebar-footer ring
   (`indicator.ts` model, `ring-icon.tsx`, `indicator-store.ts` with its
@@ -36,7 +38,9 @@ auto-compact without open clients.
   `sidebar-card.tsx`), the page-header limits (`header-model.ts` model,
   `header-widget.tsx` with its popover card), the floating widget
   (`float-widget.tsx`), the cards' refresh and
-  settings row (`card-actions.tsx`); UI strings in `i18n.ts`.
+  settings row (`card-actions.tsx`), the pool's card tab and widget source
+  (`pool.ts`: `sourceHosts` swaps in each provider's freest pool account
+  when the pool is first); UI strings in `i18n.ts`.
 - `components/`, `lib/` — vendored BB UI components (only the ones `src/`
   imports); import them by relative path and keep them unchanged.
 
@@ -58,10 +62,15 @@ an account). Detail: Layout above and `docs/`.
    see Host facts). Codex uses its own sign-in; the plugin reads no token
    and drops the answer's `accountId`. A credit is redeemed only on an
    explicit user action (card button after its confirmation, CLI `--yes`),
-   never on a schedule.
+   never on a schedule. The second exception: with the `accountPool`
+   setting on, bb's own `account-pool` plugin is read over its
+   `provider-usage.v1` RPC (two read methods, see Host facts); bb collects
+   that usage, the plugin still calls no provider API.
 2. **No account identifiers in logs or storage.** `usageLimits` returns
    `accountEmail` and an undocumented `accountKey`; drop both before logging
-   or storing anything.
+   or storing anything. The same holds for the Account Pooler's
+   `accountEmail`, `accountKey`, resource `label` and resource `id`: a pool
+   account is stored under a 12-character SHA-256 of its resource id.
 3. **A window is identified by (`providerId`, `label`).** The host's
    undocumented `kind` is only a hint for the window duration (see Host facts).
 4. **Auto-compact is off by default.** Turning it on by default needs the
@@ -338,6 +347,29 @@ the server, a two-host install):
   `bb.hosts.experimental_client({contract}).call(method, input, {hostId,
   timeoutMs})`. It reached both hosts. `bb plugin build` warns that bb ships
   a newer SDK (0.6.216) than the pinned 0.6.132; the build still works.
+
+Account Pooler (checked 2026-12-13, bb 0.52.0, `account-pool@0.1.0`
+builtin, with `bb plugin rpc list|inspect|call account-pool`):
+
+- The methods carry their interface in the name:
+  `provider-usage.v1.listResources` (input `{}`) and
+  `provider-usage.v1.getResource` (`{resourceId, refresh}`). A bare
+  `listResources` answers 404 `unknown_method`. The plugin also publishes
+  `account-pool.v1.route` and `provider-retry.v1.availability`; this plugin
+  uses neither.
+- `listResources` → `{label, resources: [{id, accountKey, providerId,
+  label, scope}]}`; `label` is the account's e-mail, `scope` is
+  `{kind: "shared"}` or `{kind: "host", hostId, hostName}`. It reads local
+  metadata only. The server's pool had one shared Codex account.
+- `getResource` → `{accountKey, observedAt (ms or null), usage}`; `usage`
+  has `status` (`ok`, `not_installed`, `unauthenticated`, `expired`,
+  `error` with `message`), `plan`, `planLabel`, `accountEmail` and, for
+  `ok`, `windows` of `{kind: five-hour|daily|weekly|custom, id, label,
+  usedPercent, resetsAt (ISO or null), model, cost}`. Labels differ from the
+  host's («Five-hour limit»), so the plugin renames by `kind` and `model`.
+  `refresh: false` may answer from a cache (2.7 min old in the check).
+- The pool does not report which account is in use; the widgets show each
+  provider's account with the most headroom.
 
 ## Repository and release contract
 

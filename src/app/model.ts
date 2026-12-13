@@ -12,6 +12,7 @@ import { isHidden } from "../shared/hidden-providers";
 import { formatClock, formatResetIn, formatRunOut, formatSpan, formatTime, limitPercent, providerName, showsLeft, statusText } from "./format";
 import type { Strings } from "./i18n";
 import type { RingWindow } from "./ring-icon";
+import { isPoolAccount, poolStaleAt, sourceHosts } from "./pool";
 
 // --- Which provider --------------------------------------------------------
 
@@ -97,9 +98,13 @@ export function hostStale(host: HostLimits): boolean {
   return !host.connected || host.pollError !== null;
 }
 
-/** Providers without forecast or pace, for a stale host: its values are not current. */
+/**
+ * Providers without forecast or pace, for a stale host: its values are not
+ * current. A pool account standing in on the host keeps its own (the server
+ * drops them when the account's numbers are old).
+ */
 export function withoutForecast(providers: readonly ProviderLimits[]): ProviderLimits[] {
-  return providers.map((p) => ({ ...p, windows: p.windows.map((w) => ({ ...w, forecast: null, pace: null })) }));
+  return providers.map((p) => (isPoolAccount(p) ? p : { ...p, windows: p.windows.map((w) => ({ ...w, forecast: null, pace: null })) }));
 }
 
 /** The time of a host's newest measured data, else its last poll. */
@@ -118,7 +123,7 @@ export function bannerView(
 ): BannerView {
   if (snapshot === undefined) return errorMessage === null ? { kind: "loading" } : { kind: "error", message: errorMessage };
   if (snapshot.polledAt === null) return { kind: "empty" };
-  const host = threadHost(snapshot.hosts, thread?.hostId);
+  const host = threadHost(sourceHosts(snapshot, now), thread?.hostId);
   if (host === "loading") return { kind: "loading" };
   if (host === "unknown") return { kind: "reasons", text: s.hostUnknown };
   if (host.polledAt === null) return { kind: "empty" };
@@ -130,7 +135,10 @@ export function bannerView(
   const providers = stale ? withoutForecast(shown) : shown;
   const staleSince = stale ? dataTime(host) : null;
   const primary = providers.find((p) => p.providerId === own && p.windows.length > 0) ?? worstProvider(providers, now);
-  if (primary !== null) return { kind: "limits", primary, others: providers.filter((p) => p !== primary), staleSince };
+  if (primary !== null) {
+    const since = isPoolAccount(primary) ? poolStaleAt(primary, now) : staleSince;
+    return { kind: "limits", primary, others: providers.filter((p) => p !== primary), staleSince: since };
+  }
   if (!host.connected) return { kind: "reasons", text: s.hostStale(formatClock(s, staleSince ?? host.polledAt, now)) };
   if (providers.length === 0) {
     return host.pollError === null ? { kind: "reasons", text: s.noProviders } : { kind: "error", message: host.pollError };

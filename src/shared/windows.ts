@@ -15,6 +15,8 @@ const LABEL_DURATIONS: Readonly<Record<string, number>> = {
 
 const KIND_DURATIONS: Readonly<Record<string, number>> = {
   "five-hour": 5 * HOUR_MS,
+  /** Seen only from bb's Account Pooler (`provider-usage.v1`). */
+  daily: DAY_MS,
   weekly: 7 * DAY_MS,
 };
 
