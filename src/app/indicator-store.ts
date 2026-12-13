@@ -11,8 +11,7 @@ import { limitPercent, limitPercentText, providerName, windowLabel } from "./for
 import { headerView } from "./header-model";
 import { STRINGS, type Strings } from "./i18n";
 import { indicatorTitle, indicatorView, providerStaleAt, staleNote, worstSource } from "./indicator";
-import { ringWindow, windowView } from "./model";
-import type { RingWindow } from "./ring-icon";
+import { ringWindow, windowView, type RingWindow } from "./model";
 import { createStore } from "./store";
 import { storedLanguage, useHiddenProviders, useNow, useRememberLanguage, useSnapshot, useStrings } from "./hooks";
 

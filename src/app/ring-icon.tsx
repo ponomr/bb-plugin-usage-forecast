@@ -8,15 +8,12 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "../../lib/utils";
 import type { Tone } from "../shared/thresholds";
 import { useIndicatorState } from "./indicator-store";
+import type { RingWindow } from "./model";
 import { TONE_HEX } from "./ui";
 
 export const RING_ICON = "usage-forecast/ring";
 
-/** One window as a ring draws it: the percent the indicators show (left or used). */
-export interface RingWindow {
-  percent: number;
-  tone: Tone;
-}
+export type { RingWindow };
 
 /** The drawn size in the footer's 28 px button; the host's 16 px wrapper is left by negative margins. */
 const FOOTER_RING_PX = 26;

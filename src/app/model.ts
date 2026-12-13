@@ -11,8 +11,13 @@ import { DAY_MS } from "../shared/windows";
 import { isHidden } from "../shared/hidden-providers";
 import { formatClock, formatResetIn, formatRunOut, formatSpan, formatTime, limitPercent, providerName, showsLeft, statusText } from "./format";
 import type { Strings } from "./i18n";
-import type { RingWindow } from "./ring-icon";
 import { isPoolAccount, poolStaleAt, sourceHosts } from "./pool";
+
+/** One window as a ring draws it, either left or used. */
+export interface RingWindow {
+  percent: number;
+  tone: Tone;
+}
 
 // --- Which provider --------------------------------------------------------
 
