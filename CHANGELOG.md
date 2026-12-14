@@ -4,13 +4,24 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
-## Unreleased
+## 0.4.35 — 2026-12-14
+
+### Changed
+
+- Internal refactors with no change in behavior: CLI output is separate from
+  command execution, provider parsing and account grouping live together, the
+  translation schemas are split from the bilingual text, the composer window
+  rows are split from the banner, and the ring view model has no import
+  cycles. New banner, CLI, model, poller and ring tests cover the split code.
 
 ### Docs
 
 - `PLUGIN_OVERVIEW.md`, the marketplace's long description, describes the
   account pool; shorter header-style, forecast and auto-compact paragraphs keep
   it under 4000 characters.
+- Earlier releases moved to `docs/CHANGELOG-early.md`; `ARCHITECTURE.md` and
+  `docs/widgets.md` describe the module layout; the release contract notes
+  the marketplace's frozen v1 entry.
 
 ## 0.4.34 — 2026-12-13
 
