@@ -22,7 +22,10 @@ auto-compact without open clients.
   and the CLI; a `sharedWith` link counts from either side), the CLI's window verdict and provider headroom
   (`headroom.ts`), the plan multiplier and its text (`plan.ts`) and the
   `hiddenProviders` setting's parser (`hidden-providers.ts`), and the token
-  totals' pure core: counting, trims, sums and number format (`tokens.ts`),
+  totals' pure core: counting with the output share, hourly entries rolled
+  into UTC days past retention, trims, sums by day bounds and number format
+  (`tokens.ts`), the providers' colours (`provider-colors.ts`: brand table,
+  then bb's `iconTint`, then a hashed fallback),
   and the host-entry contract with the parsers of Codex's reset-credit
   answers (`codex-resets.ts`), and the `accountPool` setting's values
   (`account-pool.ts`).
@@ -40,7 +43,10 @@ auto-compact without open clients.
   (`float-widget.tsx`), the cards' refresh and
   settings row (`card-actions.tsx`), the pool's card tab and widget source
   (`pool.ts`: `sourceHosts` swaps in each provider's freest pool account
-  when the pool is first); UI strings in `i18n.ts`.
+  when the pool is first), the token view (`tokens-model.ts` periods and
+  heatmap model, `tokens-panel.tsx` narrow for the card's Tokens tab and wide
+  for `home-tokens.tsx`: the home page section and the settings section),
+  the shared dark-mode hook (`theme.ts`); UI strings in `i18n.ts`.
 - `components/`, `lib/` — vendored BB UI components (only the ones `src/`
   imports); import them by relative path and keep them unchanged.
 
@@ -266,7 +272,10 @@ Token usage (checked 2026-11-16 with a throwaway plugin over 105 threads):
   thread's last turn is the first of a new run, `total` equals `last` (35 of
   37 such threads), so `total` drops on a restart. Codex's `total` kept
   growing across runs. Claude Code's `inputTokens` excludes cached tokens;
-  Codex's includes them. Both report `cacheReadInputTokens`.
+  Codex's includes them. Both report `cacheReadInputTokens` and
+  `outputTokens`: Claude Code's `totalTokens` is input + cache read + cache
+  write + output, Codex's is input (cached included) + output (checked
+  2026-12-16, bb 0.52.0).
 
 UI surfaces:
 
@@ -305,6 +314,17 @@ Chrome against the web app, bb 0.49.0):
   a second press of the item.
 - At a phone-width viewport (390 px) the footer sits at the bottom of the
   sidebar drawer with the live icon. The native phone app is unchecked.
+
+Home page and provider colours (bb 0.52.0, read in the web bundle
+2026-12-16, not watched in a browser):
+
+- `homepageSection` renders `<section id="plugin-homepage:<plugin>:<id>">`
+  with bb's own `<h2>` title above the plugin component; a component that
+  returns `null` leaves the heading. The plugin therefore hides that section
+  element itself while `showHomeTokens` is off.
+- `providers.list()` entries carry the icon colour in `strings.iconTint` for
+  some providers (opencode, omp, grok); the token view uses it after its own
+  brand table.
 
 Page header (checked 2026-11-24 with Playwright in headless Chrome against
 the web app, bb 0.50.1):

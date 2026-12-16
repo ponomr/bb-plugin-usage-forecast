@@ -1,0 +1,169 @@
+// The Tokens tab and the home page widget, as data: local day bounds for the
+// `tokenDays` RPC, period sums, the agent rows and the heatmap cells. Pure:
+// no SDK and no React, so tests drive it with fixed clocks.
+
+import type { LimitsSnapshot, TokenDays } from "../shared/contract";
+import { planText } from "../shared/plan";
+import type { TokenSums } from "../shared/tokens";
+
+export const TOKEN_PERIODS = ["all", "d30", "d7", "today"] as const;
+export type TokenPeriod = (typeof TOKEN_PERIODS)[number];
+export const DEFAULT_TOKEN_PERIOD: TokenPeriod = "d30";
+
+/** The weeks the RPC asks for; the card shows the last few of them. */
+export const HEAT_WEEKS = 26;
+/** Days in each period other than `all`. */
+const PERIOD_DAYS: Record<Exclude<TokenPeriod, "all">, number> = { today: 1, d7: 7, d30: 30 };
+
+/**
+ * Local midnights from the Monday `weeks - 1` weeks before this week's Monday
+ * to tomorrow's midnight: interval `i` is a local day, Monday-first, so day
+ * `i` sits in week column `floor(i / 7)` and weekday row `i % 7`. Built from
+ * calendar dates, so a DST change gives a 23- or 25-hour day.
+ */
+export function dayBounds(now: number, weeks = HEAT_WEEKS): number[] {
+  const d = new Date(now);
+  const weekday = (d.getDay() + 6) % 7;
+  const first = d.getDate() - weekday - 7 * (weeks - 1);
+  const days = 7 * (weeks - 1) + weekday + 1;
+  return Array.from({ length: days + 1 }, (_, i) => new Date(d.getFullYear(), d.getMonth(), first + i).getTime());
+}
+
+const zero = (): TokenSums => ({ work: 0, all: 0, out: 0 });
+
+function addInto(target: TokenSums, [work, all, out]: readonly [number, number, number]): void {
+  target.work += work;
+  target.all += all;
+  target.out += out;
+}
+
+type ProviderDays = TokenDays["providers"][number];
+
+/** A provider's sums over a period: the last days, or everything with `all`. */
+export function periodSums(p: ProviderDays, period: TokenPeriod): TokenSums {
+  const sums = zero();
+  const n = p.days.length;
+  if (period === "all") {
+    addInto(sums, [p.before.work, p.before.all, p.before.out]);
+    for (const day of p.days) addInto(sums, day);
+    return sums;
+  }
+  for (const day of p.days.slice(Math.max(0, n - PERIOD_DAYS[period]))) addInto(sums, day);
+  return sums;
+}
+
+/** The share of tokens that were cache reads, 0–100; null without tokens. */
+export function cachedPercent(s: TokenSums): number | null {
+  return s.all > 0 ? Math.round(((s.all - s.work) / s.all) * 100) : null;
+}
+
+export interface TokenRow {
+  providerId: string;
+  /** The chosen period's sums. */
+  sums: TokenSums;
+  /** Every period, for the wide table. */
+  periods: Record<TokenPeriod, TokenSums>;
+  /** The provider's plans across hosts, e.g. ["Max"]; empty when none is known. */
+  plans: string[];
+}
+
+export interface HeatCell {
+  /** Epoch ms of the local day's start. */
+  start: number;
+  all: number;
+  /** The provider with the most tokens that day; null on an empty day. */
+  top: string | null;
+  /** That provider's share of the day, 0–1. */
+  topShare: number;
+  /** 0 for none, else 1–4 by the square root of the day's share of the busiest day. */
+  level: 0 | 1 | 2 | 3 | 4;
+  /** The day is before the earliest bucket: no data, not zero. */
+  noData: boolean;
+}
+
+export interface TokensModel {
+  total: TokenSums;
+  /** Whether `total.out` holds every output token of the period; else in and out are not shown. */
+  inOutKnown: boolean;
+  rows: TokenRow[];
+  /** One per interval of the bounds, oldest first. */
+  cells: HeatCell[];
+  /** Providers that lead at least one shown day, in row order: the legend. */
+  legend: string[];
+}
+
+/** Plan names per provider from every host's limits, deduplicated in host order. */
+export function plansByProvider(snapshot: LimitsSnapshot | undefined): Map<string, string[]> {
+  const plans = new Map<string, string[]>();
+  for (const host of snapshot?.hosts ?? []) {
+    for (const p of host.providers) {
+      const text = planText(p.planLabel, p.planMultiplier);
+      if (text === null) continue;
+      const list = plans.get(p.providerId) ?? [];
+      if (!list.includes(text)) list.push(text);
+      plans.set(p.providerId, list);
+    }
+  }
+  return plans;
+}
+
+/** The start of the period: its first day, or the earliest data for `all`. */
+function periodStart(data: TokenDays, bounds: readonly number[], period: TokenPeriod): number {
+  if (period === "all") return data.since ?? Number.POSITIVE_INFINITY;
+  const n = bounds.length - 1;
+  return bounds[Math.max(0, n - PERIOD_DAYS[period])]!;
+}
+
+/**
+ * The view for one period. `hidden` providers are left out everywhere, as
+ * the limits are. Rows are sorted by the period's tokens, most first; a
+ * provider with none in the period stays in the table only for `all`'s sake
+ * when the period is `all`.
+ */
+export function tokensModel(
+  data: TokenDays,
+  bounds: readonly number[],
+  period: TokenPeriod,
+  plans: Map<string, string[]> = new Map(),
+  hidden: readonly string[] = [],
+): TokensModel {
+  const providers = data.providers.filter((p) => !hidden.includes(p.providerId));
+  const total = zero();
+  const rows: TokenRow[] = [];
+  for (const p of providers) {
+    const periods = Object.fromEntries(TOKEN_PERIODS.map((k) => [k, periodSums(p, k)])) as Record<TokenPeriod, TokenSums>;
+    const sums = periods[period];
+    total.work += sums.work;
+    total.all += sums.all;
+    total.out += sums.out;
+    if (sums.all > 0 || sums.work > 0) rows.push({ providerId: p.providerId, sums, periods, plans: plans.get(p.providerId) ?? [] });
+  }
+  rows.sort((a, b) => b.sums.all - a.sums.all || a.providerId.localeCompare(b.providerId));
+  const inOutKnown = data.outSince !== null && data.outSince <= periodStart(data, bounds, period);
+  const cells = heatCells(providers, bounds, data.since);
+  const leaders = new Set(cells.map((c) => c.top).filter((t): t is string => t !== null));
+  const order = [...rows.map((r) => r.providerId), ...providers.map((p) => p.providerId)];
+  const legend = [...new Set(order)].filter((id) => leaders.has(id));
+  return { total, inOutKnown, rows, cells, legend };
+}
+
+function heatCells(providers: readonly ProviderDays[], bounds: readonly number[], since: number | null): HeatCell[] {
+  const n = Math.max(0, bounds.length - 1);
+  const totals = Array.from({ length: n }, (_, i) => providers.reduce((sum, p) => sum + (p.days[i]?.[1] ?? 0), 0));
+  const max = Math.max(0, ...totals);
+  return totals.map((all, i) => {
+    let top: string | null = null;
+    let topAll = 0;
+    for (const p of providers) {
+      const v = p.days[i]?.[1] ?? 0;
+      if (v > topAll) {
+        top = p.providerId;
+        topAll = v;
+      }
+    }
+    const level = all <= 0 || max <= 0 ? 0 : (Math.max(1, Math.ceil(Math.sqrt(all / max) * 4)) as 1 | 2 | 3 | 4);
+    // A day that ends before the earliest bucket has no data; the day that holds it has some.
+    const noData = since === null || bounds[i + 1]! <= since;
+    return { start: bounds[i]!, all, top, topShare: all > 0 ? topAll / all : 0, level, noData: noData && all <= 0 };
+  });
+}

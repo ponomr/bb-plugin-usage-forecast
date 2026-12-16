@@ -357,6 +357,39 @@ const tokensSchema = z.object({
 });
 export type Tokens = z.infer<typeof tokensSchema>;
 
+/** At most 400 local day starts: a heatmap of 26 weeks plus the days around it. */
+export const TOKEN_DAYS_MAX_BOUNDS = 400;
+
+const tokenDaysInputSchema = z
+  .object({
+    /** Ascending epoch ms of local midnights; interval `i` is `[bounds[i], bounds[i + 1])`. */
+    bounds: z.array(periodStartSchema).min(2).max(TOKEN_DAYS_MAX_BOUNDS),
+  })
+  .strict()
+  .refine(({ bounds }) => bounds.every((b, i) => i === 0 || b > bounds[i - 1]!), { message: "bounds must ascend" });
+export type TokenDaysInput = z.infer<typeof tokenDaysInputSchema>;
+
+const tokenSumsSchema = z.object({ work: z.number(), all: z.number(), out: z.number() });
+
+const tokenDaysSchema = z.object({
+  /** Providers with any tokens, sorted by id. */
+  providers: z.array(
+    z.object({
+      providerId: z.string(),
+      /** `[work, all, out]` per interval of `bounds`. */
+      days: z.array(z.tuple([z.number(), z.number(), z.number()])),
+      /** Everything before `bounds[0]`. */
+      before: tokenSumsSchema,
+    }),
+  ),
+  /** Buckets from this time on hold output tokens in full; null before the counter decided. */
+  outSince: z.number().nullable(),
+  /** The start of the earliest bucket; null with none. */
+  since: z.number().nullable(),
+  backfillDone: z.boolean(),
+});
+export type TokenDays = z.infer<typeof tokenDaysSchema>;
+
 // --- Contract ----------------------------------------------------------------
 
 const threadInput = z.object({ threadId: threadIdSchema });
@@ -412,6 +445,12 @@ export const usageForecastContract = defineRpcContract({
   tokens: {
     input: tokensInputSchema,
     output: tokensSchema,
+    tags: () => [TOKENS_TAG],
+  },
+  /** Token sums per local day for the Tokens tab and the home page widget. */
+  tokenDays: {
+    input: tokenDaysInputSchema,
+    output: tokenDaysSchema,
     tags: () => [TOKENS_TAG],
   },
   /** Redeems one Codex reset credit on the host. Spends the credit: call it only on the user's explicit request. */

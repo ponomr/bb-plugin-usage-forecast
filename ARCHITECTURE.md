@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-  App[app.tsx] --> Views[Banner, header, sidebar, float and settings]
+  App[app.tsx] --> Views[Banner, header, sidebar, float, home and settings]
   Views --> Hooks[React hooks and stores]
   Views --> Model[Display models]
   Hooks --> Contract[Shared schemas]
@@ -66,7 +66,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 
 | Path | Owns | Imports |
 |---|---|---|
-| app.tsx | Register app slots | banner, context-row, float-widget, header-widget, hooks, i18n, indicator-store, preview-section, ring-icon, settings-section, sidebar-card, @get-bb/plugin-sdk/app |
+| app.tsx | Register app slots | banner, context-row, float-widget, header-widget, home-tokens, hooks, i18n, indicator-store, preview-section, ring-icon, settings-section, sidebar-card, @get-bb/plugin-sdk/app |
 | components/ui/button.tsx | Button | motion, utils, @radix-ui/react-slot, class-variance-authority, react |
 | components/ui/coarse-pointer-sizing.ts | Pointer sizes | — |
 | components/ui/input.tsx | Input | coarse-pointer-sizing, motion, utils, react |
@@ -82,7 +82,8 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/app/format.ts | Display formatting | i18n, contract, thresholds, windows |
 | src/app/header-model.ts | Header projection | i18n, indicator, model, contract |
 | src/app/header-widget.tsx | Header overlay | format, header-model, hooks, i18n, indicator, model, sidebar-card, ui, contract, header-show, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
-| src/app/hooks.ts | SDK subscriptions | header-model, i18n, store, card-style, contract, float-style, header-show, hidden-providers, language, percent-mode, tokens, @get-bb/plugin-sdk/app, react |
+| src/app/home-tokens.tsx | Home widget and settings section | hooks, tokens-panel, @get-bb/plugin-sdk/app, react |
+| src/app/hooks.ts | SDK subscriptions | header-model, i18n, store, tokens-model, card-style, contract, float-style, header-show, hidden-providers, language, percent-mode, tokens, @get-bb/plugin-sdk/app, react |
 | src/app/i18n-types.ts | Text schemas | account-pool, card-style, contract, float-style, header-show, language, pace, percent-mode, sidebar-show |
 | src/app/i18n.ts | Bilingual text | i18n-types, language, summary |
 | src/app/indicator-store.ts | Indicator feeder | format, header-model, hooks, i18n, indicator, model, store, contract, sidebar-show, @get-bb/plugin-sdk/app, react |
@@ -91,10 +92,13 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/app/pool.ts | Pool projection | contract, headroom |
 | src/app/preview-section.tsx | Live preview | banner, float-widget, header-widget, hooks, ring-icon, sidebar-card, react |
 | src/app/reset-credits.tsx | Credit confirmation | button, utils, format, hooks, ui, src/shared/codex-resets.ts, react |
-| src/app/ring-icon.tsx | Footer arcs | utils, indicator-store, model, ui, thresholds, react |
+| src/app/ring-icon.tsx | Footer arcs | utils, indicator-store, model, theme, ui, thresholds, react |
 | src/app/settings-section.tsx | Plugin settings | button, format, hooks, model, ui, contract, @get-bb/plugin-sdk/app, react |
-| src/app/sidebar-card.tsx | Provider cards | utils, banner, card-actions, format, hooks, i18n, indicator, model, src/app/pool.ts, reset-credits, ui, src/shared/codex-resets.ts, contract, plan, @get-bb/plugin-sdk/app, react |
+| src/app/sidebar-card.tsx | Provider cards | utils, banner, card-actions, format, hooks, i18n, indicator, model, src/app/pool.ts, reset-credits, tokens-panel, ui, src/shared/codex-resets.ts, contract, plan, @get-bb/plugin-sdk/app, react |
 | src/app/store.ts | External stores | — |
+| src/app/theme.ts | Dark mode | react |
+| src/app/tokens-model.ts | Token periods and heatmap | contract, plan, tokens |
+| src/app/tokens-panel.tsx | Tokens view | utils, format, hooks, i18n, store, theme, tokens-model, ui, provider-colors, tokens, @get-bb/plugin-sdk/app, react |
 | src/app/ui.tsx | Shared controls | utils, model, thresholds |
 | src/host/codex-app-server.ts | Codex subprocess | node:child_process, node:readline |
 | src/server/auto-compact.ts | Compaction policy | i18n, messages, storage, threads, contract, summary |
@@ -125,6 +129,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/shared/pace.ts | Pace hysteresis | forecast, thresholds |
 | src/shared/percent-mode.ts | Percent options | language |
 | src/shared/plan.ts | Plan labels | — |
+| src/shared/provider-colors.ts | Provider colours | — |
 | src/shared/sidebar-show.ts | Sidebar options | language |
 | src/shared/summary.ts | Summary protocol | — |
 | src/shared/thresholds.ts | Alert thresholds | — |
@@ -171,6 +176,7 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
 | test/poller.test.ts | src/server/limit-notifier.ts, src/server/messages.ts, src/server/poller.ts, src/server/storage.ts, src/shared/contract.ts, src/shared/windows.ts, test/helpers.ts |
 | test/pool-app.test.ts | src/app/i18n.ts, src/app/indicator.ts, src/app/model.ts, src/app/pool.ts, src/server/cli.ts, src/server/rpc.ts, src/shared/contract.ts, src/shared/headroom.ts, src/shared/windows.ts, test/cli-headroom.fixture.ts |
 | test/pool.test.ts | src/server/pool.ts, src/server/storage.ts, src/shared/account-pool.ts, src/shared/windows.ts, test/helpers.ts |
+| test/provider-colors.test.ts | src/shared/provider-colors.ts |
 | test/ring-icon.test.tsx | app.tsx, src/app/hooks.ts, src/app/indicator-store.ts, src/app/ring-icon.tsx, test/app-fixtures.tsx |
 | test/settings.test.tsx | app.tsx, src/app/format.ts, src/app/i18n.ts, src/shared/language.ts, src/shared/windows.ts, test/app-fixtures.tsx |
 | test/sidebar-card.test.tsx | app.tsx, src/app/hooks.ts, src/app/i18n.ts, src/app/model.ts, src/app/sidebar-card.tsx, src/shared/windows.ts, test/app-fixtures.tsx |
@@ -178,6 +184,8 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
 | test/summary-clear.test.ts | src/app/format.ts, src/app/i18n.ts, src/server/auto-compact.ts, src/server/threads.ts, src/shared/summary.ts, test/helpers.ts |
 | test/thread-host.test.ts | src/server/threads.ts, test/helpers.ts |
 | test/token-counter.test.ts | src/server/storage.ts, src/server/token-counter.ts, src/shared/windows.ts, test/helpers.ts |
+| test/tokens-model.test.ts | src/app/tokens-model.ts, src/shared/contract.ts, test/app-fixtures.tsx |
+| test/tokens-panel.test.tsx | src/app/home-tokens.tsx, src/app/tokens-model.ts, src/shared/contract.ts, test/app-fixtures.tsx |
 | test/tokens.test.ts | src/shared/tokens.ts, src/shared/windows.ts |
 
 ## Review against b5eab05

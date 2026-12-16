@@ -151,6 +151,25 @@ export const en: Strings = {
     ]
       .filter((p) => p !== null)
       .join("\n"),
+  tokensTab: "Tokens",
+  limitsTab: "Limits",
+  tokenPeriod: { all: "All time", d30: "30d", d7: "7d", today: "Today" },
+  tokenPeriodLabel: "Period",
+  tokensWord: "tokens",
+  tokensBreakdown: (inOut, cached) =>
+    [inOut === null ? null : `${inOut.in} in`, inOut === null ? null : `${inOut.out} out`, cached === null ? null : `${cached} cached`]
+      .filter((p) => p !== null)
+      .join(" · "),
+  tokensOutFrom: (date) => `In and out are counted from ${date}.`,
+  tokensSince: (date) => `since ${date}`,
+  tokensDaily: "Daily",
+  tokensDay: (date, total, top) => [date, total ?? "no tokens", top].filter((p) => p !== null).join(" · "),
+  tokensNoDayData: "no data",
+  tokensColumns: { agent: "Agent", tokens: "Tokens", cache: "Cache", plan: "Plan" },
+  tokensNoData: "No token data yet.",
+  tokensCollecting: "Counting earlier threads…",
+  tokensPlans: (plans) => `Plans: ${plans}`,
+  tokensSource: "BB threads only, cache reads included. A thread from before the plugin counts on the day of its last turn.",
   settingsSummary: (on, t, i, limit, claude, codex) =>
     `Context limit: Claude Code ${claude ?? "auto"}, Codex ${codex ?? "auto"}, otherwise ${limit} tokens. Auto compact: ${
       on ? `on, threshold ${t}% of the limit` : "off"
@@ -345,6 +364,25 @@ export const ru: Strings = {
     ]
       .filter((p) => p !== null)
       .join("\n"),
+  tokensTab: "Токены",
+  limitsTab: "Лимиты",
+  tokenPeriod: { all: "Всё время", d30: "30 дн", d7: "7 дн", today: "Сегодня" },
+  tokenPeriodLabel: "Период",
+  tokensWord: "токенов",
+  tokensBreakdown: (inOut, cached) =>
+    [inOut === null ? null : `вход ${inOut.in}`, inOut === null ? null : `выход ${inOut.out}`, cached === null ? null : `из кэша ${cached}`]
+      .filter((p) => p !== null)
+      .join(" · "),
+  tokensOutFrom: (date) => `Вход и выход считаются с ${date}.`,
+  tokensSince: (date) => `с ${date}`,
+  tokensDaily: "По дням",
+  tokensDay: (date, total, top) => [date, total ?? "нет токенов", top].filter((p) => p !== null).join(" · "),
+  tokensNoDayData: "нет данных",
+  tokensColumns: { agent: "Агент", tokens: "Токены", cache: "Кэш", plan: "План" },
+  tokensNoData: "Данных о токенах пока нет.",
+  tokensCollecting: "Считаю прошлые треды…",
+  tokensPlans: (plans) => `Планы: ${plans}`,
+  tokensSource: "Только треды BB, с чтением кэша. Тред, начатый до плагина, засчитан в день его последнего хода.",
   settingsSummary: (on, t, i, limit, claude, codex) =>
     `Лимит контекста: Claude Code ${claude ?? "авто"}, Codex ${codex ?? "авто"}, остальные ${limit} токенов. Авто-компакт: ${
       on ? `вкл, порог ${t}% от лимита` : "выкл"
@@ -449,6 +487,9 @@ export const FORM: Record<Lang, FormStrings> = {
     summaryClearEnabled: { label: "Summary and clear", description: "For agents that can't compact: summarise, clear, send the summary back. History stays.", },
     contextSection: "Context & auto compact",
     statusSection: { label: "Status", description: "Limits polling, providers and recent compacts." },
+    tokensSection: { label: "Tokens", description: "Tokens of BB threads by day and agent." },
+    homeTokens: "Tokens",
+    showHomeTokens: { label: "Tokens on the home page", description: "The Tokens widget under the new-thread composer." },
     previewSection: { label: "How it looks", description: "Header, sidebar icon, band, floating widget and limits card, live." },
     footerItem: en.indicatorLabel,
   },
@@ -493,6 +534,9 @@ export const FORM: Record<Lang, FormStrings> = {
     summaryClearEnabled: { label: "Пересказ и очистка", description: "Для агентов, которые не умеют сжимать: пересказ, очистка, пересказ отправляется обратно. История остаётся.", },
     contextSection: "Контекст и авто-компакт",
     statusSection: { label: "Состояние", description: "Опрос лимитов, провайдеры и последние сжатия." },
+    tokensSection: { label: "Токены", description: "Токены тредов BB по дням и агентам." },
+    homeTokens: "Токены",
+    showHomeTokens: { label: "Токены на главной", description: "Виджет «Токены» под полем нового треда." },
     previewSection: { label: "Как это выглядит", description: "Шапка, значок в сайдбаре, полоса, плавающий виджет и карточка лимитов вживую." },
     footerItem: ru.indicatorLabel,
   },

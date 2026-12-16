@@ -1,13 +1,14 @@
 // App entry: the composer banner of every thread, a section of the thread
-// context card (Mac), a settings page section and the limits ring in the
-// sidebar footer, the 5-hour and weekly limits in the page header and an
-// optional floating widget.
+// context card (Mac), settings page sections and the limits ring in the
+// sidebar footer, the 5-hour and weekly limits in the page header, an
+// optional floating widget and the Tokens widget on the home page.
 import { definePluginApp } from "@get-bb/plugin-sdk/app";
 import { Banner } from "./src/app/banner";
 import { ContextCardSection } from "./src/app/context-row";
 import { FloatLimits } from "./src/app/float-widget";
 import { HeaderLimits } from "./src/app/header-widget";
 import { storedLanguage } from "./src/app/hooks";
+import { HomeTokens, TokensSettingsSection } from "./src/app/home-tokens";
 import { FORM } from "./src/app/i18n";
 import { IndicatorFeeder } from "./src/app/indicator-store";
 import { RING_ICON, RingIcon } from "./src/app/ring-icon";
@@ -39,6 +40,14 @@ export default definePluginApp((app) => {
     description: f.statusSection.description,
     component: SettingsSection,
   });
+  app.slots.settingsSection({
+    id: "tokens",
+    title: f.tokensSection.label,
+    description: f.tokensSection.description,
+    component: TokensSettingsSection,
+  });
+  // Under the new-thread composer; the `showHomeTokens` setting hides it (src/app/home-tokens.tsx).
+  app.slots.homepageSection({ id: "tokens", title: f.homeTokens, component: HomeTokens });
   app.slots.settingsSection({
     id: "preview",
     title: f.previewSection.label,

@@ -4,6 +4,39 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.36 — 2026-12-16
+
+### Added
+
+- **Tokens view.** The limits card has a last tab, «Tokens», and the home
+  page gets a wide Tokens widget under the new-thread composer, also shown on
+  the plugin's settings page. A period switch (All, 30d, 7d, Today), the
+  total with input, output and the cached share, a 26-week heatmap of days
+  coloured by the busiest provider, and one row per provider with its plan.
+  A new setting, «Tokens on the home page» (on by default), removes the home
+  widget with its heading.
+- **Provider colours.** Brand colours for the common agents (Claude Code,
+  Codex, Gemini, Antigravity, Cursor, Copilot, Qwen, Pi, Hermes; OpenCode,
+  omp and Grok in bb's own icon colours), then the colour bb reports for a
+  provider's icon, then a steady colour from a ten-colour fallback palette.
+- RPC `tokenDays`: each provider's work, all and output tokens per day
+  between given bounds.
+
+### Changed
+
+- The token counter keeps the output share of each thread's growth, rolls
+  hours older than 40 days into UTC days instead of dropping them, and once
+  counts the threads that ended before its first count into the day of
+  their last turn. Input and output are shown only for periods after the
+  upgrade; stored entries are read as before.
+- The limits card always shows its tab row; with one host the first tab is
+  «Limits».
+
+### Fixed
+
+- A plugin test pinned to the current date failed once its fixtures aged
+  past the 40-day token retention; it now fixes the clock.
+
 ## 0.4.35 — 2026-12-14
 
 ### Changed

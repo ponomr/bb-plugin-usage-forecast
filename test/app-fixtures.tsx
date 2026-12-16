@@ -16,6 +16,8 @@ import {
   type ThreadState,
   type Tokens,
   type TokensInput,
+  type TokenDays,
+  type TokenDaysInput,
 } from "../src/shared/contract";
 import { HOUR_MS } from "../src/shared/windows";
 import { normalizeOverride } from "../src/shared/contract";
@@ -133,6 +135,8 @@ export interface Backend {
   hideProvider: (input: { providerId: string }) => Promise<{ hiddenProviders: string[] }>;
   /** The `tokens` answer; nothing counted by default. */
   tokens: (input: TokensInput) => Promise<Tokens>;
+  /** The `tokenDays` answer; nothing counted by default. */
+  tokenDays: (input: TokenDaysInput) => Promise<TokenDays>;
   /** The `codexReset` answer; a reset with one credit left by default. */
   codexReset: (input: { hostId: string }) => Promise<CodexResetResult>;
   /** The `setCardStyle` answer; echoes the input by default. */
@@ -141,13 +145,14 @@ export interface Backend {
   overrides: ThreadOverride[];
 }
 
-export function backend(over: Partial<Pick<Backend, "snapshot" | "thread" | "compact" | "hideProvider" | "tokens" | "codexReset" | "setCardStyle">> = {}): Backend {
+export function backend(over: Partial<Pick<Backend, "snapshot" | "thread" | "compact" | "hideProvider" | "tokens" | "tokenDays" | "codexReset" | "setCardStyle">> = {}): Backend {
   return {
     snapshot: over.snapshot ?? snapshot([provider("claude-code", [win("Current session", 40)])]),
     thread: over.thread ?? threadState(),
     compact: over.compact ?? (async () => ({ ok: true, message: null, entry: null })),
     hideProvider: over.hideProvider ?? (async (input) => ({ hiddenProviders: [input.providerId] })),
     tokens: over.tokens ?? (async () => ({ thread: null, providers: [], backfillDone: true })),
+    tokenDays: over.tokenDays ?? (async () => ({ providers: [], outSince: 0, since: null, backfillDone: true })),
     codexReset: over.codexReset ?? (async () => ({ status: "ok", outcome: "reset", available: 1 })),
     setCardStyle: over.setCardStyle ?? (async (input) => input),
     calls: [],
@@ -186,6 +191,7 @@ export function render<P extends object>(
       compact: log("compact", () => b.compact()),
       hideProvider: log("hideProvider", (input: { providerId: string }) => b.hideProvider(input)),
       tokens: log("tokens", (input: TokensInput) => b.tokens(input)),
+      tokenDays: log("tokenDays", (input: TokenDaysInput) => b.tokenDays(input)),
       codexReset: log("codexReset", (input: { hostId: string }) => b.codexReset(input)),
       setCardStyle: log("setCardStyle", (input: { cardStyle: "rows" | "big" }) => b.setCardStyle(input)),
       setThreadOverride: log("setThreadOverride", (input: { threadId: string; override: ThreadOverride }) => {

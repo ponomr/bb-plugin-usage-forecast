@@ -24,9 +24,9 @@ let Preview: React.ComponentType<object>;
 
 beforeAll(async () => {
   const app = await loadPluginApp(() => import("../app"));
-  expect(app.settingsSections.map((x) => x.id)).toEqual(["status", "preview"]);
+  expect(app.settingsSections.map((x) => x.id)).toEqual(["status", "tokens", "preview"]);
   Section = app.settingsSections[0]!.component as React.ComponentType<object>;
-  Preview = app.settingsSections[1]!.component as React.ComponentType<object>;
+  Preview = app.settingsSections[2]!.component as React.ComponentType<object>;
 });
 
 afterEach(cleanup);

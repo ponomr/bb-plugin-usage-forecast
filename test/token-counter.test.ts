@@ -2,7 +2,7 @@ import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it } from "vitest";
 import { Storage } from "../src/server/storage";
 import { TokenCounter } from "../src/server/token-counter";
-import { HOUR_MS, MIN_MS } from "../src/shared/windows";
+import { DAY_MS, HOUR_MS, MIN_MS } from "../src/shared/windows";
 import { FakeThreads, NOW } from "./helpers";
 
 const DAY_START = NOW - 12 * HOUR_MS;
@@ -201,6 +201,68 @@ describe("TokenCounter", () => {
     await counter.backfill();
     const stored = JSON.stringify([await kv.get("tokens:hours"), await kv.get("tokens:threads")]);
     expect(stored).not.toMatch(/secret|text|@/);
-    expect(Object.keys(JSON.parse(stored)[1].threads.thr_a).sort()).toEqual(["all", "providerId", "seq", "sumAll", "sumWork", "updatedAt", "work"]);
+    expect(Object.keys(JSON.parse(stored)[1].threads.thr_a).sort()).toEqual(["all", "out", "providerId", "seq", "sumAll", "sumWork", "updatedAt", "work"]);
+  });
+
+  it("collectOld: after the first collection, counts each thread that ended before the buckets into its day, once", async () => {
+    const old = NOW - 90 * DAY_MS;
+    const threads = threeThreads();
+    threads.thread("thr_old", "claude-code", null).tokenEvent("thr_old", old, { totalTokens: 50_000, cacheReadInputTokens: 40_000, outputTokens: 900 });
+    const { counter, storage, logs, invalidations } = setup(threads);
+    // Not before the first collection.
+    await counter.collectOld();
+    expect((await storage.tokenState()).oldThreadsDone).toBe(false);
+    await counter.backfill();
+    const before = invalidations();
+    await counter.collectOld();
+    const state = await storage.tokenState();
+    expect(state.oldThreadsDone).toBe(true);
+    expect(state.days["claude-code"]).toEqual([[Math.floor(old / DAY_MS) * DAY_MS, 10_000, 50_000, 900]]);
+    // The recent threads stay in the hours only.
+    expect(state.days.codex).toBeUndefined();
+    expect(state.evictedBefore).toBe(old);
+    expect(invalidations()).toBe(before + 1);
+    expect(logs).toContain("info old token count done: 1 threads counted, 0 failed");
+
+    threads.tokenEvent("thr_another", old, { totalTokens: 1 });
+    threads.thread("thr_another", "codex", null);
+    await counter.collectOld();
+    expect((await storage.tokenState()).days.codex).toBeUndefined();
+  });
+
+  it("days: sums every bucket into the given local days, with outSince and the earliest bucket", async () => {
+    const { counter } = setup(threeThreads());
+    await counter.backfill();
+    const bounds = [NOW - DAY_MS, NOW - 3 * HOUR_MS, NOW + HOUR_MS];
+    const view = await counter.days(bounds);
+    expect(view.outSince).toBe(0);
+    expect(view.backfillDone).toBe(true);
+    expect(view.since).toBe(Math.floor((NOW - 2 * HOUR_MS) / HOUR_MS) * HOUR_MS);
+    expect(view.providers).toEqual([
+      { providerId: "claude-code", days: [[0, 0, 0], [3_000, 30_000, 0]], before: { work: 0, all: 0, out: 0 } },
+      { providerId: "codex", days: [[0, 0, 0], [1_000, 5_000, 0]], before: { work: 0, all: 0, out: 0 } },
+    ]);
+  });
+
+  it("an install from before output was counted reads its hours with out 0 and counts output from the next hour", async () => {
+    const kv = createFakePluginHost({ pluginId: "usage-forecast" }).bb.storage.kv;
+    await kv.set("tokens:hours", { codex: [[NOW - 5 * HOUR_MS, 10, 100]] });
+    await kv.set("tokens:threads", {
+      threads: { thr_b: { providerId: "codex", work: 10, all: 100, sumWork: 10, sumAll: 100, updatedAt: NOW - 5 * HOUR_MS, seq: 100 } },
+      backfill: { done: true, threadsRead: 1, threadsFailed: 0, startedAt: NOW - DAY_MS },
+      evictedBefore: null,
+    });
+    const threads = new FakeThreads().thread("thr_b", "codex", null);
+    threads.tokenEvent("thr_b", NOW - 5 * HOUR_MS, { totalTokens: 100 }).tokenEvent("thr_b", NOW - 10 * MIN_MS, { totalTokens: 300, outputTokens: 12 });
+    const { counter, storage } = setup(threads, kv);
+    await counter.onIdle("thr_b");
+    const state = await storage.tokenState();
+    expect(state.outSince).toBe(Math.floor(NOW / HOUR_MS) * HOUR_MS + HOUR_MS);
+    expect(state.hours.codex).toEqual([
+      [NOW - 5 * HOUR_MS, 10, 100, 0],
+      // The stored work was 10 of 100: the growth in work is 290.
+      [Math.floor((NOW - 10 * MIN_MS) / HOUR_MS) * HOUR_MS, 290, 200, 0],
+    ]);
+    expect(state.threads.thr_b!.out).toBe(12);
   });
 });

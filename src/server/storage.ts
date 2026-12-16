@@ -6,7 +6,7 @@ import { fullWindows, type ClosedWindow } from "../shared/forecast";
 import type { HeldPace } from "../shared/pace";
 import type { CompactLogEntry, ProviderLimits } from "../shared/contract";
 import { parseLang, type Lang } from "../shared/language";
-import { emptyTokenState, type HourEntry, type ThreadEntry, type TokenState, threadsValue } from "../shared/tokens";
+import { emptyTokenState, type DayEntry, type HourEntry, type ThreadEntry, type TokenState, threadsValue } from "../shared/tokens";
 
 /** Upper bound for any serialized value, in bytes. */
 export const MAX_VALUE_BYTES = 200 * 1024;
@@ -44,6 +44,7 @@ export const keys = {
   notified: "notify:sent",
   tokenHours: "tokens:hours",
   tokenThreads: "tokens:threads",
+  tokenDays: "tokens:days",
   formLanguage: "settings:form-language",
 } as const;
 
@@ -152,8 +153,21 @@ function isHostEntry(value: unknown): value is HostEntry {
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-function isHourEntry(value: unknown): value is HourEntry {
-  return Array.isArray(value) && value.length === 3 && value.every(isNum);
+/** A bucket `[start, work, all, out]`; a 3-tuple from before 0.4.36 reads with `out` 0, anything else as null. */
+function bucketEntry(value: unknown): HourEntry | DayEntry | null {
+  if (!Array.isArray(value) || (value.length !== 3 && value.length !== 4) || !value.every(isNum)) return null;
+  return [value[0], value[1], value[2], value[3] ?? 0];
+}
+
+function parseBuckets(value: unknown): Record<string, HourEntry[]> {
+  const out: Record<string, HourEntry[]> = {};
+  if (!isRecord(value)) return out;
+  for (const [providerId, list] of Object.entries(value)) {
+    if (!Array.isArray(list)) continue;
+    const kept = list.map(bucketEntry).filter((e): e is HourEntry => e !== null).sort((a, b) => a[0] - b[0]);
+    if (kept.length > 0) out[providerId] = kept;
+  }
+  return out;
 }
 
 function isThreadEntry(value: unknown): value is ThreadEntry {
@@ -171,16 +185,11 @@ function isThreadEntry(value: unknown): value is ThreadEntry {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** `tokens:hours` and `tokens:threads` read back into one state; parts in another shape read as empty. */
-function parseTokenState(hoursValue: unknown, threadsStored: unknown): TokenState {
+/** `tokens:hours`, `tokens:days` and `tokens:threads` read back into one state; parts in another shape read as empty. */
+function parseTokenState(hoursValue: unknown, threadsStored: unknown, daysValue: unknown): TokenState {
   const state = emptyTokenState();
-  if (isRecord(hoursValue)) {
-    for (const [providerId, list] of Object.entries(hoursValue)) {
-      if (!Array.isArray(list)) continue;
-      const kept = list.filter(isHourEntry).sort((a, b) => a[0] - b[0]);
-      if (kept.length > 0) state.hours[providerId] = kept;
-    }
-  }
+  state.hours = parseBuckets(hoursValue);
+  state.days = parseBuckets(daysValue);
   if (isRecord(threadsStored)) {
     if (isRecord(threadsStored.threads)) {
       for (const [threadId, entry] of Object.entries(threadsStored.threads)) {
@@ -190,6 +199,7 @@ function parseTokenState(hoursValue: unknown, threadsStored: unknown): TokenStat
           providerId: e.providerId,
           work: e.work,
           all: e.all,
+          out: isNum(e.out) ? e.out : null,
           sumWork: isNum(e.sumWork) ? e.sumWork : e.work,
           sumAll: isNum(e.sumAll) ? e.sumAll : e.all,
           updatedAt: e.updatedAt,
@@ -207,6 +217,8 @@ function parseTokenState(hoursValue: unknown, threadsStored: unknown): TokenStat
       };
     }
     if (isNum(threadsStored.evictedBefore)) state.evictedBefore = threadsStored.evictedBefore;
+    if (isNum(threadsStored.outSince)) state.outSince = threadsStored.outSince;
+    state.oldThreadsDone = threadsStored.oldThreadsDone === true;
   }
   return state;
 }
@@ -455,10 +467,20 @@ export class Storage {
     await this.kv.set(keys.notified, Object.fromEntries(kept));
   }
 
-  /** Token totals: the hourly buckets and the thread table. */
+  /** Token totals: the hourly and daily buckets and the thread table. */
   async tokenState(): Promise<TokenState> {
-    const [hours, threads] = await Promise.all([this.kv.get<unknown>(keys.tokenHours), this.kv.get<unknown>(keys.tokenThreads)]);
-    return parseTokenState(hours, threads);
+    const [hours, threads, days] = await Promise.all([
+      this.kv.get<unknown>(keys.tokenHours),
+      this.kv.get<unknown>(keys.tokenThreads),
+      this.kv.get<unknown>(keys.tokenDays),
+    ]);
+    return parseTokenState(hours, threads, days);
+  }
+
+  /** The caller trims first; the byte bound is checked again here. */
+  async setTokenDays(days: TokenState["days"]): Promise<void> {
+    if (byteLength(days) > MAX_VALUE_BYTES) throw new Error("token days exceed the value limit");
+    await this.kv.set(keys.tokenDays, days);
   }
 
   /** The caller trims first (`trimTokenState`); the byte bound is checked again here. */

@@ -4,11 +4,12 @@
 // percent in the window's tone. It renders outside the plugin slot, so it
 // reads the store that `IndicatorFeeder` fills, never SDK hooks.
 
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { cn } from "../../lib/utils";
 import type { Tone } from "../shared/thresholds";
 import { useIndicatorState } from "./indicator-store";
 import type { RingWindow } from "./model";
+import { useDark } from "./theme";
 import { TONE_HEX } from "./ui";
 
 export const RING_ICON = "usage-forecast/ring";
@@ -34,22 +35,6 @@ const TONE_COLOR: Record<Tone, [light: string, dark: string] | null> = {
   ...TONE_HEX,
   normal: ["#16a34a", TONE_HEX.normal[1]],
 };
-
-function subscribeTheme(onChange: () => void): () => void {
-  if (typeof MutationObserver === "undefined" || typeof document === "undefined") return () => {};
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
-  return () => observer.disconnect();
-}
-
-/** True while bb's theme is dark (the `dark` class on the root, as Tailwind's `dark:` reads it). */
-function useDark(): boolean {
-  return useSyncExternalStore(
-    subscribeTheme,
-    () => typeof document !== "undefined" && document.documentElement.classList.contains("dark"),
-    () => false,
-  );
-}
 
 const clamp = (p: number) => Math.max(0, Math.min(100, p));
 
