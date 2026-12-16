@@ -244,7 +244,8 @@ right edge and the two rings in the sidebar footer.
   to the thread, with its share of the period; «Show 5 more» opens it to ten.
   Its «Threads / Projects» switch (remembered by the browser) sums the same
   thread counts by bb project instead: a bar, the tokens, the share and the
-  number of threads, the project's name a link to it. Threads outside any
+  number of threads. A project's name opens bb's project link, which shows
+  the home page with that project picked for a new thread. Threads outside any
   project show as «No project», threads bb no longer lists as «Deleted
   threads». The counter keeps threads active in the last 40 days, so «All»
   for projects misses older idle threads. Threads are counted by day

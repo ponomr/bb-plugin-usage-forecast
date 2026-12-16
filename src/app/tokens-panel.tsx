@@ -504,11 +504,11 @@ function ProjectRows({ s, data, hidden, open, total }: { s: Strings; data: Token
     return (
       <div key={p.key} className="flex items-center gap-1.5 tabular-nums" data-project={p.projectId ?? ""}>
         {named ? (
-          <a href={projectPath(p.projectId!)} className="w-48 min-w-0 shrink truncate hover:underline" onClick={routerClick(() => openProject(p.projectId!))}>
+          <a href={projectPath(p.projectId!)} className="w-60 min-w-0 max-w-[45%] shrink truncate hover:underline" onClick={routerClick(() => openProject(p.projectId!))}>
             {label}
           </a>
         ) : (
-          <span className="w-48 min-w-0 shrink truncate text-muted-foreground">{label}</span>
+          <span className="w-60 min-w-0 max-w-[45%] shrink truncate text-muted-foreground">{label}</span>
         )}
         <span aria-hidden className="flex h-[7px] min-w-8 flex-1 overflow-hidden rounded-full bg-foreground/10">
           <span className="h-full rounded-full bg-muted-foreground/60" style={{ width: `${max > 0 ? (p.all / max) * 100 : 0}%` }} />
@@ -518,7 +518,7 @@ function ProjectRows({ s, data, hidden, open, total }: { s: Strings; data: Token
           {fmt(s, p.all)}
         </span>
         <span className="w-12 shrink-0 text-right text-muted-foreground">{shareText(p.all, total)}</span>
-        <span className="w-14 shrink-0 text-right text-muted-foreground max-sm:hidden" title={s.tokensProjectThreadsTitle(p.threads)}>
+        <span className="min-w-14 shrink-0 whitespace-nowrap text-right text-muted-foreground max-sm:hidden" title={s.tokensProjectThreadsTitle(p.threads)}>
           {s.tokensProjectThreads(p.threads)}
         </span>
       </div>

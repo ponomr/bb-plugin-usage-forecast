@@ -4,6 +4,13 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.45 — 2026-12-16
+
+### Fixed
+
+- The projects view keeps a project's thread count on one line and gives
+  project names more room; in a wide font the count wrapped under itself.
+
 ## 0.4.44 — 2026-12-16
 
 ### Added
