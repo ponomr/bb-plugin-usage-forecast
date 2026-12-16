@@ -184,9 +184,6 @@ export interface Strings {
   tokensTitle(thread: string | null, today: string | null, month: string | null): string;
 
   // Tokens tab and home page widget
-  /** The limits card's tab for the token view; `limitsTab` names the limits beside it on a single host. */
-  tokensTab: string;
-  limitsTab: string;
   tokenPeriod: Record<TokenPeriod, string>;
   /** The period switch's accessible name. */
   tokenPeriodLabel: string;
@@ -202,7 +199,7 @@ export interface Strings {
   /** A heatmap day: "14 Dec · 212M · Claude Code 98%"; `top` null on an empty day. */
   tokensDay(date: string, total: string | null, top: string | null): string;
   tokensNoDayData: string;
-  tokensColumns: { agent: string; tokens: string; cache: string; plan: string };
+  tokensColumns: { agent: string; cache: string; plan: string };
   tokensNoData: string;
   /** While the first collection runs. */
   tokensCollecting: string;
@@ -307,7 +304,6 @@ export interface FormStrings {
   contextSection: string;
   /** The settings page sections. */
   statusSection: FieldText;
-  tokensSection: FieldText;
   /** The home page section's heading. */
   homeTokens: string;
   showHomeTokens: FieldText;

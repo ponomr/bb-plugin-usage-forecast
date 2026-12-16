@@ -4,9 +4,8 @@
 // percent, time to reset); the forecast is the bar's colour, its words are the
 // row's tooltip, and only a window that runs out before its reset names the
 // time. Big numbers (`cardStyle`, or the style switch at the start of the action row): each window's percent in large type over
-// its short label, the note and pace in its tooltip. The plan and the other hosts of an account are the name's tooltip.
-// The last tab, Tokens, swaps the limits for the token view (tokens-panel.tsx); on one host a
-// Limits tab stands before it.
+// its short label, the note and pace in its tooltip. The plan and the other hosts of an account are the name's tooltip;
+// token sums live in the band, the home page widget and the CLI.
 
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ExperimentalSidebarFooterDisclosureProps } from "@get-bb/plugin-sdk/app";
@@ -23,24 +22,7 @@ import { hostStale, paceDetails, windowNote, windowView } from "./model";
 import { cn } from "../../lib/utils";
 import { CardActions } from "./card-actions";
 import { isPoolAccount, poolStaleAt } from "./pool";
-import { TokensPanel } from "./tokens-panel";
 import { Ink, tabClass, Toned } from "./ui";
-
-/** One tab of the card's tab row. */
-function CardTab({ selected, onSelect, children, id }: { selected: boolean; onSelect: () => void; children: React.ReactNode; id: string }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={selected}
-      data-tab={id}
-      className={tabClass(selected)}
-      onClick={onSelect}
-    >
-      {children}
-    </button>
-  );
-}
 
 function runOutParts(s: Strings, at: number, now: number): [string, string | null] {
   const { time, weekday } = formatRunOut(s, at, now);
@@ -208,7 +190,6 @@ export function LimitsCard({ onNavigate, className, steady: keep = true }: { onN
   const query = useSnapshot();
   // The tab the user picked; until then, and when its host is gone, the worst window's host.
   const [picked, setPicked] = useState<string | null>(null);
-  const [tokens, setTokens] = useState(false);
   // The style is read here too, so a style press re-renders the card and its height is measured.
   useCardStyle();
   const steady = useSteadyHeight(keep);
@@ -232,34 +213,27 @@ export function LimitsCard({ onNavigate, className, steady: keep = true }: { onN
       );
     body = (
       <>
-        {view.groups.length === 0 && !tokens ? <span className="text-muted-foreground">{s.noLimitsData}</span> : null}
-        <div role="tablist" className="flex flex-wrap gap-1">
-          {view.showHosts && shown !== undefined ? (
-            view.groups.map((group) => (
-              <CardTab
-                key={group.hostId ?? ""}
-                id={group.pool ? "pool" : `host:${group.hostId ?? ""}`}
-                selected={!tokens && group === shown}
-                onSelect={() => {
-                  setPicked(group.hostId);
-                  setTokens(false);
-                }}
-              >
-                {group.pool ? s.poolTab : group.hostName}
-              </CardTab>
-            ))
-          ) : (
-            <CardTab id="limits" selected={!tokens} onSelect={() => setTokens(false)}>
-              {s.limitsTab}
-            </CardTab>
-          )}
-          <CardTab id="tokens" selected={tokens} onSelect={() => setTokens(true)}>
-            {s.tokensTab}
-          </CardTab>
-        </div>
-        {tokens ? (
-          <TokensPanel wide={false} />
-        ) : shown === undefined ? null : (
+        {view.groups.length === 0 ? <span className="text-muted-foreground">{s.noLimitsData}</span> : null}
+        {view.showHosts && shown !== undefined ? (
+          <div role="tablist" className="flex flex-wrap gap-1">
+            {view.groups.map((group) => {
+              const selected = group === shown;
+              return (
+                <button
+                  key={group.hostId ?? ""}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  className={tabClass(selected)}
+                  onClick={() => setPicked(group.hostId)}
+                >
+                  {group.pool ? s.poolTab : group.hostName}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+        {shown === undefined ? null : (
           <section className="flex flex-col gap-1.5" data-host={shown.hostId ?? ""}>
             {stale ? <Toned tone="amber">{s.hostStale(formatClock(s, staleSince(host!), now))}</Toned> : null}
             {host?.pollError ? <Toned tone="amber">{s.pollFailed(host.pollError)}</Toned> : null}
@@ -280,7 +254,7 @@ export function LimitsCard({ onNavigate, className, steady: keep = true }: { onN
             </div>
           </section>
         )}
-        {tokens ? null : unavailable}
+        {unavailable}
       </>
     );
   }

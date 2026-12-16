@@ -1,5 +1,4 @@
-// The wide token view as the home page section (under the new-thread
-// composer) and as a section of the plugin's settings page.
+// The token view as the home page section, under the new-thread composer.
 //
 // bb draws the home section's heading itself, above the plugin's slot, and
 // keeps it when the component renders nothing (bb 0.52.0, root compose). So
@@ -32,17 +31,9 @@ export function HomeTokens(_props: PluginHomepageSectionProps) {
       <span ref={marker} hidden />
       {shown ? (
         <div className={BOX} data-testid="home-tokens">
-          <TokensPanel wide />
+          <TokensPanel />
         </div>
       ) : null}
     </>
-  );
-}
-
-export function TokensSettingsSection() {
-  return (
-    <div className={BOX}>
-      <TokensPanel wide />
-    </div>
   );
 }

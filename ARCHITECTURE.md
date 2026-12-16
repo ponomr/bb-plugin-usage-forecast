@@ -82,7 +82,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/app/format.ts | Display formatting | i18n, contract, thresholds, windows |
 | src/app/header-model.ts | Header projection | i18n, indicator, model, contract |
 | src/app/header-widget.tsx | Header overlay | format, header-model, hooks, i18n, indicator, model, sidebar-card, ui, contract, header-show, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
-| src/app/home-tokens.tsx | Home widget and settings section | hooks, tokens-panel, @get-bb/plugin-sdk/app, react |
+| src/app/home-tokens.tsx | Home widget | hooks, tokens-panel, @get-bb/plugin-sdk/app, react |
 | src/app/hooks.ts | SDK subscriptions | header-model, i18n, store, tokens-model, card-style, contract, float-style, header-show, hidden-providers, language, percent-mode, tokens, @get-bb/plugin-sdk/app, react |
 | src/app/i18n-types.ts | Text schemas | account-pool, card-style, contract, float-style, header-show, language, pace, percent-mode, sidebar-show |
 | src/app/i18n.ts | Bilingual text | i18n-types, language, summary |
@@ -94,7 +94,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/app/reset-credits.tsx | Credit confirmation | button, utils, format, hooks, ui, src/shared/codex-resets.ts, react |
 | src/app/ring-icon.tsx | Footer arcs | utils, indicator-store, model, theme, ui, thresholds, react |
 | src/app/settings-section.tsx | Plugin settings | button, format, hooks, model, ui, contract, @get-bb/plugin-sdk/app, react |
-| src/app/sidebar-card.tsx | Provider cards | utils, banner, card-actions, format, hooks, i18n, indicator, model, src/app/pool.ts, reset-credits, tokens-panel, ui, src/shared/codex-resets.ts, contract, plan, @get-bb/plugin-sdk/app, react |
+| src/app/sidebar-card.tsx | Provider cards | utils, banner, card-actions, format, hooks, i18n, indicator, model, src/app/pool.ts, reset-credits, ui, src/shared/codex-resets.ts, contract, plan, @get-bb/plugin-sdk/app, react |
 | src/app/store.ts | External stores | — |
 | src/app/theme.ts | Dark mode | react |
 | src/app/tokens-model.ts | Token periods and heatmap | contract, plan, tokens |

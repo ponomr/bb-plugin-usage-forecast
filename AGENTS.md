@@ -44,8 +44,8 @@ auto-compact without open clients.
   settings row (`card-actions.tsx`), the pool's card tab and widget source
   (`pool.ts`: `sourceHosts` swaps in each provider's freest pool account
   when the pool is first), the token view (`tokens-model.ts` periods and
-  heatmap model, `tokens-panel.tsx` narrow for the card's Tokens tab and wide
-  for `home-tokens.tsx`: the home page section and the settings section),
+  heatmap model, `tokens-panel.tsx` the view, `home-tokens.tsx` the home
+  page section with its setting),
   the shared dark-mode hook (`theme.ts`); UI strings in `i18n.ts`.
 - `components/`, `lib/` — vendored BB UI components (only the ones `src/`
   imports); import them by relative path and keep them unchanged.

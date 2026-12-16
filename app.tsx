@@ -8,7 +8,7 @@ import { ContextCardSection } from "./src/app/context-row";
 import { FloatLimits } from "./src/app/float-widget";
 import { HeaderLimits } from "./src/app/header-widget";
 import { storedLanguage } from "./src/app/hooks";
-import { HomeTokens, TokensSettingsSection } from "./src/app/home-tokens";
+import { HomeTokens } from "./src/app/home-tokens";
 import { FORM } from "./src/app/i18n";
 import { IndicatorFeeder } from "./src/app/indicator-store";
 import { RING_ICON, RingIcon } from "./src/app/ring-icon";
@@ -39,12 +39,6 @@ export default definePluginApp((app) => {
     title: f.statusSection.label,
     description: f.statusSection.description,
     component: SettingsSection,
-  });
-  app.slots.settingsSection({
-    id: "tokens",
-    title: f.tokensSection.label,
-    description: f.tokensSection.description,
-    component: TokensSettingsSection,
   });
   // Under the new-thread composer; the `showHomeTokens` setting hides it (src/app/home-tokens.tsx).
   app.slots.homepageSection({ id: "tokens", title: f.homeTokens, component: HomeTokens });
