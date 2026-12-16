@@ -267,6 +267,8 @@ describe("TokenCounter", () => {
     // Thread days too start with this growth.
     expect(state.threadDaysSince).toBe(state.outSince);
     expect(state.threads.thr_b!.days).toEqual([[Math.floor(NOW / DAY_MS) * DAY_MS, 200]]);
+    // Its last turn before is kept for the top-threads estimate, through storage.
+    expect(state.threads.thr_b!.lastBefore).toBe(NOW - 5 * HOUR_MS);
   });
 
   it("tokenThreads: most tokens first, with bb's title or its fallback, null when the read fails, read once", async () => {

@@ -223,6 +223,8 @@ export interface Strings {
   tokensUntitled: string;
   /** Why a period's thread list may miss tokens: per-thread days are counted from this date. */
   tokensThreadsFrom(date: string): string;
+  /** Tooltip of a top thread's estimated count. */
+  tokensEstimated: string;
   /** The band's 30-day chart: "Last 30 days: 2.1B". */
   tokensSparkTitle(total: string): string;
 

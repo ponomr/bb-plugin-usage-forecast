@@ -59,7 +59,7 @@ export interface TokenDaysView {
 
 /** RPC `tokenThreads`. */
 export interface TokenThreadsView {
-  threads: Array<{ threadId: string; providerId: string; title: string | null; all: number; updatedAt: number }>;
+  threads: Array<{ threadId: string; providerId: string; title: string | null; all: number; updatedAt: number; estimated: boolean }>;
   daysSince: number | null;
 }
 
