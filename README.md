@@ -240,8 +240,14 @@ right edge and the two rings in the sidebar footer.
   only, needs at least 3 % used and a window that began after the counts
   start, and is left out for a provider signed in to different accounts on
   different hosts (tokens are summed per provider, not per account). «Top
-  threads» lists the period's five threads with the most tokens, each a link
-  to the thread, with its share of the period; «Show 5 more» opens it to ten. Threads are counted by day
+  spenders» lists the period's five threads with the most tokens, each a link
+  to the thread, with its share of the period; «Show 5 more» opens it to ten.
+  Its «Threads / Projects» switch (remembered by the browser) sums the same
+  thread counts by bb project instead: a bar, the tokens, the share and the
+  number of threads, the project's name a link to it. Threads outside any
+  project show as «No project», threads bb no longer lists as «Deleted
+  threads». The counter keeps threads active in the last 40 days, so «All»
+  for projects misses older idle threads. Threads are counted by day
   from the upgrade to 0.4.39. Until a period lies wholly after that, the
   list estimates: a thread counts in full if its last turn before then falls
   in the period, its tokens marked «≈» (an overestimate for long threads that started

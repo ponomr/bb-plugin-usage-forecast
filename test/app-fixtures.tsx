@@ -19,6 +19,7 @@ import {
   type TokenDays,
   type TokenDaysInput,
   type TokenMarks,
+  type TokenProjects,
   type TokenThreads,
 } from "../src/shared/contract";
 import { HOUR_MS } from "../src/shared/windows";
@@ -141,6 +142,8 @@ export interface Backend {
   tokenDays: (input: TokenDaysInput) => Promise<TokenDays>;
   /** The `tokenThreads` answer; no threads by default. */
   tokenThreads: (input: { from: number | null; limit: number }) => Promise<TokenThreads>;
+  /** The `tokenProjects` answer; no projects by default. */
+  tokenProjects: (input: { from: number | null }) => Promise<TokenProjects>;
   /** The `tokenMarks` answer; nothing counted by default. */
   tokenMarks: (input: { marks: number[] }) => Promise<TokenMarks>;
   /** The `codexReset` answer; a reset with one credit left by default. */
@@ -151,7 +154,7 @@ export interface Backend {
   overrides: ThreadOverride[];
 }
 
-export function backend(over: Partial<Pick<Backend, "snapshot" | "thread" | "compact" | "hideProvider" | "tokens" | "tokenDays" | "tokenThreads" | "tokenMarks" | "codexReset" | "setCardStyle">> = {}): Backend {
+export function backend(over: Partial<Pick<Backend, "snapshot" | "thread" | "compact" | "hideProvider" | "tokens" | "tokenDays" | "tokenThreads" | "tokenProjects" | "tokenMarks" | "codexReset" | "setCardStyle">> = {}): Backend {
   return {
     snapshot: over.snapshot ?? snapshot([provider("claude-code", [win("Current session", 40)])]),
     thread: over.thread ?? threadState(),
@@ -160,6 +163,7 @@ export function backend(over: Partial<Pick<Backend, "snapshot" | "thread" | "com
     tokens: over.tokens ?? (async () => ({ thread: null, providers: [], backfillDone: true })),
     tokenDays: over.tokenDays ?? (async () => ({ providers: [], outSince: 0, since: null, backfillDone: true })),
     tokenThreads: over.tokenThreads ?? (async () => ({ threads: [], daysSince: 0 })),
+    tokenProjects: over.tokenProjects ?? (async () => ({ projects: [], daysSince: 0 })),
     tokenMarks: over.tokenMarks ?? (async () => ({ providers: [], since: null, backfillDone: true })),
     codexReset: over.codexReset ?? (async () => ({ status: "ok", outcome: "reset", available: 1 })),
     setCardStyle: over.setCardStyle ?? (async (input) => input),
@@ -201,6 +205,7 @@ export function render<P extends object>(
       tokens: log("tokens", (input: TokensInput) => b.tokens(input)),
       tokenDays: log("tokenDays", (input: TokenDaysInput) => b.tokenDays(input)),
       tokenThreads: log("tokenThreads", (input: { from: number | null; limit: number }) => b.tokenThreads(input)),
+      tokenProjects: log("tokenProjects", (input: { from: number | null }) => b.tokenProjects(input)),
       tokenMarks: log("tokenMarks", (input: { marks: number[] }) => b.tokenMarks(input)),
       codexReset: log("codexReset", (input: { hostId: string }) => b.codexReset(input)),
       setCardStyle: log("setCardStyle", (input: { cardStyle: "rows" | "big" }) => b.setCardStyle(input)),

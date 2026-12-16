@@ -4,6 +4,18 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.44 — 2026-12-16
+
+### Added
+
+- The home Tokens widget's top list has a «Threads / Projects» switch: the
+  projects view sums the period's thread tokens by bb project, with a bar,
+  the share and the thread count, and links each project. Threads outside
+  any project show as «No project», threads bb no longer lists as «Deleted
+  threads». The browser remembers the choice. New RPC `tokenProjects`; the
+  server reads bb's thread and project lists for it, kept for ten minutes
+  (sooner, at most once a minute, when a counted thread is missing).
+
 ## 0.4.43 — 2026-12-16
 
 ### Changed

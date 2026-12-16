@@ -4,9 +4,9 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { HomeTokens } from "../src/app/home-tokens";
-import { COLLAPSED_KEY } from "../src/app/tokens-panel";
+import { COLLAPSED_KEY, TOP_VIEW_KEY } from "../src/app/tokens-panel";
 import { dayBounds } from "../src/app/tokens-model";
-import type { TokenDays, TokenDaysInput, TokenThreads } from "../src/shared/contract";
+import type { TokenDays, TokenDaysInput, TokenProjects, TokenThreads } from "../src/shared/contract";
 import { DAY_MS } from "../src/shared/windows";
 import { backend, callsTo, host, provider, render, snapshot, win } from "./app-fixtures";
 
@@ -180,6 +180,70 @@ describe("home Tokens widget, weekly limit and top threads", () => {
     expect(toggle.textContent).toContain("Show fewer");
     fireEvent.click(toggle);
     expect(ids()).toHaveLength(5);
+  });
+
+  it("switches to projects: summed tokens less hidden providers, share, thread count, labels for no project and deleted ones", async () => {
+    const projects: TokenProjects = {
+      projects: [
+        { projectId: "proj_personal", name: "Personal", personal: true, providers: [{ providerId: "claude-code", all: 2_000_000, estimated: false }], threads: 105 },
+        {
+          projectId: "proj_hub",
+          name: "ai-hub",
+          personal: false,
+          providers: [
+            { providerId: "omp", all: 5_000_000, estimated: false },
+            { providerId: "claude-code", all: 1_000_000, estimated: true },
+          ],
+          threads: 1,
+        },
+        { projectId: null, name: null, personal: false, providers: [{ providerId: "codex", all: 400_000, estimated: false }], threads: 3 },
+        { projectId: "proj_gone", name: null, personal: false, providers: [{ providerId: "codex", all: 300_000, estimated: false }], threads: 2 },
+        { projectId: "proj_omp", name: "omp only", personal: false, providers: [{ providerId: "omp", all: 9_000_000, estimated: false }], threads: 4 },
+      ],
+      daysSince: 0,
+    };
+    const b = backend({ snapshot: limits, tokenDays: async (input) => answer(input), tokenThreads: async () => threads, tokenProjects: async () => projects });
+    render(HostSection, {}, b, { settings: { hiddenProviders: "omp" } });
+    fireEvent.click(await screen.findByRole("radio", { name: "All time" }));
+    const list = await screen.findByTestId("top-threads");
+    // Threads first; projects are not asked for until shown.
+    expect(callsTo(b, "tokenProjects")).toHaveLength(0);
+    expect(within(list).getByRole("radio", { name: "Threads" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(within(list).getByRole("radio", { name: "Projects" }));
+    await waitFor(() => expect(list.querySelectorAll("[data-project]")).toHaveLength(4));
+    expect(window.localStorage.getItem(TOP_VIEW_KEY)).toBe("projects");
+    expect(callsTo(b, "tokenProjects").at(-1)!.input).toEqual({ from: null });
+    const rows = Array.from(list.querySelectorAll("[data-project]"));
+    // 4M is the total for all time; the hidden provider's tokens drop out, so «omp only» goes.
+    expect(rows.map((r) => r.textContent)).toEqual(["No project2M50%105 thr.", "ai-hub≈1M25%1 thr.", "Deleted threads400k10%3 thr.", "Deleted project300k8%2 thr."]);
+    const link = within(list).getByRole("link", { name: "ai-hub" });
+    expect(link.getAttribute("href")).toBe("/projects/proj_hub");
+    expect(within(list).queryByRole("link", { name: "No project" })).toBeNull();
+    const seen: string[] = [];
+    const onPop = () => seen.push(window.location.pathname);
+    window.addEventListener("popstate", onPop);
+    fireEvent.click(link);
+    window.removeEventListener("popstate", onPop);
+    expect(seen).toEqual(["/projects/proj_hub"]);
+    fireEvent.click(within(list).getByRole("radio", { name: "Threads" }));
+    expect(list.querySelectorAll("[data-thread]")).toHaveLength(2);
+    expect(window.localStorage.getItem(TOP_VIEW_KEY)).toBe("threads");
+  });
+
+  it("the projects view says so when bb's lists could not be read", async () => {
+    const b = backend({
+      snapshot: limits,
+      tokenDays: async (input) => answer(input),
+      tokenThreads: async () => threads,
+      tokenProjects: async () => {
+        throw new Error("list failed");
+      },
+    });
+    render(HostSection, {}, b, { settings: { language: "ru" } });
+    const list = await screen.findByTestId("top-threads");
+    fireEvent.click(within(list).getByRole("radio", { name: "Проекты" }));
+    await waitFor(() => expect(list.textContent).toContain("Не удалось прочитать проекты."));
+    fireEvent.click(within(list).getByRole("radio", { name: "Треды" }));
   });
 
   it("five threads or fewer have no button", async () => {

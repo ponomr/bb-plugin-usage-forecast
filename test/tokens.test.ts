@@ -7,6 +7,7 @@ import {
   sumByBounds,
   withOutSince,
   formatTokenCount,
+  projectSums,
   localPeriodStarts,
   sumSince,
   threadsValue,
@@ -394,6 +395,25 @@ describe("thread days and top threads", () => {
     ]);
     // From the thread days on, nothing is estimated.
     expect(topThreads(state, at(20), 10).every((t) => !t.estimated)).toBe(true);
+  });
+
+  it("projectSums: thread rows summed by project and provider, unlisted threads under null, most first", () => {
+    const row = (threadId: string, providerId: string, all: number, estimated = false) => ({ threadId, providerId, all, updatedAt: 0, estimated });
+    const projectOf = (id: string) => ({ a: "p1", b: "p1", c: "p2", d: "p1" })[id] ?? null;
+    const rows = [row("a", "claude-code", 100), row("b", "codex", 30, true), row("c", "claude-code", 200), row("d", "claude-code", 50), row("x", "codex", 5)];
+    expect(projectSums(rows, projectOf)).toEqual([
+      { projectId: "p2", providers: [{ providerId: "claude-code", all: 200, estimated: false }], threads: 1 },
+      {
+        projectId: "p1",
+        providers: [
+          { providerId: "claude-code", all: 150, estimated: false },
+          { providerId: "codex", all: 30, estimated: true },
+        ],
+        threads: 3,
+      },
+      { projectId: null, providers: [{ providerId: "codex", all: 5, estimated: false }], threads: 1 },
+    ]);
+    expect(projectSums([], projectOf)).toEqual([]);
   });
 
   it("lastBefore: the first turn after the thread days began keeps the one before", () => {

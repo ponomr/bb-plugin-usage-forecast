@@ -3,15 +3,18 @@
 // and a table per agent, for the home page widget. Data: RPC
 // `tokenDays` (src/server/token-counter.ts); model: tokens-model.ts.
 
-import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { experimental_useProviders } from "@get-bb/plugin-sdk/app";
 import { cn } from "../../lib/utils";
 import { providerColors, type ProviderColor } from "../shared/provider-colors";
+import type { TokenProjects, TokenThreads } from "../shared/contract";
 import { formatTokenCount, type TokenSums } from "../shared/tokens";
 import { providerName } from "./format";
 import {
   errorText,
+  openProject,
   openThread,
+  projectPath,
   readStored,
   threadPath,
   useHiddenProviders,
@@ -20,6 +23,7 @@ import {
   useStrings,
   useTokenDays,
   useTokenMarks,
+  useTokenProjects,
   useTokenThreads,
   writeStored,
 } from "./hooks";
@@ -55,6 +59,17 @@ const collapsedStore = createStore<boolean>(readStored(COLLAPSED_KEY) === "1");
 function setCollapsed(collapsed: boolean) {
   writeStored(COLLAPSED_KEY, collapsed ? "1" : "0");
   collapsedStore.set(collapsed);
+}
+
+type TopView = "threads" | "projects";
+const TOP_VIEWS: readonly TopView[] = ["threads", "projects"];
+/** Per device: the top list shows threads or projects. */
+export const TOP_VIEW_KEY = "usage-forecast:tokensTopView";
+const topViewStore = createStore<TopView>(readStored(TOP_VIEW_KEY) === "projects" ? "projects" : "threads");
+
+function setTopView(view: TopView) {
+  writeStored(TOP_VIEW_KEY, view);
+  topViewStore.set(view);
 }
 
 /** A muted text button with a chevron that turns when open. */
@@ -342,8 +357,22 @@ const TOP_THREADS = 5;
 const TOP_THREADS_ASKED = 20;
 const TOP_THREADS_OPEN = 10;
 
-/** The period's threads with the most tokens, each a link to the thread, with its share of the period. */
-function TopThreads({
+/** Opens a link in the web app's router; a modified or middle click keeps the browser's own behaviour. */
+function routerClick(open: () => void) {
+  return (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    open();
+  };
+}
+
+/** A row's share of the period, as a whole percent. */
+function shareText(all: number, total: number): string {
+  return total > 0 ? `${Math.min(100, Math.round((all / total) * 100))}%` : "";
+}
+
+/** The top list: the period's threads or projects with the most tokens, switched in its heading. */
+function TopList({
   s,
   from,
   total,
@@ -358,48 +387,143 @@ function TopThreads({
   colors: Map<string, ProviderColor>;
   dark: boolean;
 }) {
-  const data = useTokenThreads(from, TOP_THREADS_ASKED).data;
+  const view = useSyncExternalStore(topViewStore.subscribe, topViewStore.get, topViewStore.get);
+  const threads = useTokenThreads(from, TOP_THREADS_ASKED).data;
+  const projects = useTokenProjects(from, view === "projects");
   const [open, setOpen] = useState(false);
-  if (data === undefined) return null;
-  const all = data.threads.filter((t) => !hidden.includes(t.providerId)).slice(0, TOP_THREADS_OPEN);
-  if (all.length === 0) return null;
-  const rows = open ? all : all.slice(0, TOP_THREADS);
-  const more = all.length - TOP_THREADS;
-  const partial = from !== null && data.daysSince !== null && data.daysSince > from;
+  if (threads === undefined) return null;
+  const threadRows = threads.threads.filter((t) => !hidden.includes(t.providerId)).slice(0, TOP_THREADS_OPEN);
+  // No counted thread at all: nothing to list in either view.
+  if (threadRows.length === 0) return null;
+  const partial = from !== null && threads.daysSince !== null && threads.daysSince > from;
+  const body =
+    view === "threads" ? (
+      <ThreadRows s={s} rows={threadRows} open={open} total={total} colors={colors} dark={dark} />
+    ) : projects.error !== null ? (
+      <Toned tone="red">{s.tokensProjectsError}</Toned>
+    ) : projects.data === undefined ? null : (
+      <ProjectRows s={s} data={projects.data} hidden={hidden} open={open} total={total} />
+    );
+  const count = view === "threads" ? threadRows.length : visibleProjects(projects.data, hidden).length;
+  const more = Math.min(count, TOP_THREADS_OPEN) - TOP_THREADS;
   return (
-    <div className="flex flex-col gap-1 border-border border-t pt-2" data-testid="top-threads">
-      <span className="font-semibold">{s.tokensTopThreads}</span>
-      {rows.map((t) => (
-        <div key={t.threadId} className="flex items-center gap-1.5 tabular-nums" data-thread={t.threadId}>
-          <Dot color={colors.get(t.providerId)} dark={dark} />
-          <a
-            href={threadPath(t.threadId)}
-            className="min-w-0 flex-1 truncate hover:underline"
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-              e.preventDefault();
-              openThread(t.threadId);
-            }}
-          >
-            {t.title ?? s.tokensUntitled}
-          </a>
-          <span className="shrink-0" title={t.estimated ? s.tokensEstimated : undefined}>
-            {t.estimated ? "≈" : ""}
-            {fmt(s, t.all)}
-          </span>
-          <span className="w-12 shrink-0 text-right text-muted-foreground">
-            {total > 0 ? `${Math.min(100, Math.round((t.all / total) * 100))}%` : ""}
-          </span>
+    <div className="flex flex-col gap-1 border-border border-t pt-2" data-testid="top-threads" data-view={view}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-semibold">{s.tokensTop}</span>
+        <div role="radiogroup" aria-label={s.tokensTopViewLabel} className="flex gap-1" data-testid="top-view">
+          {TOP_VIEWS.map((v) => (
+            <button key={v} type="button" role="radio" aria-checked={v === view} data-view={v} className={tabClass(v === view)} onClick={() => setTopView(v)}>
+              {s.tokensTopView[v]}
+            </button>
+          ))}
         </div>
-      ))}
+      </div>
+      {body}
       {more > 0 ? (
         <div>
           <ToggleButton open={open} label={s.tokensThreadsToggle(open, more)} testId="top-threads-toggle" onClick={() => setOpen(!open)} className="-ml-1.5" />
         </div>
       ) : null}
-      {partial ? <span className="text-muted-foreground text-xs">{s.tokensThreadsFrom(dayText(s, data.daysSince!, true))}</span> : null}
+      {partial ? <span className="text-muted-foreground text-xs">{s.tokensThreadsFrom(dayText(s, threads.daysSince!, true))}</span> : null}
     </div>
   );
+}
+
+type ThreadRow = TokenThreads["threads"][number];
+
+/** The threads, each a link to the thread with its share of the period. */
+function ThreadRows({
+  s,
+  rows,
+  open,
+  total,
+  colors,
+  dark,
+}: {
+  s: Strings;
+  rows: readonly ThreadRow[];
+  open: boolean;
+  total: number;
+  colors: Map<string, ProviderColor>;
+  dark: boolean;
+}) {
+  return (open ? rows : rows.slice(0, TOP_THREADS)).map((t) => (
+    <div key={t.threadId} className="flex items-center gap-1.5 tabular-nums" data-thread={t.threadId}>
+      <Dot color={colors.get(t.providerId)} dark={dark} />
+      <a href={threadPath(t.threadId)} className="min-w-0 flex-1 truncate hover:underline" onClick={routerClick(() => openThread(t.threadId))}>
+        {t.title ?? s.tokensUntitled}
+      </a>
+      <span className="shrink-0" title={t.estimated ? s.tokensEstimated : undefined}>
+        {t.estimated ? "≈" : ""}
+        {fmt(s, t.all)}
+      </span>
+      <span className="w-12 shrink-0 text-right text-muted-foreground">{shareText(t.all, total)}</span>
+    </div>
+  ));
+}
+
+interface ProjectRow {
+  key: string;
+  projectId: string | null;
+  name: string | null;
+  personal: boolean;
+  all: number;
+  estimated: boolean;
+  threads: number;
+}
+
+/** The projects without the hidden providers' tokens, most first, at most the open list's length. */
+function visibleProjects(data: TokenProjects | undefined, hidden: readonly string[]): ProjectRow[] {
+  if (data === undefined) return [];
+  return data.projects
+    .map((p) => {
+      const shown = p.providers.filter((x) => !hidden.includes(x.providerId));
+      return {
+        key: p.projectId ?? "",
+        projectId: p.projectId,
+        name: p.name,
+        personal: p.personal,
+        all: shown.reduce((sum, x) => sum + x.all, 0),
+        estimated: shown.some((x) => x.estimated),
+        threads: p.threads,
+      };
+    })
+    .filter((p) => p.all > 0)
+    .sort((a, b) => b.all - a.all)
+    .slice(0, TOP_THREADS_OPEN);
+}
+
+/** The projects, each with a bar against the first, its tokens, share of the period and thread count. */
+function ProjectRows({ s, data, hidden, open, total }: { s: Strings; data: TokenProjects; hidden: readonly string[]; open: boolean; total: number }) {
+  const all = visibleProjects(data, hidden);
+  if (all.length === 0) return <span className="text-muted-foreground">{s.tokensNoData}</span>;
+  const max = all[0]!.all;
+  return (open ? all : all.slice(0, TOP_THREADS)).map((p) => {
+    const named = p.projectId !== null && !p.personal && p.name !== null;
+    const label = p.projectId === null ? s.tokensUnlistedThreads : p.personal ? s.tokensNoProject : (p.name ?? s.tokensUnlistedProject);
+    return (
+      <div key={p.key} className="flex items-center gap-1.5 tabular-nums" data-project={p.projectId ?? ""}>
+        {named ? (
+          <a href={projectPath(p.projectId!)} className="w-48 min-w-0 shrink truncate hover:underline" onClick={routerClick(() => openProject(p.projectId!))}>
+            {label}
+          </a>
+        ) : (
+          <span className="w-48 min-w-0 shrink truncate text-muted-foreground">{label}</span>
+        )}
+        <span aria-hidden className="flex h-[7px] min-w-8 flex-1 overflow-hidden rounded-full bg-foreground/10">
+          <span className="h-full rounded-full bg-muted-foreground/60" style={{ width: `${max > 0 ? (p.all / max) * 100 : 0}%` }} />
+        </span>
+        <span className="shrink-0" title={p.estimated ? s.tokensEstimated : undefined}>
+          {p.estimated ? "≈" : ""}
+          {fmt(s, p.all)}
+        </span>
+        <span className="w-12 shrink-0 text-right text-muted-foreground">{shareText(p.all, total)}</span>
+        <span className="w-14 shrink-0 text-right text-muted-foreground max-sm:hidden" title={s.tokensProjectThreadsTitle(p.threads)}>
+          {s.tokensProjectThreads(p.threads)}
+        </span>
+      </div>
+    );
+  });
 }
 
 const SPARK_DAYS = 30;
@@ -523,7 +647,7 @@ export function TokensPanel() {
                 <AgentTable s={s} rows={model.rows} period={period} colors={colors} dark={dark} nameOf={nameOf} />
               </div>
               {perPercentRows.length > 0 ? <PerPercentLines s={s} rows={perPercentRows} colors={colors} dark={dark} nameOf={nameOf} /> : null}
-              <TopThreads s={s} from={periodFrom(bounds, period)} total={model.total.all} hidden={hidden} colors={colors} dark={dark} />
+              <TopList s={s} from={periodFrom(bounds, period)} total={model.total.all} hidden={hidden} colors={colors} dark={dark} />
             </>
           )}
           <span className="text-muted-foreground text-xs">{outNote === null ? s.tokensSource : `${s.tokensSource} ${outNote}`}</span>

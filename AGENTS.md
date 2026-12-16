@@ -24,7 +24,7 @@ auto-compact without open clients.
   `hiddenProviders` setting's parser (`hidden-providers.ts`), and the token
   totals' pure core: counting with the output share, hourly entries rolled
   into UTC days past retention, each thread's last 32 UTC days for the
-  top-threads list, trims, sums by day bounds and number format
+  top-threads list and its sums by project, trims, sums by day bounds and number format
   (`tokens.ts`), the providers' colours (`provider-colors.ts`: brand table,
   then bb's `iconTint`, then a hashed fallback),
   and the host-entry contract with the parsers of Codex's reset-credit
@@ -32,7 +32,8 @@ auto-compact without open clients.
   (`account-pool.ts`).
 - `src/server/` — poller, KV storage, auto-compact, limit push notifications
   (through the `push-notifications` plugin), the token counter with its first
-  collection and the `tokenThreads` (titles from `threads.get`, cached) and
+  collection and the `tokenThreads` (titles from `threads.get`, cached),
+  `tokenProjects` (projects from `threads.list` and `projects.list`, cached) and
   `tokenMarks` answers (`token-counter.ts`), the per-host Codex reset credits cache and
   redeem (`codex-resets.ts`), the Account Pooler reader (`pool.ts`: each
   pool account stored like a host under `pool~<hash>`), CLI.

@@ -354,13 +354,13 @@ function growthBefore(e: ThreadEntry, daysSince: number, from: number): number {
 }
 
 /**
- * The threads with the most tokens since `from` (a UTC day counts when its
- * noon is at or after `from`, as in `sumByBounds`), or over everything the
- * counter saw with `from` null. A period that starts before the thread days
- * began adds each thread's earlier growth by `growthBefore`, marked
- * estimated. Most first, ties by the newest.
+ * Every thread's tokens since `from` (a UTC day counts when its noon is at or
+ * after `from`, as in `sumByBounds`), or over everything the counter saw with
+ * `from` null. A period that starts before the thread days began adds each
+ * thread's earlier growth by `growthBefore`, marked estimated. Threads with
+ * nothing in the period are left out; the order is the table's.
  */
-export function topThreads(state: Pick<TokenState, "threads" | "threadDaysSince">, from: number | null, limit: number): ThreadSum[] {
+export function threadSums(state: Pick<TokenState, "threads" | "threadDaysSince">, from: number | null): ThreadSum[] {
   const daysSince = state.threadDaysSince;
   const estimate = from !== null && daysSince !== null && daysSince > from;
   const rows: ThreadSum[] = [];
@@ -370,7 +370,50 @@ export function topThreads(state: Pick<TokenState, "threads" | "threadDaysSince"
     const all = inDays + extra;
     if (all > 0) rows.push({ threadId, providerId: e.providerId, all, updatedAt: e.updatedAt, estimated: extra > 0 });
   }
-  return rows.sort((a, b) => b.all - a.all || b.updatedAt - a.updatedAt).slice(0, limit);
+  return rows;
+}
+
+/** The threads with the most tokens since `from` (see `threadSums`): most first, ties by the newest. */
+export function topThreads(state: Pick<TokenState, "threads" | "threadDaysSince">, from: number | null, limit: number): ThreadSum[] {
+  return threadSums(state, from)
+    .sort((a, b) => b.all - a.all || b.updatedAt - a.updatedAt)
+    .slice(0, limit);
+}
+
+/** A project's tokens over a period: its threads' sums per provider. */
+export interface ProjectSum {
+  /** null for threads bb no longer lists (deleted). */
+  projectId: string | null;
+  /** Per provider, most first; `estimated` when a thread's sum in it is. */
+  providers: Array<{ providerId: string; all: number; estimated: boolean }>;
+  threads: number;
+}
+
+/**
+ * Sums thread rows by project: `projectOf` gives a thread's project, null
+ * when bb does not list the thread. Most tokens first, ties by project id.
+ */
+export function projectSums(rows: readonly ThreadSum[], projectOf: (threadId: string) => string | null): ProjectSum[] {
+  const byProject = new Map<string | null, { providers: Map<string, { all: number; estimated: boolean }>; threads: number }>();
+  for (const row of rows) {
+    const projectId = projectOf(row.threadId);
+    let entry = byProject.get(projectId);
+    if (entry === undefined) {
+      entry = { providers: new Map(), threads: 0 };
+      byProject.set(projectId, entry);
+    }
+    entry.threads++;
+    const p = entry.providers.get(row.providerId) ?? { all: 0, estimated: false };
+    entry.providers.set(row.providerId, { all: p.all + row.all, estimated: p.estimated || row.estimated });
+  }
+  const total = (p: ProjectSum) => p.providers.reduce((sum, x) => sum + x.all, 0);
+  return [...byProject]
+    .map(([projectId, e]) => ({
+      projectId,
+      providers: [...e.providers].map(([providerId, x]) => ({ providerId, ...x })).sort((a, b) => b.all - a.all),
+      threads: e.threads,
+    }))
+    .sort((a, b) => total(b) - total(a) || (a.projectId ?? "").localeCompare(b.projectId ?? ""));
 }
 
 /** The start of the earliest bucket, hour or day; null with none. */

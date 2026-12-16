@@ -256,6 +256,26 @@ export function useTokenThreads(from: number | null, limit: number) {
   return query;
 }
 
+/** The period's tokens by project, for the home widget; asked only while `enabled`. */
+export function useTokenProjects(from: number | null, enabled: boolean) {
+  const query = experimental_useRpcQuery({ contract: usageForecastContract, method: "tokenProjects", input: { from }, enabled });
+  useInterval(() => {
+    if (enabled) void query.refetch();
+  }, TOKENS_REFETCH_MS);
+  return query;
+}
+
+/** The path of a project in the web app. */
+export function projectPath(projectId: string): string {
+  return `/projects/${encodeURIComponent(projectId)}`;
+}
+
+/** Opens a project in the web app's router, as `openThread`. */
+export function openProject(projectId: string): void {
+  window.history.pushState(window.history.state, "", projectPath(projectId));
+  window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
+}
+
 /** Tokens since each mark, hour-exact; off with no marks. */
 export function useTokenMarks(marks: readonly number[]) {
   const query = experimental_useRpcQuery({

@@ -416,6 +416,26 @@ const tokenThreadsSchema = z.object({
 });
 export type TokenThreads = z.infer<typeof tokenThreadsSchema>;
 
+const tokenProjectsSchema = z.object({
+  /**
+   * Most tokens first. `projectId` is null for threads bb no longer lists;
+   * `name` is null when bb did not list the project; `personal` marks bb's
+   * personal project, which holds the threads outside any project.
+   */
+  projects: z.array(
+    z.object({
+      projectId: z.string().nullable(),
+      name: z.string().nullable(),
+      personal: z.boolean(),
+      providers: z.array(z.object({ providerId: z.string(), all: z.number(), estimated: z.boolean() })),
+      threads: z.number(),
+    }),
+  ),
+  daysSince: z.number().nullable(),
+});
+
+export type TokenProjects = z.infer<typeof tokenProjectsSchema>;
+
 /** At most this many marks: one per provider's weekly window is plenty. */
 export const TOKEN_MARKS_MAX = 8;
 
@@ -497,6 +517,12 @@ export const usageForecastContract = defineRpcContract({
   tokenThreads: {
     input: tokenThreadsInputSchema,
     output: tokenThreadsSchema,
+    tags: () => [TOKENS_TAG],
+  },
+  /** The period's tokens by project, for the home widget's top list. */
+  tokenProjects: {
+    input: z.object({ from: periodStartSchema.nullable() }).strict(),
+    output: tokenProjectsSchema,
     tags: () => [TOKENS_TAG],
   },
   /** Tokens since given times, hour-exact: the home widget's tokens per percent of a weekly window. */
