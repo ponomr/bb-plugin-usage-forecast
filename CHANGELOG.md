@@ -4,6 +4,13 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.41 — 2026-12-16
+
+### Changed
+
+- The home Tokens widget's «Collapse» / «Expand» is an outlined button with
+  a chevron, like the band's buttons, instead of muted text.
+
 ## 0.4.40 — 2026-12-16
 
 ### Added
