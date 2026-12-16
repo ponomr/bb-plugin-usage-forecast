@@ -215,6 +215,10 @@ export interface Strings {
   tokensPerPercentTitle(tokens: string, used: number, start: string): string;
   /** Heading of the most-tokens thread list. */
   tokensTopThreads: string;
+  /** The top-threads list's button: open shows all ten, `more` is how many it adds. */
+  tokensThreadsToggle: (open: boolean, more: number) => string;
+  /** The home widget's fold button; `open` is the widget unfolded. */
+  tokensWidgetToggle: (open: boolean) => string;
   /** A thread without a title. */
   tokensUntitled: string;
   /** Why a period's thread list may miss tokens: per-thread days are counted from this date. */

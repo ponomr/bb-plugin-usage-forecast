@@ -4,6 +4,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { HomeTokens } from "../src/app/home-tokens";
+import { COLLAPSED_KEY } from "../src/app/tokens-panel";
 import { dayBounds } from "../src/app/tokens-model";
 import type { TokenDays, TokenDaysInput, TokenThreads } from "../src/shared/contract";
 import { DAY_MS } from "../src/shared/windows";
@@ -126,7 +127,7 @@ describe("home Tokens widget, weekly limit and top threads", () => {
     // 4M is the total for all time.
     expect(rows[0]!.textContent).toBe("Fix the band2M50%");
     expect(rows[1]!.textContent).toContain("Untitled thread");
-    expect(callsTo(b, "tokenThreads").at(-1)!.input).toEqual({ from: null, limit: 10 });
+    expect(callsTo(b, "tokenThreads").at(-1)!.input).toEqual({ from: null, limit: 20 });
     const link = within(list).getByRole("link", { name: "Fix the band" });
     expect(link.getAttribute("href")).toBe("/threads/thr_big");
     const seen: string[] = [];
@@ -151,5 +152,64 @@ describe("home Tokens widget, weekly limit and top threads", () => {
     await waitFor(() => expect(screen.getByTestId("top-threads").textContent).toContain("Threads are counted by day from"));
     const from = (callsTo(b, "tokenThreads").at(-1)!.input as { from: number }).from;
     expect(from).toBeGreaterThan(Date.now() - 8 * DAY_MS);
+  });
+
+  it("shows five threads, and ten after «Show 7 more» less the hidden ones; «Show fewer» folds back", async () => {
+    const many: TokenThreads = {
+      threads: Array.from({ length: 13 }, (_, i) => ({
+        threadId: `thr_${i}`,
+        providerId: i === 2 ? "omp" : "claude-code",
+        title: `Thread ${i}`,
+        all: 1_000_000 - i * 1_000,
+        updatedAt: i,
+      })),
+      daysSince: 0,
+    };
+    render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input), tokenThreads: async () => many }), {
+      settings: { hiddenProviders: "omp" },
+    });
+    const list = await screen.findByTestId("top-threads");
+    const ids = () => Array.from(screen.getByTestId("top-threads").querySelectorAll("[data-thread]")).map((r) => r.getAttribute("data-thread"));
+    expect(ids()).toEqual(["thr_0", "thr_1", "thr_3", "thr_4", "thr_5"]);
+    const toggle = within(list).getByTestId("top-threads-toggle");
+    expect(toggle.textContent).toContain("Show 5 more");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(ids()).toEqual(["thr_0", "thr_1", "thr_3", "thr_4", "thr_5", "thr_6", "thr_7", "thr_8", "thr_9", "thr_10"]);
+    expect(toggle.textContent).toContain("Show fewer");
+    fireEvent.click(toggle);
+    expect(ids()).toHaveLength(5);
+  });
+
+  it("five threads or fewer have no button", async () => {
+    render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input), tokenThreads: async () => threads }));
+    await screen.findByTestId("top-threads");
+    expect(screen.queryByTestId("top-threads-toggle")).toBeNull();
+  });
+});
+
+describe("home Tokens widget, folding", () => {
+  it("folds to the period switch and the total, remembers it on the device, and unfolds", async () => {
+    const b = backend({ snapshot: limits, tokenDays: async (input) => answer(input) });
+    render(HostSection, {}, b, { settings: { language: "ru" } });
+    const toggle = await screen.findByTestId("tokens-toggle");
+    expect(toggle.textContent).toContain("Свернуть");
+    expect(screen.getByTestId("heatmap")).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId("heatmap")).toBeNull();
+    expect(screen.queryByTestId("token-table")).toBeNull();
+    expect(screen.getByTestId("token-total").textContent).toContain("токенов");
+    expect(screen.getByTestId("token-periods")).toBeTruthy();
+    expect(toggle.textContent).toContain("Развернуть");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(window.localStorage.getItem(COLLAPSED_KEY)).toBe("1");
+    // A new render (another page) stays folded.
+    cleanup();
+    render(HostSection, {}, b);
+    await screen.findByTestId("token-total");
+    expect(screen.queryByTestId("heatmap")).toBeNull();
+    fireEvent.click(screen.getByTestId("tokens-toggle"));
+    expect(screen.getByTestId("heatmap")).toBeTruthy();
+    expect(window.localStorage.getItem(COLLAPSED_KEY)).toBe("0");
   });
 });

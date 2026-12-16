@@ -4,6 +4,16 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.40 — 2026-12-16
+
+### Added
+
+- The home Tokens widget folds: «Collapse» at the top right leaves the period
+  switch and the total, «Expand» brings the rest back. The choice is kept
+  per browser (`localStorage`).
+- Top threads open from five to ten with «Show 5 more». The `tokenThreads`
+  RPC accepts a limit up to 20, so hidden providers leave room for ten.
+
 ## 0.4.39 — 2026-12-16
 
 ### Added
