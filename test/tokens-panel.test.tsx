@@ -126,7 +126,7 @@ describe("home Tokens widget, weekly limit and top threads", () => {
     expect(Array.from(rows).map((r) => r.getAttribute("data-thread"))).toEqual(["thr_big", "thr_x"]);
     // 4M is the total for all time.
     expect(rows[0]!.textContent).toBe("Fix the band2M50%");
-    expect(rows[1]!.textContent).toBe("Untitled thread≈1M≈25%");
+    expect(rows[1]!.textContent).toBe("Untitled thread≈1M25%");
     expect(callsTo(b, "tokenThreads").at(-1)!.input).toEqual({ from: null, limit: 20 });
     const link = within(list).getByRole("link", { name: "Fix the band" });
     expect(link.getAttribute("href")).toBe("/threads/thr_big");

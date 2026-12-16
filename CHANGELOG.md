@@ -4,6 +4,12 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.43 — 2026-12-16
+
+### Changed
+
+- An estimated top thread shows «≈» on its tokens only, not on its share.
+
 ## 0.4.42 — 2026-12-16
 
 ### Changed
