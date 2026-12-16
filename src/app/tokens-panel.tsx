@@ -1,7 +1,6 @@
 // The token view: a period switch, the period's total with its in/out and
 // cache share, a heatmap of local days coloured by the day's leading agent,
-// and a table per agent. `wide` is the home page widget and the settings
-// section; the narrow one is the limits card's Tokens tab. Data: RPC
+// and a table per agent, for the home page widget. Data: RPC
 // `tokenDays` (src/server/token-counter.ts); model: tokens-model.ts.
 
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -30,9 +29,9 @@ import { tabClass, Toned } from "./ui";
 /** The period the user picked last, for every token view on the page. */
 const periodStore = createStore<TokenPeriod>(DEFAULT_TOKEN_PERIOD);
 
-/** Cell and gap of the heatmap, px, wide and narrow; the number of weeks follows the width. */
-const CELL = { wide: 11, narrow: 9 } as const;
-const GAP = { wide: 3, narrow: 2 } as const;
+/** Cell and gap of the heatmap, px; the number of weeks follows the width. */
+const CELL = 11;
+const GAP = 3;
 const MIN_WEEKS = 4;
 /** Before the first measure (and in tests): about the card's width. */
 const FALLBACK_WEEKS = 16;
@@ -114,18 +113,14 @@ function Heatmap({
   colors,
   dark,
   nameOf,
-  wide,
 }: {
-  wide: boolean;
   s: Strings;
   cells: readonly HeatCell[];
   colors: Map<string, ProviderColor>;
   dark: boolean;
   nameOf: (id: string) => string;
 }) {
-  const cellPx = wide ? CELL.wide : CELL.narrow;
-  const gapPx = wide ? GAP.wide : GAP.narrow;
-  const { ref, weeks } = useWeeksThatFit(cellPx, gapPx);
+  const { ref, weeks } = useWeeksThatFit(CELL, GAP);
   // The cells start on a Monday, so the last `weeks` columns start on one too.
   const shown = cells.slice(Math.max(0, 7 * (HEAT_WEEKS - weeks)));
   const [pointed, setPointed] = useState<number | null>(null);
@@ -154,7 +149,7 @@ function Heatmap({
           role="img"
           aria-label={`${s.tokensDaily}: ${label}`}
           className="grid w-max"
-          style={{ gridTemplateRows: `repeat(7, ${cellPx}px)`, gridAutoColumns: `${cellPx}px`, gridAutoFlow: "column", gap: gapPx }}
+          style={{ gridTemplateRows: `repeat(7, ${CELL}px)`, gridAutoColumns: `${CELL}px`, gridAutoFlow: "column", gap: GAP }}
           onPointerMove={(e) => {
             const index = (e.target as HTMLElement).dataset.index;
             if (index !== undefined) setPointed(Number(index));
@@ -188,7 +183,6 @@ function AgentTable({
   s,
   rows,
   period,
-  wide,
   colors,
   dark,
   nameOf,
@@ -196,13 +190,12 @@ function AgentTable({
   s: Strings;
   rows: readonly TokenRow[];
   period: TokenPeriod;
-  wide: boolean;
   colors: Map<string, ProviderColor>;
   dark: boolean;
   nameOf: (id: string) => string;
 }) {
-  // Wide: every period as a column, the chosen one in bold; narrow: the chosen one only.
-  const columns: TokenPeriod[] = wide ? ["today", "d7", "d30", "all"] : [period];
+  // Every period as a column, the chosen one in bold.
+  const columns: readonly TokenPeriod[] = ["today", "d7", "d30", "all"];
   const cell = "whitespace-nowrap py-0.5 pl-3 text-right tabular-nums";
   return (
     <table className="w-full border-collapse" data-testid="token-table">
@@ -210,8 +203,8 @@ function AgentTable({
         <tr className="text-muted-foreground">
           <th className="py-0.5 text-left font-normal">{s.tokensColumns.agent}</th>
           {columns.map((c) => (
-            <th key={c} className={cn(cell, "font-normal", wide && c === period && "text-foreground")}>
-              {wide ? s.tokenPeriod[c] : s.tokensColumns.tokens}
+            <th key={c} className={cn(cell, "font-normal", c === period && "text-foreground")}>
+              {s.tokenPeriod[c]}
             </th>
           ))}
           <th className={cn(cell, "font-normal")}>{s.tokensColumns.cache}</th>
@@ -241,7 +234,7 @@ function AgentTable({
   );
 }
 
-export function TokensPanel({ wide }: { wide: boolean }) {
+export function TokensPanel() {
   const s = useStrings();
   const dark = useDark();
   const hidden = useHiddenProviders();
@@ -265,21 +258,21 @@ export function TokensPanel({ wide }: { wide: boolean }) {
   const outNote = !model.inOutKnown && data.outSince !== null && data.outSince > 0 ? s.tokensOutFrom(dayText(s, data.outSince, true)) : null;
   const extraLegend = model.legend.filter((id) => !model.rows.some((r) => r.providerId === id));
   return (
-    <div className={cn("flex flex-col gap-3", wide ? "text-sm" : "text-xs")} data-testid="tokens-panel" data-wide={wide ? "" : undefined}>
+    <div className="flex flex-col gap-3 text-sm" data-testid="tokens-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <PeriodSwitch s={s} period={period} />
-        {wide && data.since !== null ? <span className="text-muted-foreground">{s.tokensSince(dayText(s, data.since, true))}</span> : null}
+        {data.since !== null ? <span className="text-muted-foreground">{s.tokensSince(dayText(s, data.since, true))}</span> : null}
       </div>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         <div className="flex flex-col">
-          <span className={cn("font-bold tabular-nums", wide ? "text-2xl" : "text-xl")} data-testid="token-total">
+          <span className="font-bold text-2xl tabular-nums" data-testid="token-total">
             {fmt(s, model.total.all)} <span className="font-normal text-muted-foreground text-xs">{s.tokensWord}</span>
           </span>
           <span className="text-muted-foreground tabular-nums" title={outNote ?? undefined} data-testid="token-breakdown">
             {breakdown(s, model.total, model.inOutKnown)}
           </span>
         </div>
-        {wide && plans.length > 0 ? <span className="text-muted-foreground">{s.tokensPlans(plans.join(", "))}</span> : null}
+        {plans.length > 0 ? <span className="text-muted-foreground">{s.tokensPlans(plans.join(", "))}</span> : null}
       </div>
       {!data.backfillDone ? <span className="text-muted-foreground">{s.tokensCollecting}</span> : null}
       {data.providers.length === 0 ? (
@@ -287,7 +280,7 @@ export function TokensPanel({ wide }: { wide: boolean }) {
       ) : (
         <>
           <div className="border-border border-t pt-3">
-            <Heatmap wide={wide} s={s} cells={model.cells} colors={colors} dark={dark} nameOf={nameOf} />
+            <Heatmap s={s} cells={model.cells} colors={colors} dark={dark} nameOf={nameOf} />
             {extraLegend.length > 0 ? (
               <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
                 {extraLegend.map((id) => (
@@ -300,11 +293,11 @@ export function TokensPanel({ wide }: { wide: boolean }) {
             ) : null}
           </div>
           <div className="border-border border-t pt-2">
-            <AgentTable s={s} rows={model.rows} period={period} wide={wide} colors={colors} dark={dark} nameOf={nameOf} />
+            <AgentTable s={s} rows={model.rows} period={period} colors={colors} dark={dark} nameOf={nameOf} />
           </div>
         </>
       )}
-      {wide ? <span className="text-muted-foreground text-xs">{outNote === null ? s.tokensSource : `${s.tokensSource} ${outNote}`}</span> : null}
+      <span className="text-muted-foreground text-xs">{outNote === null ? s.tokensSource : `${s.tokensSource} ${outNote}`}</span>
     </div>
   );
 }

@@ -4,6 +4,15 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.38 — 2026-12-16
+
+### Changed
+
+- The token view lives only on the home page, under the new-thread composer.
+  The limits card has no Tokens tab again (with one host it has no tab row,
+  as before 0.4.36), and the plugin's settings page no longer repeats the
+  view. The «Tokens on the home page» setting is unchanged.
+
 ## 0.4.37 — 2026-12-16
 
 ### Changed

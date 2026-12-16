@@ -29,8 +29,8 @@ describe("SidebarCard", () => {
       }),
     });
     render(SidebarCard, props, b);
-    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(3));
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["server", "laptop", "Tokens"]);
+    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(2));
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["server", "laptop"]);
     // It opens on the host of the ring's worst window.
     expect(screen.getByRole("tab", { selected: true }).textContent).toBe("laptop");
     expect(card().querySelectorAll("[data-host]")).toHaveLength(1);
@@ -53,7 +53,7 @@ describe("SidebarCard", () => {
       }),
     });
     render(SidebarCard, props, b);
-    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(2));
     fireEvent.click(screen.getByRole("tab", { name: "laptop" }));
     const section = card().querySelector('[data-host="laptop"]')!;
     expect(within(section as HTMLElement).getByText("Claude Code")).toBeTruthy();
@@ -74,7 +74,7 @@ describe("SidebarCard", () => {
       });
     render(SidebarCard, props, b(), { settings: { cardStyle: "big", percentMode: "left" } });
     await waitFor(() => expect(card().querySelector("[data-style=big]")).not.toBeNull());
-    expect(screen.getAllByRole("tab")).toHaveLength(3);
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
     const claude = card().querySelector<HTMLElement>("[data-provider=claude-code] ul")!;
     expect(Array.from(claude.querySelectorAll("[data-window]")).map((w) => w.textContent)).toEqual(["30%5H", "—W"]);
     expect(card().querySelector("[data-testid=window-reset]")).toBeNull();
@@ -93,31 +93,10 @@ describe("SidebarCard", () => {
     await waitFor(() => expect(card().querySelector("[data-style=rows]")).not.toBeNull());
   });
 
-  it("with one host has a Limits tab before Tokens", async () => {
+  it("with one host has no tabs", async () => {
     render(SidebarCard, props, backend());
     await waitFor(() => expect(card().querySelector("[data-provider]")).not.toBeNull());
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Limits", "Tokens"]);
-    expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Limits");
-  });
-
-  it("the Tokens tab swaps the limits for the token view, and a host tab brings them back", async () => {
-    const b = backend({
-      snapshot: snapshot([], {
-        hosts: [
-          host("server", [provider("codex", [win("Weekly limit", 40)])], { primary: true }),
-          host("laptop", [provider("claude-code", [win("Current session", 70)])]),
-        ],
-      }),
-    });
-    render(SidebarCard, props, b);
-    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(3));
-    fireEvent.click(screen.getByRole("tab", { name: "Tokens" }));
-    await waitFor(() => expect(screen.getByTestId("tokens-panel")).toBeTruthy());
-    expect(card().querySelector("[data-host]")).toBeNull();
-    expect(callsTo(b, "tokenDays")).not.toHaveLength(0);
-    fireEvent.click(screen.getByRole("tab", { name: "server" }));
-    expect(screen.queryByTestId("tokens-panel")).toBeNull();
-    expect(card().querySelector('[data-host="server"]')).not.toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
   });
 
   it("lists a shared account in each host's tab, with the other hosts", async () => {
@@ -221,7 +200,7 @@ describe("SidebarCard", () => {
     try {
       const app = await loadPluginApp(() => import("../app"));
       expect(app.experimentalSidebarFooterItems.find((i) => i.id === "limits")).toMatchObject({ label: "Лимиты" });
-      expect(app.settingsSections.map((s) => s.title)).toEqual(["Состояние", "Токены", "Как это выглядит"]);
+      expect(app.settingsSections.map((s) => s.title)).toEqual(["Состояние", "Как это выглядит"]);
       expect(app.homepageSections.map((s) => s.title)).toEqual(["Токены"]);
     } finally {
       localStorage.removeItem(STORED_LANGUAGE_KEY);
@@ -249,8 +228,8 @@ describe("SidebarCard, account pool", () => {
 
   it("first: the pool is the first tab and opens by default, its accounts numbered", async () => {
     render(SidebarCard, props, backend({ snapshot: pooled("first") }));
-    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(4));
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Pool", "server", "laptop", "Tokens"]);
+    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(3));
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Pool", "server", "laptop"]);
     expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Pool");
     const section = card().querySelector('[data-host="~pool"]') as HTMLElement;
     expect(within(section).getByText("Codex 1")).toBeTruthy();
@@ -260,8 +239,8 @@ describe("SidebarCard, account pool", () => {
 
   it("after: the pool is the last tab and the card opens on a machine", async () => {
     render(SidebarCard, props, backend({ snapshot: pooled("after") }));
-    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(4));
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["server", "laptop", "Pool", "Tokens"]);
+    await waitFor(() => expect(screen.getAllByRole("tab")).toHaveLength(3));
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["server", "laptop", "Pool"]);
     expect(screen.getByRole("tab", { selected: true }).textContent).toBe("laptop");
   });
 });
