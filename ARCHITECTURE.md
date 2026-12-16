@@ -75,7 +75,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 | lib/utils.ts | Class merging | clsx, tailwind-merge |
 | server.ts | Server wiring | i18n, auto-compact, cli, src/server/codex-resets.ts, form-language, limit-notifier, poller, src/server/pool.ts, rpc, storage, threads, token-counter, account-pool, card-style, src/shared/codex-resets.ts, contract, float-style, header-show, language, percent-mode, sidebar-show, @get-bb/plugin-sdk, zod |
 | src/app/banner-windows.tsx | Limit rows and bars | utils, format, hooks, model, reset-credits, ui, contract, plan, thresholds |
-| src/app/banner.tsx | Composer band | button, banner-windows, card-actions, context-row, format, header-model, hooks, model, settings-section, ui, contract, plan, thresholds, tokens, react |
+| src/app/banner.tsx | Composer band | button, banner-windows, card-actions, context-row, format, header-model, hooks, model, settings-section, tokens-panel, ui, contract, plan, thresholds, tokens, react |
 | src/app/card-actions.tsx | Card controls | utils, format, hooks, ui, react |
 | src/app/context-row.tsx | Context panel | button, input, format, hooks, i18n, model, ui, contract, thresholds, @get-bb/plugin-sdk/app, react |
 | src/app/float-widget.tsx | Floating widget | format, header-model, hooks, i18n, model, ring-icon, ui, contract, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
@@ -97,7 +97,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/app/sidebar-card.tsx | Provider cards | utils, banner, card-actions, format, hooks, i18n, indicator, model, src/app/pool.ts, reset-credits, ui, src/shared/codex-resets.ts, contract, plan, @get-bb/plugin-sdk/app, react |
 | src/app/store.ts | External stores | — |
 | src/app/theme.ts | Dark mode | react |
-| src/app/tokens-model.ts | Token periods and heatmap | contract, plan, tokens |
+| src/app/tokens-model.ts | Token periods, heatmap and weekly windows | accounts, contract, plan, tokens, windows |
 | src/app/tokens-panel.tsx | Tokens view | utils, format, hooks, i18n, store, theme, tokens-model, ui, provider-colors, tokens, @get-bb/plugin-sdk/app, react |
 | src/app/ui.tsx | Shared controls | utils, model, thresholds |
 | src/host/codex-app-server.ts | Codex subprocess | node:child_process, node:readline |
@@ -184,8 +184,8 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
 | test/summary-clear.test.ts | src/app/format.ts, src/app/i18n.ts, src/server/auto-compact.ts, src/server/threads.ts, src/shared/summary.ts, test/helpers.ts |
 | test/thread-host.test.ts | src/server/threads.ts, test/helpers.ts |
 | test/token-counter.test.ts | src/server/storage.ts, src/server/token-counter.ts, src/shared/windows.ts, test/helpers.ts |
-| test/tokens-model.test.ts | src/app/tokens-model.ts, src/shared/contract.ts, test/app-fixtures.tsx |
-| test/tokens-panel.test.tsx | src/app/home-tokens.tsx, src/app/tokens-model.ts, src/shared/contract.ts, test/app-fixtures.tsx |
+| test/tokens-model.test.ts | src/app/tokens-model.ts, src/shared/contract.ts, src/shared/windows.ts, test/app-fixtures.tsx |
+| test/tokens-panel.test.tsx | src/app/home-tokens.tsx, src/app/tokens-model.ts, src/shared/contract.ts, src/shared/windows.ts, test/app-fixtures.tsx |
 | test/tokens.test.ts | src/shared/tokens.ts, src/shared/windows.ts |
 
 ## Review against b5eab05

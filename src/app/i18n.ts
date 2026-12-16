@@ -168,6 +168,14 @@ export const en: Strings = {
   tokensCollecting: "Counting earlier threads…",
   tokensPlans: (plans) => `Plans: ${plans}`,
   tokensSource: "BB threads only, cache reads included. A thread from before the plugin counts on the day of its last turn.",
+  tokensPerPercentHeading: "Weekly limit",
+  tokensPerPercent: (perPercent, left, leftTokens) => `1% ≈ ${perPercent} · ${left}% left ≈ ${leftTokens}`,
+  tokensPerPercentTitle: (tokens, used, start) =>
+    `${tokens} in BB threads since the window began (${start}) for ${used}% of the limit. An estimate: use outside BB counts toward the limit too, and the limit weighs models and cache differently.`,
+  tokensTopThreads: "Top threads",
+  tokensUntitled: "Untitled thread",
+  tokensThreadsFrom: (date) => `Threads are counted by day from ${date}.`,
+  tokensSparkTitle: (total) => `Last 30 days: ${total}`,
   settingsSummary: (on, t, i, limit, claude, codex) =>
     `Context limit: Claude Code ${claude ?? "auto"}, Codex ${codex ?? "auto"}, otherwise ${limit} tokens. Auto compact: ${
       on ? `on, threshold ${t}% of the limit` : "off"
@@ -379,6 +387,14 @@ export const ru: Strings = {
   tokensCollecting: "Считаю прошлые треды…",
   tokensPlans: (plans) => `Планы: ${plans}`,
   tokensSource: "Только треды BB, с чтением кэша. Тред, начатый до плагина, засчитан в день его последнего хода.",
+  tokensPerPercentHeading: "Недельный лимит",
+  tokensPerPercent: (perPercent, left, leftTokens) => `1% ≈ ${perPercent} · осталось ${left}% ≈ ${leftTokens}`,
+  tokensPerPercentTitle: (tokens, used, start) =>
+    `${tokens} в тредах BB с начала окна (${start}) на ${used}% лимита. Оценка: в лимит идёт и работа вне BB, а модели и кэш лимит взвешивает по-своему.`,
+  tokensTopThreads: "Самые расходные треды",
+  tokensUntitled: "Тред без названия",
+  tokensThreadsFrom: (date) => `Треды считаются по дням с ${date}.`,
+  tokensSparkTitle: (total) => `За 30 дней: ${total}`,
   settingsSummary: (on, t, i, limit, claude, codex) =>
     `Лимит контекста: Claude Code ${claude ?? "авто"}, Codex ${codex ?? "авто"}, остальные ${limit} токенов. Авто-компакт: ${
       on ? `вкл, порог ${t}% от лимита` : "выкл"

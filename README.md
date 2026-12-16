@@ -214,7 +214,8 @@ right edge and the two rings in the sidebar footer.
   and month. The expanded band has one line below the limit windows,
   «Tokens: thread 86k · today 310k · month 4.2M», where today and month are
   the thread's provider across all its BB threads; the tooltip gives the full
-  sums with cache reads. The main number leaves cache reads out (they
+  sums with cache reads. Next to the line a small chart shows the
+  provider's last 30 days, today last. The main number leaves cache reads out (they
   dominate long threads); the number in brackets is the provider's
   `totalTokens`. Only BB threads are counted: use of the same account outside
   BB is not, and Hermes ACP agents write no token events. After the first
@@ -232,8 +233,18 @@ right edge and the two rings in the sidebar footer.
   first count; threads that ended before it are counted once into the day
   of their last turn. Input and output are shown only for periods that
   start after the upgrade to 0.4.36, since older events were counted
-  without the output share. The setting «Tokens on the home page» turns the
-  home widget off.
+  without the output share. Below the table, «Weekly limit» gives per
+  provider how many tokens 1 % of the current weekly window took and what
+  the rest is worth, «1% ≈ 25M · 61% left ≈ 1.5B»: the window's tokens so
+  far divided by its used share. It is an estimate: it counts BB threads
+  only, needs at least 3 % used and a window that began after the counts
+  start, and is left out for a provider signed in to different accounts on
+  different hosts (tokens are summed per provider, not per account). «Top
+  threads» lists the period's five threads with the most tokens, each a link
+  to the thread, with its share of the period. Threads are counted by day
+  from the upgrade to 0.4.39: until then the shorter periods show only the
+  days since, «All» is complete. The setting «Tokens on the home page» turns
+  the home widget off.
 - **Live context.** The server listens to the thread's context events
   (usage updated, compacted, cleared) and refreshes the open band at once;
   a poll every 30 s while the agent answers is only a backstop.

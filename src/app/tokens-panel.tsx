@@ -9,7 +9,7 @@ import { cn } from "../../lib/utils";
 import { providerColors, type ProviderColor } from "../shared/provider-colors";
 import { formatTokenCount, type TokenSums } from "../shared/tokens";
 import { providerName } from "./format";
-import { errorText, useHiddenProviders, useSnapshot, useStrings, useTokenDays } from "./hooks";
+import { errorText, openThread, threadPath, useHiddenProviders, useNow, useSnapshot, useStrings, useTokenDays, useTokenMarks, useTokenThreads } from "./hooks";
 import type { Strings } from "./i18n";
 import { createStore } from "./store";
 import { useDark } from "./theme";
@@ -17,12 +17,17 @@ import {
   cachedPercent,
   DEFAULT_TOKEN_PERIOD,
   HEAT_WEEKS,
+  perPercent,
+  periodFrom,
   plansByProvider,
   TOKEN_PERIODS,
   tokensModel,
   type HeatCell,
   type TokenPeriod,
+  lastDays,
+  type PerPercent,
   type TokenRow,
+  weeklyWindows,
 } from "./tokens-model";
 import { tabClass, Toned } from "./ui";
 
@@ -234,6 +239,141 @@ function AgentTable({
   );
 }
 
+/** "Fri 14:00": when a weekly window began. */
+function startText(s: Strings, at: number): string {
+  return new Intl.DateTimeFormat(s.locale, { weekday: "short", hour: "2-digit", minute: "2-digit" }).format(at);
+}
+
+/** Per provider: what one percent of its weekly window is worth in tokens, and what is left. */
+function PerPercentLines({
+  s,
+  rows,
+  colors,
+  dark,
+  nameOf,
+}: {
+  s: Strings;
+  rows: readonly PerPercent[];
+  colors: Map<string, ProviderColor>;
+  dark: boolean;
+  nameOf: (id: string) => string;
+}) {
+  return (
+    <div className="flex flex-col gap-1 border-border border-t pt-3" data-testid="per-percent">
+      <span className="font-semibold">{s.tokensPerPercentHeading}</span>
+      {rows.map((r) => (
+        <span
+          key={r.providerId}
+          className="flex items-center gap-1.5 tabular-nums"
+          data-provider={r.providerId}
+          title={s.tokensPerPercentTitle(fmt(s, r.tokens), r.usedPercent, startText(s, r.start))}
+        >
+          <Dot color={colors.get(r.providerId)} dark={dark} />
+          <span className="shrink-0">{nameOf(r.providerId)}</span>
+          <span className="min-w-0 truncate text-muted-foreground">{s.tokensPerPercent(fmt(s, r.perPercent), r.leftPercent, fmt(s, r.leftTokens))}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+const TOP_THREADS = 5;
+
+/** The period's threads with the most tokens, each a link to the thread, with its share of the period. */
+function TopThreads({
+  s,
+  from,
+  total,
+  hidden,
+  colors,
+  dark,
+}: {
+  s: Strings;
+  from: number | null;
+  total: number;
+  hidden: readonly string[];
+  colors: Map<string, ProviderColor>;
+  dark: boolean;
+}) {
+  const data = useTokenThreads(from, 10).data;
+  if (data === undefined) return null;
+  const rows = data.threads.filter((t) => !hidden.includes(t.providerId)).slice(0, TOP_THREADS);
+  if (rows.length === 0) return null;
+  const partial = from !== null && data.daysSince !== null && data.daysSince > from;
+  return (
+    <div className="flex flex-col gap-1 border-border border-t pt-2" data-testid="top-threads">
+      <span className="font-semibold">{s.tokensTopThreads}</span>
+      {rows.map((t) => (
+        <div key={t.threadId} className="flex items-center gap-1.5 tabular-nums" data-thread={t.threadId}>
+          <Dot color={colors.get(t.providerId)} dark={dark} />
+          <a
+            href={threadPath(t.threadId)}
+            className="min-w-0 flex-1 truncate hover:underline"
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              openThread(t.threadId);
+            }}
+          >
+            {t.title ?? s.tokensUntitled}
+          </a>
+          <span className="shrink-0">{fmt(s, t.all)}</span>
+          <span className="w-10 shrink-0 text-right text-muted-foreground">{total > 0 ? `${Math.round((t.all / total) * 100)}%` : ""}</span>
+        </div>
+      ))}
+      {partial ? <span className="text-muted-foreground text-xs">{s.tokensThreadsFrom(dayText(s, data.daysSince!, true))}</span> : null}
+    </div>
+  );
+}
+
+const SPARK_DAYS = 30;
+const SPARK_BAR = 2;
+const SPARK_GAP = 1;
+const SPARK_HEIGHT = 12;
+
+/** The band's 30-day chart of one provider's tokens, in the provider's colour; today is the last bar. */
+export function TokenSpark({ providerId }: { providerId: string }) {
+  const s = useStrings();
+  const dark = useDark();
+  const directory = useDirectory();
+  const data = useTokenDays().query.data;
+  const days = lastDays(data, providerId, SPARK_DAYS);
+  const max = Math.max(0, ...days);
+  if (data === undefined || max === 0) return null;
+  const color = providerColors([providerId], (id) => directory.get(id)?.strings?.iconTint).get(providerId)!;
+  const total = days.reduce((a, b) => a + b, 0);
+  const width = SPARK_DAYS * (SPARK_BAR + SPARK_GAP) - SPARK_GAP;
+  return (
+    <svg
+      role="img"
+      aria-label={s.tokensSparkTitle(fmt(s, total))}
+      width={width}
+      height={SPARK_HEIGHT}
+      viewBox={`0 0 ${width} ${SPARK_HEIGHT}`}
+      className="shrink-0"
+      data-testid="token-spark"
+    >
+      <title>{s.tokensSparkTitle(fmt(s, total))}</title>
+      {days.map((v, i) => {
+        // An empty day keeps a 1px stub, so the 30 days read as a row.
+        const h = v === 0 ? 1 : Math.max(1.5, (v / max) * SPARK_HEIGHT);
+        return (
+          <rect
+            key={i}
+            x={i * (SPARK_BAR + SPARK_GAP)}
+            y={SPARK_HEIGHT - h}
+            width={SPARK_BAR}
+            height={h}
+            rx={0.5}
+            fill={v === 0 ? "currentColor" : dark ? color.dark : color.light}
+            opacity={v === 0 ? 0.25 : 1}
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
 export function TokensPanel() {
   const s = useStrings();
   const dark = useDark();
@@ -250,6 +390,10 @@ export function TokensPanel() {
   const ids = useMemo(() => data?.providers.map((p) => p.providerId) ?? [], [data]);
   const colors = useMemo(() => providerColors(ids, (id) => directory.get(id)?.strings?.iconTint), [ids, directory]);
   const nameOf = (id: string) => directory.get(id)?.displayName ?? providerName(s, id);
+  const now = useNow();
+  const windows = useMemo(() => weeklyWindows(snapshot, hidden, now), [snapshot, hidden, now]);
+  const starts = useMemo(() => windows.map((w) => w.start), [windows]);
+  const perPercentRows = perPercent(windows, useTokenMarks(starts));
 
   if (data === undefined || model === null) {
     return query.error ? <Toned tone="amber">{errorText(query.error)}</Toned> : <span className="text-muted-foreground">{s.loading}</span>;
@@ -295,6 +439,8 @@ export function TokensPanel() {
           <div className="border-border border-t pt-2">
             <AgentTable s={s} rows={model.rows} period={period} colors={colors} dark={dark} nameOf={nameOf} />
           </div>
+          {perPercentRows.length > 0 ? <PerPercentLines s={s} rows={perPercentRows} colors={colors} dark={dark} nameOf={nameOf} /> : null}
+          <TopThreads s={s} from={periodFrom(bounds, period)} total={model.total.all} hidden={hidden} colors={colors} dark={dark} />
         </>
       )}
       <span className="text-muted-foreground text-xs">{outNote === null ? s.tokensSource : `${s.tokensSource} ${outNote}`}</span>

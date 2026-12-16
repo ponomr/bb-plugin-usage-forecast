@@ -207,6 +207,20 @@ export interface Strings {
   tokensPlans(plans: string): string;
   /** The tab's note on where the numbers come from. */
   tokensSource: string;
+  /** Heading of the weekly-limit lines. */
+  tokensPerPercentHeading: string;
+  /** "1% ≈ 25.1M · 61% left ≈ 1.53B"; `left` is the share of the weekly window left, as a whole percent. */
+  tokensPerPercent(perPercent: string, left: number, leftTokens: string): string;
+  /** The line's tooltip: what the estimate is made of; `start` is when the weekly window began. */
+  tokensPerPercentTitle(tokens: string, used: number, start: string): string;
+  /** Heading of the most-tokens thread list. */
+  tokensTopThreads: string;
+  /** A thread without a title. */
+  tokensUntitled: string;
+  /** Why a period's thread list may miss tokens: per-thread days are counted from this date. */
+  tokensThreadsFrom(date: string): string;
+  /** The band's 30-day chart: "Last 30 days: 2.1B". */
+  tokensSparkTitle(total: string): string;
 
   // Settings section
   /** `claude` and `codex` are null when their limit is auto. */

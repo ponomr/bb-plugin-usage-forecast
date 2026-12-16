@@ -15,6 +15,7 @@ import { contextPercent, formatClock, formatTokens, providerName, shortWindowLab
 import { useCompact, useComposerThreadId, useExpanded, useHiddenProviders, useHideProvider, useNow, useSetOverride, useSnapshot, useThreadState, useTokens, type CompactState, useBandShown, useStrings } from "./hooks";
 import { bannerView, bandAlert, contextView, headline, threadHost, windowView, type BannerView } from "./model";
 import { formatTokenCount, type TokenPair } from "../shared/tokens";
+import { TokenSpark } from "./tokens-panel";
 import { RecentCompacts } from "./settings-section";
 import { CardActions } from "./card-actions";
 import { headerProviders } from "./header-model";
@@ -222,8 +223,11 @@ function TokensLine({ threadId, providerId }: { threadId: string; providerId: st
   const full = (p: TokenPair | undefined) => (p === undefined ? null : fullPair(p));
   const thread = data.thread ?? undefined;
   return (
-    <span className="text-muted-foreground" data-testid="tokens-line" title={s.tokensTitle(full(thread), full(sums?.today), full(sums?.month))}>
-      {s.tokensLine(short(thread), short(sums?.today), short(sums?.month))}
+    <span className="inline-flex items-center gap-2">
+      <span className="text-muted-foreground" data-testid="tokens-line" title={s.tokensTitle(full(thread), full(sums?.today), full(sums?.month))}>
+        {s.tokensLine(short(thread), short(sums?.today), short(sums?.month))}
+      </span>
+      {providerId === null ? null : <TokenSpark providerId={providerId} />}
     </span>
   );
 }

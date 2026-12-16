@@ -204,6 +204,7 @@ function parseTokenState(hoursValue: unknown, threadsStored: unknown, daysValue:
           sumAll: isNum(e.sumAll) ? e.sumAll : e.all,
           updatedAt: e.updatedAt,
           seq: e.seq,
+          days: Array.isArray(e.days) ? e.days.filter((d): d is [number, number] => Array.isArray(d) && d.length === 2 && d.every(isNum)) : [],
         };
       }
     }
@@ -218,6 +219,7 @@ function parseTokenState(hoursValue: unknown, threadsStored: unknown, daysValue:
     }
     if (isNum(threadsStored.evictedBefore)) state.evictedBefore = threadsStored.evictedBefore;
     if (isNum(threadsStored.outSince)) state.outSince = threadsStored.outSince;
+    if (isNum(threadsStored.threadDaysSince)) state.threadDaysSince = threadsStored.threadDaysSince;
     state.oldThreadsDone = threadsStored.oldThreadsDone === true;
   }
   return state;

@@ -23,7 +23,8 @@ auto-compact without open clients.
   (`headroom.ts`), the plan multiplier and its text (`plan.ts`) and the
   `hiddenProviders` setting's parser (`hidden-providers.ts`), and the token
   totals' pure core: counting with the output share, hourly entries rolled
-  into UTC days past retention, trims, sums by day bounds and number format
+  into UTC days past retention, each thread's last 32 UTC days for the
+  top-threads list, trims, sums by day bounds and number format
   (`tokens.ts`), the providers' colours (`provider-colors.ts`: brand table,
   then bb's `iconTint`, then a hashed fallback),
   and the host-entry contract with the parsers of Codex's reset-credit
@@ -31,7 +32,8 @@ auto-compact without open clients.
   (`account-pool.ts`).
 - `src/server/` — poller, KV storage, auto-compact, limit push notifications
   (through the `push-notifications` plugin), the token counter with its first
-  collection (`token-counter.ts`), the per-host Codex reset credits cache and
+  collection and the `tokenThreads` (titles from `threads.get`, cached) and
+  `tokenMarks` answers (`token-counter.ts`), the per-host Codex reset credits cache and
   redeem (`codex-resets.ts`), the Account Pooler reader (`pool.ts`: each
   pool account stored like a host under `pool~<hash>`), CLI.
 - `src/app/` — composer band (design after `claude-code-usage-quota-mod`),
@@ -43,8 +45,8 @@ auto-compact without open clients.
   (`float-widget.tsx`), the cards' refresh and
   settings row (`card-actions.tsx`), the pool's card tab and widget source
   (`pool.ts`: `sourceHosts` swaps in each provider's freest pool account
-  when the pool is first), the token view (`tokens-model.ts` periods and
-  heatmap model, `tokens-panel.tsx` the view, `home-tokens.tsx` the home
+  when the pool is first), the token view (`tokens-model.ts` periods,
+  heatmap, weekly windows and tokens-per-percent model, `tokens-panel.tsx` the view, `home-tokens.tsx` the home
   page section with its setting),
   the shared dark-mode hook (`theme.ts`); UI strings in `i18n.ts`.
 - `components/`, `lib/` — vendored BB UI components (only the ones `src/`

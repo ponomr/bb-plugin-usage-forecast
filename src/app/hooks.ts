@@ -249,6 +249,38 @@ export function useTokenDays() {
   return { query, bounds };
 }
 
+/** The threads with the most tokens since `from` (null: ever), for the home widget. */
+export function useTokenThreads(from: number | null, limit: number) {
+  const query = experimental_useRpcQuery({ contract: usageForecastContract, method: "tokenThreads", input: { from, limit } });
+  useInterval(() => void query.refetch(), TOKENS_REFETCH_MS);
+  return query;
+}
+
+/** Tokens since each mark, hour-exact; off with no marks. */
+export function useTokenMarks(marks: readonly number[]) {
+  const query = experimental_useRpcQuery({
+    contract: usageForecastContract,
+    method: "tokenMarks",
+    input: { marks: marks.length === 0 ? [0] : [...marks] },
+    enabled: marks.length > 0,
+  });
+  useInterval(() => {
+    if (marks.length > 0) void query.refetch();
+  }, TOKENS_REFETCH_MS);
+  return marks.length === 0 ? undefined : query.data;
+}
+
+/** The path of a thread in the web app. */
+export function threadPath(threadId: string): string {
+  return `/threads/${encodeURIComponent(threadId)}`;
+}
+
+/** Opens a thread the way `useOpenSettings` opens the settings: push the route, let the router follow `popstate`. */
+export function openThread(threadId: string): void {
+  window.history.pushState(window.history.state, "", threadPath(threadId));
+  window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
+}
+
 /** The `showHomeTokens` setting; on until the settings load and unless it is switched off. */
 export function useHomeTokensShown(): boolean {
   return useSettings().values?.showHomeTokens !== false;

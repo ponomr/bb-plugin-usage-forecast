@@ -390,6 +390,36 @@ const tokenDaysSchema = z.object({
 });
 export type TokenDays = z.infer<typeof tokenDaysSchema>;
 
+const tokenThreadsInputSchema = z
+  .object({
+    /** Epoch ms of the period's start (a local midnight); null for everything the counter saw. */
+    from: periodStartSchema.nullable(),
+    limit: z.number().int().min(1).max(10),
+  })
+  .strict();
+
+const tokenThreadsSchema = z.object({
+  /** Most tokens first. `title` is bb's title (or its fallback), null when the thread could not be read. */
+  threads: z.array(z.object({ threadId: z.string(), providerId: z.string(), title: z.string().nullable(), all: z.number(), updatedAt: z.number() })),
+  /** Threads' per-day sums are complete from this time on; null before the counter decided. */
+  daysSince: z.number().nullable(),
+});
+export type TokenThreads = z.infer<typeof tokenThreadsSchema>;
+
+/** At most this many marks: one per provider's weekly window is plenty. */
+export const TOKEN_MARKS_MAX = 8;
+
+const tokenMarksInputSchema = z.object({ marks: z.array(periodStartSchema).min(1).max(TOKEN_MARKS_MAX) }).strict();
+
+const tokenMarksSchema = z.object({
+  /** Per provider, the tokens (`all`) from the hour that holds each mark up to now, in mark order. */
+  providers: z.array(z.object({ providerId: z.string(), sums: z.array(z.number()) })),
+  /** The start of the earliest bucket; null with none. A mark before it has no full sum. */
+  since: z.number().nullable(),
+  backfillDone: z.boolean(),
+});
+export type TokenMarks = z.infer<typeof tokenMarksSchema>;
+
 // --- Contract ----------------------------------------------------------------
 
 const threadInput = z.object({ threadId: threadIdSchema });
@@ -451,6 +481,18 @@ export const usageForecastContract = defineRpcContract({
   tokenDays: {
     input: tokenDaysInputSchema,
     output: tokenDaysSchema,
+    tags: () => [TOKENS_TAG],
+  },
+  /** The threads with the most tokens over a period, for the home page widget. */
+  tokenThreads: {
+    input: tokenThreadsInputSchema,
+    output: tokenThreadsSchema,
+    tags: () => [TOKENS_TAG],
+  },
+  /** Tokens since given times, hour-exact: the home widget's tokens per percent of a weekly window. */
+  tokenMarks: {
+    input: tokenMarksInputSchema,
+    output: tokenMarksSchema,
     tags: () => [TOKENS_TAG],
   },
   /** Redeems one Codex reset credit on the host. Spends the credit: call it only on the user's explicit request. */
