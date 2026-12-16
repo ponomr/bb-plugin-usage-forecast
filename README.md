@@ -220,6 +220,21 @@ right edge and the two rings in the sidebar footer.
   BB is not, and Hermes ACP agents write no token events. After the first
   start the server walks every thread once (archived and hidden included)
   and from then on counts each thread when it goes idle.
+- **Tokens view.** The limits card's last tab, «Tokens», and a wide widget
+  on the home page under the new-thread composer (also on the plugin's
+  settings page) show the tokens of BB threads in the style of a spend card:
+  a period switch (All, 30d, 7d, Today), the total with input, output and
+  the cached share, a 26-week heatmap of days coloured by the busiest
+  provider, and a table per provider with its plan. Each provider has a
+  fixed colour: brand colours for the common agents (Claude Code, Codex,
+  Gemini, Cursor, Copilot, Qwen and others), bb's own icon colour where it
+  has one, and a steady colour from a fallback palette for the rest. Hours
+  older than 40 days roll into daily sums, so «All» reaches back to the
+  first count; threads that ended before it are counted once into the day
+  of their last turn. Input and output are shown only for periods that
+  start after the upgrade to 0.4.36, since older events were counted
+  without the output share. The setting «Tokens on the home page» turns the
+  home widget off.
 - **Live context.** The server listens to the thread's context events
   (usage updated, compacted, cleared) and refreshes the open band at once;
   a poll every 30 s while the agent answers is only a backstop.
@@ -269,6 +284,7 @@ in the styles chosen above.
 | Sidebar icon | Two rings | Two rings, One ring | The limits button in the sidebar footer: the 5-hour (outside) and weekly (inside) windows of the worst window's provider, or one ring for the worst window with the even-pace tick. There is no Off: More → Customize footer → Remove Usage limits takes the button out of the footer |
 | Band above the composer | on | on (Auto), off | The limits and context band above the message field. On: one row of bars while all is calm; the headline, the switch and Compact appear when a window runs out or hits its limit, or the context passes 80%. Off: the band and its Compact button are gone; the context card, the sidebar ring, pushes and auto-compact work as before |
 | Floating widget | off | on, off | A panel at the right edge of the window; a press folds it into a round badge with two rings; drag it up or down. The place and the fold are kept per device |
+| Tokens on the home page | on | on, off | The wide Tokens widget under the new-thread composer. Off removes the section with its heading; the card's Tokens tab and the settings section stay |
 | Floating widget style | Big numbers | Big numbers, Lines | Big numbers: per provider a small name over the two percents in large type. Lines: one line per provider with its 5-hour and weekly percents |
 | Limits card style | Rows | Rows, Big numbers | The card the sidebar icon and the header limits open; its style switch sets this too. Rows: one line per window with bar, percent and the time to reset. Big numbers: each window's percent in large type over its label; host tabs, provider names and the refresh and settings buttons stay |
 | LIMITS · Push notifications | on | — | Push through the `push-notifications` plugin when a limit window reaches the threshold below, and again when it runs out |
