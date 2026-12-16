@@ -24,7 +24,7 @@ import { cn } from "../../lib/utils";
 import { CardActions } from "./card-actions";
 import { isPoolAccount, poolStaleAt } from "./pool";
 import { TokensPanel } from "./tokens-panel";
-import { CONTROL_HOVER, Ink, Toned } from "./ui";
+import { Ink, tabClass, Toned } from "./ui";
 
 /** One tab of the card's tab row. */
 function CardTab({ selected, onSelect, children, id }: { selected: boolean; onSelect: () => void; children: React.ReactNode; id: string }) {
@@ -34,10 +34,7 @@ function CardTab({ selected, onSelect, children, id }: { selected: boolean; onSe
       role="tab"
       aria-selected={selected}
       data-tab={id}
-      className={cn(
-        "cursor-pointer rounded-md px-2 py-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-        selected ? "bg-muted font-semibold" : cn("text-muted-foreground hover:text-foreground", CONTROL_HOVER),
-      )}
+      className={tabClass(selected)}
       onClick={onSelect}
     >
       {children}
