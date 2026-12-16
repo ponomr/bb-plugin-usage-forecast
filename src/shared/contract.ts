@@ -400,7 +400,17 @@ const tokenThreadsInputSchema = z
 
 const tokenThreadsSchema = z.object({
   /** Most tokens first. `title` is bb's title (or its fallback), null when the thread could not be read. */
-  threads: z.array(z.object({ threadId: z.string(), providerId: z.string(), title: z.string().nullable(), all: z.number(), updatedAt: z.number() })),
+  threads: z.array(
+    z.object({
+      threadId: z.string(),
+      providerId: z.string(),
+      title: z.string().nullable(),
+      all: z.number(),
+      updatedAt: z.number(),
+      /** True when `all` holds the thread's growth from before `daysSince`: an estimate. */
+      estimated: z.boolean(),
+    }),
+  ),
   /** Threads' per-day sums are complete from this time on; null before the counter decided. */
   daysSince: z.number().nullable(),
 });

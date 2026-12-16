@@ -205,6 +205,7 @@ function parseTokenState(hoursValue: unknown, threadsStored: unknown, daysValue:
           updatedAt: e.updatedAt,
           seq: e.seq,
           days: Array.isArray(e.days) ? e.days.filter((d): d is [number, number] => Array.isArray(d) && d.length === 2 && d.every(isNum)) : [],
+          ...(isNum(e.lastBefore) ? { lastBefore: e.lastBefore } : {}),
         };
       }
     }

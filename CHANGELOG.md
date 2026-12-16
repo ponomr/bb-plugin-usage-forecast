@@ -4,6 +4,19 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.42 — 2026-12-16
+
+### Changed
+
+- Top threads for a period that starts before the threads were counted by
+  day (the upgrade to 0.4.39) are estimated instead of showing only the
+  hours since: a thread's tokens from before then count in full when its
+  last turn before then falls in the period. Such rows show «≈» on the
+  tokens and the share, with a tooltip; the note under the list says so.
+  Each thread keeps that last turn (`lastBefore`) from its first turn after
+  the upgrade; a thread that turned in between counts as recent.
+  `tokenThreads` rows carry `estimated`.
+
 ## 0.4.41 — 2026-12-16
 
 ### Changed

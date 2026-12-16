@@ -176,7 +176,8 @@ export const en: Strings = {
   tokensThreadsToggle: (open, more) => (open ? "Show fewer" : `Show ${more} more`),
   tokensWidgetToggle: (open) => (open ? "Collapse" : "Expand"),
   tokensUntitled: "Untitled thread",
-  tokensThreadsFrom: (date) => `Threads are counted by day from ${date}.`,
+  tokensThreadsFrom: (date) => `Threads are counted by day from ${date}; before that a thread counts in full if its last turn falls in the period (≈, an estimate).`,
+  tokensEstimated: "Estimate: includes the thread's tokens from before daily counting began.",
   tokensSparkTitle: (total) => `Last 30 days: ${total}`,
   settingsSummary: (on, t, i, limit, claude, codex) =>
     `Context limit: Claude Code ${claude ?? "auto"}, Codex ${codex ?? "auto"}, otherwise ${limit} tokens. Auto compact: ${
@@ -397,7 +398,8 @@ export const ru: Strings = {
   tokensThreadsToggle: (open, more) => (open ? "Скрыть" : `Ещё ${more}`),
   tokensWidgetToggle: (open) => (open ? "Свернуть" : "Развернуть"),
   tokensUntitled: "Тред без названия",
-  tokensThreadsFrom: (date) => `Треды считаются по дням с ${date}.`,
+  tokensThreadsFrom: (date) => `Треды считаются по дням с ${date}; до этого тред засчитан целиком, если его последний ход попал в период (≈ — оценка).`,
+  tokensEstimated: "Оценка: включает токены треда до начала подсчёта по дням.",
   tokensSparkTitle: (total) => `За 30 дней: ${total}`,
   settingsSummary: (on, t, i, limit, claude, codex) =>
     `Лимит контекста: Claude Code ${claude ?? "авто"}, Codex ${codex ?? "авто"}, остальные ${limit} токенов. Авто-компакт: ${

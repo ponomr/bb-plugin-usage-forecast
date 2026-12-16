@@ -53,6 +53,12 @@ export interface ThreadEntry {
   seq: number;
   /** `[utcDayStartMs, all]` of the growth counted per day, ascending, the last `THREAD_DAYS` days; empty before 0.4.39. */
   days: Array<[number, number]>;
+  /**
+   * The thread's last turn before `threadDaysSince`, kept from its first turn
+   * after it; the top-threads estimate counts the growth before then in a
+   * period that holds this time. Absent for a thread that had none.
+   */
+  lastBefore?: number;
 }
 
 /** How many UTC days a thread keeps in `days`: enough for a 30-day period in any time zone. */
@@ -188,6 +194,7 @@ function addToBucket<E extends HourEntry | DayEntry>(list: readonly E[], start: 
 export function applyEvents(state: TokenState, thread: ThreadRef, events: readonly TokenEvent[], now: number, maxBytes = TOKEN_VALUE_BYTES): ApplyResult {
   const sorted = [...events].sort((a, b) => a.seq - b.seq);
   const cutoff = now - TOKEN_RETENTION_MS;
+  const daysSince = withOutSince(state, now).threadDaysSince;
   const wasKnown = Object.hasOwn(state.threads, thread.threadId);
   const evicted = state.evictedBefore;
   // A thread created before the last drop may be one that was dropped: its
@@ -214,6 +221,7 @@ export function applyEvents(state: TokenState, thread: ThreadRef, events: readon
       counted = true;
     }
     const days: Array<[number, number]> = entry?.days ?? [];
+    const lastBefore: number | undefined = entry?.lastBefore ?? (entry !== undefined && daysSince !== null && entry.updatedAt < daysSince ? entry.updatedAt : undefined);
     entry = {
       providerId: thread.providerId,
       work: event.work,
@@ -224,6 +232,7 @@ export function applyEvents(state: TokenState, thread: ThreadRef, events: readon
       updatedAt: event.at,
       seq: event.seq,
       days: countsNow && all > 0 ? addThreadDay(days, event.at, all, now) : days,
+      ...(lastBefore === undefined ? {} : { lastBefore }),
     };
     first = false;
   }
@@ -328,18 +337,38 @@ export interface ThreadSum {
   providerId: string;
   all: number;
   updatedAt: number;
+  /** True when `all` holds growth from before the thread days began: an estimate. */
+  estimated: boolean;
+}
+
+/**
+ * The growth of a thread from before `threadDaysSince` that a period from
+ * `from` takes in the estimate: all of it when the thread's last turn before
+ * then is at or after `from`, else none. A thread whose last turn before is
+ * unknown (it turned again before 0.4.42 kept it) counts as recent.
+ */
+function growthBefore(e: ThreadEntry, daysSince: number, from: number): number {
+  const before = e.lastBefore ?? Math.min(e.updatedAt, daysSince);
+  if (before < from) return 0;
+  return Math.max(0, e.sumAll - e.days.reduce((sum, [, a]) => sum + a, 0));
 }
 
 /**
  * The threads with the most tokens since `from` (a UTC day counts when its
  * noon is at or after `from`, as in `sumByBounds`), or over everything the
- * counter saw with `from` null. Most first, ties by the newest.
+ * counter saw with `from` null. A period that starts before the thread days
+ * began adds each thread's earlier growth by `growthBefore`, marked
+ * estimated. Most first, ties by the newest.
  */
-export function topThreads(state: Pick<TokenState, "threads">, from: number | null, limit: number): ThreadSum[] {
+export function topThreads(state: Pick<TokenState, "threads" | "threadDaysSince">, from: number | null, limit: number): ThreadSum[] {
+  const daysSince = state.threadDaysSince;
+  const estimate = from !== null && daysSince !== null && daysSince > from;
   const rows: ThreadSum[] = [];
   for (const [threadId, e] of Object.entries(state.threads)) {
-    const all = from === null ? e.sumAll : e.days.reduce((sum, [day, a]) => (day + DAY_MS / 2 >= from ? sum + a : sum), 0);
-    if (all > 0) rows.push({ threadId, providerId: e.providerId, all, updatedAt: e.updatedAt });
+    const inDays = from === null ? e.sumAll : e.days.reduce((sum, [day, a]) => (day + DAY_MS / 2 >= from ? sum + a : sum), 0);
+    const extra = estimate ? growthBefore(e, daysSince, from) : 0;
+    const all = inDays + extra;
+    if (all > 0) rows.push({ threadId, providerId: e.providerId, all, updatedAt: e.updatedAt, estimated: extra > 0 });
   }
   return rows.sort((a, b) => b.all - a.all || b.updatedAt - a.updatedAt).slice(0, limit);
 }

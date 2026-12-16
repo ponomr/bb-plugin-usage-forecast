@@ -337,6 +337,7 @@ describe("thread days and top threads", () => {
       days,
     });
     const state = {
+      threadDaysSince: 0,
       threads: {
         a: entry("claude-code", 1_000, at(5), [[DAY - DAY_MS, 900], [DAY, 100]]),
         b: entry("codex", 300, at(6), [[DAY, 300]]),
@@ -347,10 +348,63 @@ describe("thread days and top threads", () => {
     expect(topThreads(state, null, 10).map((t) => [t.threadId, t.all])).toEqual([["a", 1_000], ["b", 300], ["c", 300], ["d", 50]]);
     // From local midnight at UTC+4 (20:00 UTC the day before): yesterday's noon is before it.
     expect(topThreads(state, DAY - 4 * HOUR_MS, 2)).toEqual([
-      { threadId: "b", providerId: "codex", all: 300, updatedAt: at(6) },
-      { threadId: "c", providerId: "codex", all: 300, updatedAt: at(4) },
+      { threadId: "b", providerId: "codex", all: 300, updatedAt: at(6), estimated: false },
+      { threadId: "c", providerId: "codex", all: 300, updatedAt: at(4), estimated: false },
     ]);
     expect(topThreads(state, DAY - DAY_MS, 10).map((t) => [t.threadId, t.all])).toEqual([["a", 1_000], ["b", 300], ["c", 300]]);
+  });
+
+  it("topThreads estimate: a period from before the thread days adds the earlier growth of threads whose last turn before falls in it", () => {
+    const since = at(17);
+    const entry = (sumAll: number, updatedAt: number, days: Array<[number, number]>, lastBefore?: number): ThreadEntry => ({
+      providerId: "claude-code",
+      work: 0,
+      all: 0,
+      out: 0,
+      sumWork: 0,
+      sumAll,
+      updatedAt,
+      seq: 1,
+      days,
+      ...(lastBefore === undefined ? {} : { lastBefore }),
+    });
+    const state = {
+      threadDaysSince: since,
+      threads: {
+        // Last turn before at 03:00, then 100 counted by day.
+        recent: entry(1_100, at(18), [[DAY, 100]], at(3)),
+        // Untouched since the upgrade: its last turn is its updatedAt, 10 days back.
+        old: entry(5_000, DAY - 10 * DAY_MS, []),
+        // Turned after the upgrade before lastBefore was kept: counted as recent.
+        unknown: entry(400, at(18), [[DAY, 50]]),
+        fresh: entry(70, at(19), [[DAY, 70]]),
+      },
+    };
+    const today = DAY - 4 * HOUR_MS;
+    expect(topThreads(state, today, 10).map((t) => [t.threadId, t.all, t.estimated])).toEqual([
+      ["recent", 1_100, true],
+      ["unknown", 400, true],
+      ["fresh", 70, false],
+    ]);
+    expect(topThreads(state, DAY - 30 * DAY_MS, 10).map((t) => [t.threadId, t.all])).toEqual([
+      ["old", 5_000],
+      ["recent", 1_100],
+      ["unknown", 400],
+      ["fresh", 70],
+    ]);
+    // From the thread days on, nothing is estimated.
+    expect(topThreads(state, at(20), 10).every((t) => !t.estimated)).toBe(true);
+  });
+
+  it("lastBefore: the first turn after the thread days began keeps the one before", () => {
+    const before = applyEvents(emptyTokenState(), ref(), [ev(1, 100, at(2))], at(2)).state;
+    const upgraded: TokenState = { ...before, threadDaysSince: at(5) };
+    const after = applyEvents(upgraded, ref(), [ev(2, 150, at(6))], at(6)).state;
+    expect(after.threads.thr_a!.lastBefore).toBe(at(2));
+    const later = applyEvents(after, ref(), [ev(3, 180, at(8))], at(8)).state;
+    expect(later.threads.thr_a!.lastBefore).toBe(at(2));
+    // A thread first seen after the thread days began has none.
+    expect(applyEvents(upgraded, ref("thr_b"), [ev(1, 10, at(6))], at(6)).state.threads.thr_b!.lastBefore).toBeUndefined();
   });
 
   it("threadDaysSince: 0 with no buckets, else the next hour; set for an older state with outSince", () => {

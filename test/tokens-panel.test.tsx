@@ -89,9 +89,9 @@ describe("home Tokens widget, weekly limit and top threads", () => {
   const withWeekly = snapshot([], { hosts: [host("server", [provider("claude-code", [weekly(40)]), provider("codex", [weekly(1)])])] });
   const threads: TokenThreads = {
     threads: [
-      { threadId: "thr_big", providerId: "claude-code", title: "Fix the band", all: 2_000_000, updatedAt: 2 },
-      { threadId: "thr_hidden", providerId: "omp", title: "Hidden one", all: 1_500_000, updatedAt: 3 },
-      { threadId: "thr_x", providerId: "codex", title: null, all: 1_000_000, updatedAt: 1 },
+      { threadId: "thr_big", providerId: "claude-code", title: "Fix the band", all: 2_000_000, updatedAt: 2, estimated: false },
+      { threadId: "thr_hidden", providerId: "omp", title: "Hidden one", all: 1_500_000, updatedAt: 3, estimated: false },
+      { threadId: "thr_x", providerId: "codex", title: null, all: 1_000_000, updatedAt: 1, estimated: true },
     ],
     daysSince: 0,
   };
@@ -126,7 +126,7 @@ describe("home Tokens widget, weekly limit and top threads", () => {
     expect(Array.from(rows).map((r) => r.getAttribute("data-thread"))).toEqual(["thr_big", "thr_x"]);
     // 4M is the total for all time.
     expect(rows[0]!.textContent).toBe("Fix the band2M50%");
-    expect(rows[1]!.textContent).toContain("Untitled thread");
+    expect(rows[1]!.textContent).toBe("Untitled thread≈1M≈25%");
     expect(callsTo(b, "tokenThreads").at(-1)!.input).toEqual({ from: null, limit: 20 });
     const link = within(list).getByRole("link", { name: "Fix the band" });
     expect(link.getAttribute("href")).toBe("/threads/thr_big");
@@ -162,6 +162,7 @@ describe("home Tokens widget, weekly limit and top threads", () => {
         title: `Thread ${i}`,
         all: 1_000_000 - i * 1_000,
         updatedAt: i,
+        estimated: false,
       })),
       daysSince: 0,
     };

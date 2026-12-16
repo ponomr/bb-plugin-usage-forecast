@@ -383,8 +383,13 @@ function TopThreads({
           >
             {t.title ?? s.tokensUntitled}
           </a>
-          <span className="shrink-0">{fmt(s, t.all)}</span>
-          <span className="w-10 shrink-0 text-right text-muted-foreground">{total > 0 ? `${Math.round((t.all / total) * 100)}%` : ""}</span>
+          <span className="shrink-0" title={t.estimated ? s.tokensEstimated : undefined}>
+            {t.estimated ? "≈" : ""}
+            {fmt(s, t.all)}
+          </span>
+          <span className="w-12 shrink-0 text-right text-muted-foreground">
+            {total > 0 ? `${t.estimated ? "≈" : ""}${Math.min(100, Math.round((t.all / total) * 100))}%` : ""}
+          </span>
         </div>
       ))}
       {more > 0 ? (
