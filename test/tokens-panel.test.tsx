@@ -5,8 +5,9 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it } from "vitest";
 import { HomeTokens } from "../src/app/home-tokens";
 import { dayBounds } from "../src/app/tokens-model";
-import type { TokenDays, TokenDaysInput } from "../src/shared/contract";
-import { backend, host, provider, render, snapshot } from "./app-fixtures";
+import type { TokenDays, TokenDaysInput, TokenThreads } from "../src/shared/contract";
+import { DAY_MS } from "../src/shared/windows";
+import { backend, callsTo, host, provider, render, snapshot, win } from "./app-fixtures";
 
 afterEach(() => cleanup());
 
@@ -77,5 +78,78 @@ describe("home Tokens widget", () => {
     await waitFor(() => expect(screen.getByTestId("home-tokens")).toBeTruthy());
     expect((screen.getByTestId("host-section") as HTMLElement).hidden).toBe(false);
     await waitFor(() => expect(screen.getByTestId("tokens-panel").textContent).toContain("No token data yet."));
+  });
+});
+
+describe("home Tokens widget, weekly limit and top threads", () => {
+  const WEEK = 7 * DAY_MS;
+  const resetsAt = Date.now() + 2 * DAY_MS;
+  const weekly = (used: number) => win("Weekly limit", used, { durationMs: WEEK, resetsAt });
+  const withWeekly = snapshot([], { hosts: [host("server", [provider("claude-code", [weekly(40)]), provider("codex", [weekly(1)])])] });
+  const threads: TokenThreads = {
+    threads: [
+      { threadId: "thr_big", providerId: "claude-code", title: "Fix the band", all: 2_000_000, updatedAt: 2 },
+      { threadId: "thr_hidden", providerId: "omp", title: "Hidden one", all: 1_500_000, updatedAt: 3 },
+      { threadId: "thr_x", providerId: "codex", title: null, all: 1_000_000, updatedAt: 1 },
+    ],
+    daysSince: 0,
+  };
+
+  it("shows tokens per percent of each weekly window, asked from the window's start", async () => {
+    const b = backend({
+      snapshot: withWeekly,
+      tokenDays: async (input) => answer(input),
+      tokenMarks: async ({ marks }) => ({
+        providers: [{ providerId: "claude-code", sums: marks.map(() => 1_000_000_000) }],
+        since: 0,
+        backfillDone: true,
+      }),
+    });
+    render(HostSection, {}, b);
+    const block = await screen.findByTestId("per-percent");
+    // Codex used 1 %: too coarse, no line.
+    const lines = block.querySelectorAll("[data-provider]");
+    expect(Array.from(lines).map((l) => l.getAttribute("data-provider"))).toEqual(["claude-code"]);
+    expect(lines[0]!.textContent).toContain("1% ≈ 25M · 60% left ≈ 1.5B");
+    expect(lines[0]!.getAttribute("title")).toContain("1B");
+    expect(callsTo(b, "tokenMarks")[0]!.input).toEqual({ marks: [resetsAt - WEEK, resetsAt - WEEK] });
+  });
+
+  it("lists the period's top threads with their share, hidden providers left out; a click opens the thread", async () => {
+    const b = backend({ snapshot: limits, tokenDays: async (input) => answer(input), tokenThreads: async () => threads });
+    render(HostSection, {}, b, { settings: { hiddenProviders: "omp" } });
+    // The period is kept across renders; start from all time.
+    fireEvent.click(await screen.findByRole("radio", { name: "All time" }));
+    const list = await screen.findByTestId("top-threads");
+    const rows = list.querySelectorAll("[data-thread]");
+    expect(Array.from(rows).map((r) => r.getAttribute("data-thread"))).toEqual(["thr_big", "thr_x"]);
+    // 4M is the total for all time.
+    expect(rows[0]!.textContent).toBe("Fix the band2M50%");
+    expect(rows[1]!.textContent).toContain("Untitled thread");
+    expect(callsTo(b, "tokenThreads").at(-1)!.input).toEqual({ from: null, limit: 10 });
+    const link = within(list).getByRole("link", { name: "Fix the band" });
+    expect(link.getAttribute("href")).toBe("/threads/thr_big");
+    const seen: string[] = [];
+    const onPop = () => seen.push(window.location.pathname);
+    window.addEventListener("popstate", onPop);
+    fireEvent.click(link);
+    window.removeEventListener("popstate", onPop);
+    expect(seen).toEqual(["/threads/thr_big"]);
+  });
+
+  it("a period that starts before threads were counted by day says from when", async () => {
+    const b = backend({
+      snapshot: limits,
+      tokenDays: async (input) => answer(input),
+      tokenThreads: async () => ({ ...threads, daysSince: Date.now() }),
+    });
+    render(HostSection, {}, b);
+    fireEvent.click(await screen.findByRole("radio", { name: "All time" }));
+    await screen.findByTestId("top-threads");
+    expect(screen.getByTestId("top-threads").textContent).not.toContain("counted by day");
+    fireEvent.click(screen.getByRole("radio", { name: "7d" }));
+    await waitFor(() => expect(screen.getByTestId("top-threads").textContent).toContain("Threads are counted by day from"));
+    const from = (callsTo(b, "tokenThreads").at(-1)!.input as { from: number }).from;
+    expect(from).toBeGreaterThan(Date.now() - 8 * DAY_MS);
   });
 });

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { Tokens } from "../src/shared/contract";
+import type { TokenDaysInput, Tokens } from "../src/shared/contract";
 import { worstProvider } from "../src/app/model";
 import { backend, callsTo, forecastOf, provider, render, snapshot, T, threadState, win } from "./app-fixtures";
 import { Banner, twoProviders, findWindow, providerBlock } from "./banner-fixtures";
@@ -232,6 +232,33 @@ describe("band, token line (UF-12)", () => {
     render(Banner, {}, backend({ tokens: counted }), { settings: { language: "ru" } });
     await expand("Подробнее");
     expect((await screen.findByTestId("tokens-line")).textContent).toBe("Токены: тред 86 тыс. · сегодня 310 тыс. · месяц 4,2 млн");
+  });
+
+  it("draws the provider's last 30 days next to the line, today last", async () => {
+    const tokenDays = async ({ bounds }: TokenDaysInput) => {
+      const n = bounds.length - 1;
+      const days = Array.from({ length: n }, (_, i): [number, number, number] => [0, i === n - 1 ? 2_000 : i === n - 3 ? 1_000 : 0, 0]);
+      return { providers: [{ providerId: "claude-code", days, before: { work: 0, all: 0, out: 0 } }], outSince: 0, since: bounds[0]!, backfillDone: true };
+    };
+    render(Banner, {}, backend({ tokens: counted, tokenDays }));
+    await expand();
+    const spark = await screen.findByTestId("token-spark");
+    expect(spark.getAttribute("aria-label")).toBe("Last 30 days: 3k");
+    const bars = Array.from(spark.querySelectorAll("rect")).map((r) => Number(r.getAttribute("height")));
+    expect(bars).toHaveLength(30);
+    expect(bars.at(-1)).toBe(12);
+    expect(bars.at(-3)).toBe(6);
+    expect(bars[0]).toBe(1);
+  });
+
+  it("has no chart while the provider counted nothing in 30 days", async () => {
+    const b = backend({ tokens: counted });
+    render(Banner, {}, b);
+    await expand();
+    await screen.findByTestId("tokens-line");
+    await waitFor(() => expect(callsTo(b, "tokenDays").length).toBeGreaterThan(0));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByTestId("token-spark")).toBeNull();
   });
 
   it("without the thread's own total shows today and month only", async () => {

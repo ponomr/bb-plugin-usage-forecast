@@ -10,6 +10,8 @@ import {
   localPeriodStarts,
   sumSince,
   threadsValue,
+  THREAD_DAYS,
+  topThreads,
   TOKEN_RETENTION_MS,
   tokenEventFromRow,
   tokenTotals,
@@ -171,7 +173,7 @@ describe("trims (R6)", () => {
     const threads: Record<string, ThreadEntry> = {};
     for (let i = 0; i < 500; i++) {
       const updatedAt = i < 100 ? NOW - TOKEN_RETENTION_MS - (i + 1) * HOUR_MS : NOW - i * MIN_MS;
-      threads[`thr_${i}`] = { providerId: "claude-code", work: 1, all: 2, out: 0, sumWork: 1, sumAll: 2, updatedAt, seq: i };
+      threads[`thr_${i}`] = { providerId: "claude-code", work: 1, all: 2, out: 0, sumWork: 1, sumAll: 2, updatedAt, seq: i, days: [] };
     }
     const state = trimTokenState({ ...emptyTokenState(), hours: { "claude-code": hours }, threads }, NOW);
     const kept = state.hours["claude-code"]!;
@@ -210,7 +212,7 @@ describe("trims (R6)", () => {
     const state: TokenState = {
       ...emptyTokenState(),
       evictedBefore: at(12),
-      threads: { thr_a: { providerId: "codex", work: 1, all: 1, out: 0, sumWork: 1, sumAll: 1, updatedAt: NOW - TOKEN_RETENTION_MS - DAY_MS, seq: 1 } },
+      threads: { thr_a: { providerId: "codex", work: 1, all: 1, out: 0, sumWork: 1, sumAll: 1, updatedAt: NOW - TOKEN_RETENTION_MS - DAY_MS, seq: 1, days: [] } },
     };
     expect(trimTokenState(state, NOW).evictedBefore).toBe(at(12));
   });
@@ -279,7 +281,7 @@ describe("output tokens", () => {
     const old: TokenState = {
       ...emptyTokenState(),
       outSince: at(9),
-      threads: { thr_a: { providerId: "claude-code", work: 100, all: 100, out: null, sumWork: 100, sumAll: 100, updatedAt: at(8), seq: 1 } },
+      threads: { thr_a: { providerId: "claude-code", work: 100, all: 100, out: null, sumWork: 100, sumAll: 100, updatedAt: at(8), seq: 1, days: [] } },
     };
     const next = applyEvents(old, ref(), [ev(2, 300, at(10), 300, 20)], NOW).state;
     expect(hoursOf(next)).toEqual([[at(10), 200, 200, 0]]);
@@ -292,6 +294,72 @@ describe("output tokens", () => {
     expect(withOutSince(counted, at(10, 30)).outSince).toBe(at(11));
     expect(withOutSince({ ...counted, outSince: at(3) }, at(10, 30)).outSince).toBe(at(3));
     expect(applyEvents(counted, ref(), [ev(1, 5, at(10))], NOW).state.outSince).toBe(hourOf(NOW) + HOUR_MS);
+  });
+});
+
+describe("thread days and top threads", () => {
+  it("adds counted growth to the thread's UTC day and keeps the last 32 days", () => {
+    const old = DAY - 40 * DAY_MS;
+    let state = applyEvents(emptyTokenState(), ref("thr_a", "claude-code", null), [ev(1, 100, at(1))], NOW).state;
+    state = applyEvents(state, ref("thr_a", "claude-code", null), [ev(2, 150, at(2)), ev(3, 400, at(26))], at(27)).state;
+    expect(state.threads.thr_a!.days).toEqual([
+      [DAY, 150],
+      [DAY + DAY_MS, 250],
+    ]);
+    // A day older than the kept ones is dropped on the next growth.
+    const stale: TokenState = { ...state, threads: { thr_a: { ...state.threads.thr_a!, days: [[old, 7], ...state.threads.thr_a!.days] } } };
+    const next = applyEvents(stale, ref("thr_a", "claude-code", null), [ev(4, 500, at(28))], at(28)).state;
+    expect(next.threads.thr_a!.days).toEqual([
+      [DAY, 150],
+      [DAY + DAY_MS, 350],
+    ]);
+    expect(DAY + DAY_MS - (THREAD_DAYS - 1) * DAY_MS).toBeGreaterThan(old);
+  });
+
+  it("a first event that is only a baseline adds no day, and neither does an unchanged total", () => {
+    const dropped: TokenState = { ...emptyTokenState(), evictedBefore: at(5) };
+    const base = applyEvents(dropped, ref("thr_a", "claude-code", null), [ev(1, 100, at(4))], NOW).state;
+    expect(base.threads.thr_a!.days).toEqual([]);
+    const same = applyEvents(base, ref("thr_a", "claude-code", null), [ev(2, 100, at(6))], NOW).state;
+    expect(same.threads.thr_a!.days).toEqual([]);
+  });
+
+  it("topThreads: by period days (a day counts by its noon) or by the whole sum, most first, ties newest first", () => {
+    const entry = (providerId: string, sumAll: number, updatedAt: number, days: Array<[number, number]>): ThreadEntry => ({
+      providerId,
+      work: 0,
+      all: 0,
+      out: 0,
+      sumWork: 0,
+      sumAll,
+      updatedAt,
+      seq: 1,
+      days,
+    });
+    const state = {
+      threads: {
+        a: entry("claude-code", 1_000, at(5), [[DAY - DAY_MS, 900], [DAY, 100]]),
+        b: entry("codex", 300, at(6), [[DAY, 300]]),
+        c: entry("codex", 300, at(4), [[DAY, 300]]),
+        d: entry("codex", 50, at(3), []),
+      },
+    };
+    expect(topThreads(state, null, 10).map((t) => [t.threadId, t.all])).toEqual([["a", 1_000], ["b", 300], ["c", 300], ["d", 50]]);
+    // From local midnight at UTC+4 (20:00 UTC the day before): yesterday's noon is before it.
+    expect(topThreads(state, DAY - 4 * HOUR_MS, 2)).toEqual([
+      { threadId: "b", providerId: "codex", all: 300, updatedAt: at(6) },
+      { threadId: "c", providerId: "codex", all: 300, updatedAt: at(4) },
+    ]);
+    expect(topThreads(state, DAY - DAY_MS, 10).map((t) => [t.threadId, t.all])).toEqual([["a", 1_000], ["b", 300], ["c", 300]]);
+  });
+
+  it("threadDaysSince: 0 with no buckets, else the next hour; set for an older state with outSince", () => {
+    expect(withOutSince(emptyTokenState(), at(10, 30)).threadDaysSince).toBe(0);
+    const counted: TokenState = { ...emptyTokenState(), hours: { codex: [[at(9), 1, 1, 0]] }, outSince: at(3) };
+    const next = withOutSince(counted, at(10, 30));
+    expect([next.outSince, next.threadDaysSince]).toEqual([at(3), at(11)]);
+    expect(withOutSince(next, at(15))).toBe(next);
+    expect(threadsValue(next).threadDaysSince).toBe(at(11));
   });
 });
 

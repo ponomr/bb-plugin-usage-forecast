@@ -4,6 +4,23 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.39 — 2026-12-16
+
+### Added
+
+- **Tokens per percent of the weekly limit.** The home Tokens widget shows,
+  per provider, how many tokens 1 % of the current weekly window took and
+  what the rest is worth: «1% ≈ 25M · 61% left ≈ 1.5B». An estimate from BB
+  threads only; it needs 3 % used and a window that began after the counts
+  start, and is left out for a provider signed in to different accounts on
+  different hosts. New RPC `tokenMarks`.
+- **Top threads.** The widget lists the period's five threads with the most
+  tokens, each a link to the thread, with its share of the period. Each
+  thread now keeps its last 32 UTC days; the shorter periods fill up from
+  the upgrade, «All» is complete at once. New RPC `tokenThreads`.
+- **30-day chart in the band.** The expanded band draws the thread's
+  provider's last 30 days next to the tokens line, in the provider's colour.
+
 ## 0.4.38 — 2026-12-16
 
 ### Changed

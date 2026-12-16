@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { cachedPercent, dayBounds, HEAT_WEEKS, periodSums, plansByProvider, tokensModel } from "../src/app/tokens-model";
+import {
+  cachedPercent,
+  dayBounds,
+  HEAT_WEEKS,
+  lastDays,
+  perPercent,
+  periodFrom,
+  periodSums,
+  plansByProvider,
+  tokensModel,
+  weeklyWindows,
+} from "../src/app/tokens-model";
 import type { TokenDays } from "../src/shared/contract";
-import { host, provider, snapshot } from "./app-fixtures";
+import { DAY_MS, HOUR_MS } from "../src/shared/windows";
+import { host, provider, snapshot, win } from "./app-fixtures";
 
 // Wednesday 16 Dec 2026, 15:00 local.
 const NOW = new Date(2026, 11, 16, 15).getTime();
@@ -81,5 +93,74 @@ describe("tokensModel", () => {
     expect(m.cells[0]).toMatchObject({ all: 0, level: 0, noData: true });
     expect(m.cells.at(-2)).toMatchObject({ all: 0, level: 0, noData: false });
     expect(m.legend).toEqual(["claude-code"]);
+  });
+});
+
+describe("weekly limit: tokens per percent", () => {
+  const WEEK = 7 * DAY_MS;
+  const resetsAt = NOW + 2 * DAY_MS;
+  const weekly = (used: number, over = {}) => win("Weekly limit", used, { durationMs: WEEK, resetsAt, ...over });
+  const session = win("Current session", 50, { resetsAt: NOW + HOUR_MS });
+  const fable = win("Fable", 80, { durationMs: WEEK, resetsAt, model: "fable" });
+
+  it("takes each provider's weekly window without a model; a second account, a failed answer or a hidden provider gives none", () => {
+    const snap = snapshot([], {
+      hosts: [
+        host("server", [provider("claude-code", [session, fable, weekly(40)]), provider("codex", [weekly(20)])]),
+        // The laptop's Codex is another account: Codex is left out. Its Claude Code shares the server's account.
+        host("mac", [provider("codex", [weekly(70)]), provider("claude-code", [weekly(40)], { sharedWith: ["server"] })]),
+      ],
+    });
+    expect(weeklyWindows(snap, [], NOW)).toEqual([{ providerId: "claude-code", start: resetsAt - WEEK, usedPercent: 40 }]);
+    expect(weeklyWindows(snap, ["claude-code"], NOW)).toEqual([]);
+    // The laptop's Codex not answering ok leaves the server's.
+    const failed = snapshot([], {
+      hosts: [host("server", [provider("codex", [weekly(20)])]), host("mac", [provider("codex", [], { status: "error" })])],
+    });
+    expect(weeklyWindows(failed, [], NOW)).toEqual([{ providerId: "codex", start: resetsAt - WEEK, usedPercent: 20 }]);
+    // A window already past its reset is stale.
+    expect(weeklyWindows(snapshot([provider("codex", [weekly(20, { resetsAt: NOW - 1 })])]), [], NOW)).toEqual([]);
+    expect(weeklyWindows(undefined, [], NOW)).toEqual([]);
+  });
+
+  it("divides the window's tokens by its used share; skips a window older than the counts, under 3 % or without tokens", () => {
+    const start = NOW - 5 * DAY_MS;
+    const windows = [
+      { providerId: "claude-code", start, usedPercent: 40 },
+      { providerId: "codex", start, usedPercent: 2 },
+      { providerId: "omp", start, usedPercent: 10 },
+      { providerId: "grok", start: NOW - 9 * DAY_MS, usedPercent: 50 },
+    ];
+    const marks = {
+      providers: [
+        { providerId: "claude-code", sums: [1_000_000_000, 0, 0, 0] },
+        { providerId: "codex", sums: [0, 5_000, 0, 0] },
+      ],
+      since: NOW - 8 * DAY_MS,
+      backfillDone: true,
+    };
+    expect(perPercent(windows, marks)).toEqual([
+      { providerId: "claude-code", tokens: 1_000_000_000, usedPercent: 40, perPercent: 25_000_000, leftPercent: 60, leftTokens: 1_500_000_000, start },
+    ]);
+    expect(perPercent(windows, { ...marks, backfillDone: false })).toEqual([]);
+    expect(perPercent(windows, undefined)).toEqual([]);
+  });
+});
+
+describe("periodFrom and lastDays", () => {
+  it("a period starts at its first local midnight; all has no start", () => {
+    const bounds = dayBounds(NOW);
+    expect(periodFrom(bounds, "all")).toBeNull();
+    expect(periodFrom(bounds, "today")).toBe(new Date(2026, 11, 16).getTime());
+    expect(periodFrom(bounds, "d7")).toBe(new Date(2026, 11, 10).getTime());
+  });
+
+  it("the last 30 days of a provider, padded with zeros in front", () => {
+    const days = lastDays(data(), "claude-code", 30);
+    expect(days).toHaveLength(30);
+    expect(days.at(-1)).toBe(100);
+    expect(days.at(-10)).toBe(400);
+    expect(lastDays(data({}, 3), "codex", 5)).toEqual([0, 0, 0, 0, 60]);
+    expect(lastDays(undefined, "codex", 2)).toEqual([0, 0]);
   });
 });

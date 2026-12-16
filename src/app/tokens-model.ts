@@ -2,9 +2,11 @@
 // `tokenDays` RPC, period sums, the agent rows and the heatmap cells. Pure:
 // no SDK and no React, so tests drive it with fixed clocks.
 
-import type { LimitsSnapshot, TokenDays } from "../shared/contract";
+import { accountGroups } from "../shared/accounts";
+import type { LimitsSnapshot, ProviderLimits, TokenDays, TokenMarks } from "../shared/contract";
 import { planText } from "../shared/plan";
 import type { TokenSums } from "../shared/tokens";
+import { DAY_MS } from "../shared/windows";
 
 export const TOKEN_PERIODS = ["all", "d30", "d7", "today"] as const;
 export type TokenPeriod = (typeof TOKEN_PERIODS)[number];
@@ -166,4 +168,79 @@ function heatCells(providers: readonly ProviderDays[], bounds: readonly number[]
     const noData = since === null || bounds[i + 1]! <= since;
     return { start: bounds[i]!, all, top, topShare: all > 0 ? topAll / all : 0, level, noData: noData && all <= 0 };
   });
+}
+
+/** The local start of a period, or null for `all` (everything the counter saw). */
+export function periodFrom(bounds: readonly number[], period: TokenPeriod): number | null {
+  if (period === "all") return null;
+  return bounds[Math.max(0, bounds.length - 1 - PERIOD_DAYS[period])]!;
+}
+
+const WEEK_MS = 7 * DAY_MS;
+/** Below this used share a whole-percent reading is too coarse for tokens per percent. */
+const MIN_USED_PERCENT = 3;
+
+/** A provider's current weekly window, when one account holds it. */
+export interface WeeklyWindow {
+  providerId: string;
+  /** When the window began: its reset minus a week. */
+  start: number;
+  usedPercent: number;
+}
+
+/**
+ * Per provider, the current weekly window (no model tag) of the hosts that
+ * answered `ok`. Tokens are counted per provider across every host, so a
+ * provider signed in to two different accounts gets none: the sum would mix
+ * them. Hidden providers are left out.
+ */
+export function weeklyWindows(snapshot: LimitsSnapshot | undefined, hidden: readonly string[], now: number): WeeklyWindow[] {
+  const hosts = snapshot?.hosts ?? [];
+  const weekly = (p: ProviderLimits) =>
+    p.status === "ok" ? p.windows.find((w) => w.durationMs === WEEK_MS && w.model === null && w.resetsAt !== null && w.resetsAt > now) : undefined;
+  const found = new Map<string, WeeklyWindow[]>();
+  for (const { providerId, members } of accountGroups(hosts)) {
+    if (hidden.includes(providerId)) continue;
+    const w = members.map((i) => hosts[i]!.providers.find((p) => p.providerId === providerId)).map((p) => (p === undefined ? undefined : weekly(p))).find((x) => x !== undefined);
+    if (w === undefined) continue;
+    found.set(providerId, [...(found.get(providerId) ?? []), { providerId, start: w.resetsAt! - WEEK_MS, usedPercent: w.usedPercent }]);
+  }
+  return [...found.values()].filter((list) => list.length === 1).map((list) => list[0]!);
+}
+
+/** Tokens per percent of a weekly window and what is left of it in tokens. */
+export interface PerPercent {
+  providerId: string;
+  tokens: number;
+  usedPercent: number;
+  perPercent: number;
+  leftPercent: number;
+  leftTokens: number;
+  start: number;
+}
+
+/**
+ * Joins the weekly windows with `tokenMarks` (asked with each window's
+ * `start` in order). A window that began before the counted history, or
+ * one used below 3 %, or one without tokens, gives nothing.
+ */
+export function perPercent(windows: readonly WeeklyWindow[], marks: TokenMarks | undefined): PerPercent[] {
+  if (marks === undefined || !marks.backfillDone || marks.since === null) return [];
+  const rows: PerPercent[] = [];
+  windows.forEach((w, i) => {
+    if (w.start < marks.since! || w.usedPercent < MIN_USED_PERCENT) return;
+    const tokens = marks.providers.find((p) => p.providerId === w.providerId)?.sums[i] ?? 0;
+    if (tokens <= 0) return;
+    const per = tokens / w.usedPercent;
+    const leftPercent = Math.max(0, 100 - w.usedPercent);
+    rows.push({ providerId: w.providerId, tokens, usedPercent: w.usedPercent, perPercent: per, leftPercent, leftTokens: per * leftPercent, start: w.start });
+  });
+  return rows;
+}
+
+/** The last `n` days of a provider, oldest first: the band's chart. */
+export function lastDays(data: TokenDays | undefined, providerId: string, n = 30): number[] {
+  const days = data?.providers.find((p) => p.providerId === providerId)?.days ?? [];
+  const tail = days.slice(Math.max(0, days.length - n)).map((d) => d[1]);
+  return [...Array<number>(Math.max(0, n - tail.length)).fill(0), ...tail];
 }

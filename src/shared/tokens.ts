@@ -51,7 +51,12 @@ export interface ThreadEntry {
   updatedAt: number;
   /** Sequence number of that event; events at or below it are skipped. */
   seq: number;
+  /** `[utcDayStartMs, all]` of the growth counted per day, ascending, the last `THREAD_DAYS` days; empty before 0.4.39. */
+  days: Array<[number, number]>;
 }
+
+/** How many UTC days a thread keeps in `days`: enough for a 30-day period in any time zone. */
+export const THREAD_DAYS = 32;
 
 interface BackfillState {
   done: boolean;
@@ -73,6 +78,8 @@ export interface TokenState {
   outSince: number | null;
   /** True once the threads that ended before the buckets begin were counted into days (`addOldThread`). */
   oldThreadsDone: boolean;
+  /** Threads' `days` hold their growth in full from this time on; 0 when they always did, null until the counter decides. */
+  threadDaysSince: number | null;
 }
 
 export function emptyTokenState(): TokenState {
@@ -84,18 +91,29 @@ export function emptyTokenState(): TokenState {
     evictedBefore: null,
     outSince: null,
     oldThreadsDone: false,
+    threadDaysSince: null,
   };
 }
 
 /**
- * Sets `outSince` when it is still null: 0 for a state with no buckets (every
- * count will hold output), else the next hour, so a bucket that may hold
- * counts from before the upgrade is never taken as complete.
+ * Sets `outSince` and `threadDaysSince` where still null: 0 for a state with
+ * no buckets (every count will hold them), else the next hour, so a bucket
+ * that may hold counts from before the upgrade is never taken as complete.
  */
 export function withOutSince(state: TokenState, now: number): TokenState {
-  if (state.outSince !== null) return state;
+  if (state.outSince !== null && state.threadDaysSince !== null) return state;
   const empty = Object.keys(state.hours).length === 0 && Object.keys(state.days).length === 0;
-  return { ...state, outSince: empty ? 0 : hourStart(now) + HOUR_MS };
+  const from = empty ? 0 : hourStart(now) + HOUR_MS;
+  return { ...state, outSince: state.outSince ?? from, threadDaysSince: state.threadDaysSince ?? from };
+}
+
+/** Adds `all` to the thread's day of `at` and keeps the days of the last `THREAD_DAYS` up to `now`. */
+function addThreadDay(days: readonly [number, number][], at: number, all: number, now: number): Array<[number, number]> {
+  const day = dayStart(at);
+  const oldest = dayStart(now) - (THREAD_DAYS - 1) * DAY_MS;
+  const next = days.filter(([d]) => d >= oldest).map(([d, a]): [number, number] => [d, d === day ? a + all : a]);
+  if (day >= oldest && !next.some(([d]) => d === day)) next.push([day, all]);
+  return next.sort((a, b) => a[0] - b[0]);
 }
 
 /** One token-usage event reduced to what the counter needs. */
@@ -190,10 +208,12 @@ export function applyEvents(state: TokenState, thread: ThreadRef, events: readon
     const out: number = restarted ? event.out : base.out === null ? 0 : Math.max(0, event.out - base.out);
     const baselineOnly =
       event.at <= cutoff || (!wasKnown && evicted !== null && event.at <= evicted) || (first && mayBeDropped);
-    if (!baselineOnly && (work > 0 || all > 0)) {
+    const countsNow = !baselineOnly && (work > 0 || all > 0);
+    if (countsNow) {
       providerHours = addToBucket(providerHours, hourStart(event.at), work, all, out);
       counted = true;
     }
+    const days: Array<[number, number]> = entry?.days ?? [];
     entry = {
       providerId: thread.providerId,
       work: event.work,
@@ -203,6 +223,7 @@ export function applyEvents(state: TokenState, thread: ThreadRef, events: readon
       sumAll: (entry?.sumAll ?? 0) + all,
       updatedAt: event.at,
       seq: event.seq,
+      days: countsNow && all > 0 ? addThreadDay(days, event.at, all, now) : days,
     };
     first = false;
   }
@@ -297,7 +318,30 @@ export function threadsValue(state: TokenState) {
     evictedBefore: state.evictedBefore,
     outSince: state.outSince,
     oldThreadsDone: state.oldThreadsDone,
+    threadDaysSince: state.threadDaysSince,
   };
+}
+
+/** A thread's tokens over a period, for the most-tokens list. */
+export interface ThreadSum {
+  threadId: string;
+  providerId: string;
+  all: number;
+  updatedAt: number;
+}
+
+/**
+ * The threads with the most tokens since `from` (a UTC day counts when its
+ * noon is at or after `from`, as in `sumByBounds`), or over everything the
+ * counter saw with `from` null. Most first, ties by the newest.
+ */
+export function topThreads(state: Pick<TokenState, "threads">, from: number | null, limit: number): ThreadSum[] {
+  const rows: ThreadSum[] = [];
+  for (const [threadId, e] of Object.entries(state.threads)) {
+    const all = from === null ? e.sumAll : e.days.reduce((sum, [day, a]) => (day + DAY_MS / 2 >= from ? sum + a : sum), 0);
+    if (all > 0) rows.push({ threadId, providerId: e.providerId, all, updatedAt: e.updatedAt });
+  }
+  return rows.sort((a, b) => b.all - a.all || b.updatedAt - a.updatedAt).slice(0, limit);
 }
 
 /** The start of the earliest bucket, hour or day; null with none. */

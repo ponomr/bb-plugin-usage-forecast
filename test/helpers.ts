@@ -83,6 +83,8 @@ export class FakeThreads implements ThreadsSdk {
   compactCalls: string[] = [];
   contextCalls: string[] = [];
   compactError: Error | null = null;
+  /** Extra fields of `get`, e.g. `title` and `titleFallback`. */
+  extras = new Map<string, Record<string, unknown>>();
   /** Runs inside `get`, e.g. to flip the status between two reads. */
   onGet: ((threadId: string, call: number) => void) | null = null;
   private getCalls = new Map<string, number>();
@@ -104,6 +106,7 @@ export class FakeThreads implements ThreadsSdk {
       status: this.status.get(threadId) ?? "idle",
       environmentId: this.environments.get(threadId) ?? null,
       createdAt: this.createdAt.get(threadId) ?? NOW - 24 * HOUR_MS,
+      ...this.extras.get(threadId),
     };
   }
 

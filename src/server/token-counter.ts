@@ -11,6 +11,7 @@ import {
   countedFrom,
   sumByBounds,
   sumSince,
+  topThreads,
   TOKEN_RETENTION_MS,
   tokenEventFromRow,
   withOutSince,
@@ -56,6 +57,22 @@ export interface TokenDaysView {
   backfillDone: boolean;
 }
 
+/** RPC `tokenThreads`. */
+export interface TokenThreadsView {
+  threads: Array<{ threadId: string; providerId: string; title: string | null; all: number; updatedAt: number }>;
+  daysSince: number | null;
+}
+
+/** RPC `tokenMarks`. */
+export interface TokenMarksView {
+  providers: Array<{ providerId: string; sums: number[] }>;
+  since: number | null;
+  backfillDone: boolean;
+}
+
+/** Thread titles kept in memory for the most-tokens list. */
+const TITLE_CACHE = 200;
+
 export interface TokenThreadRow extends TokenPair {
   threadId: string;
   providerId: string;
@@ -85,6 +102,7 @@ export class TokenCounter {
   private chain: Promise<unknown> = Promise.resolve();
   private backfilling = false;
   private collectingOld = false;
+  private readonly titles = new Map<string, string | null>();
   private lastInvalidateAt = -Infinity;
   private pendingInvalidate = false;
   private disposed = false;
@@ -343,6 +361,42 @@ export class TokenCounter {
   async days(bounds: readonly number[]): Promise<TokenDaysView> {
     const state = await this.serial(() => this.loaded());
     return { providers: sumByBounds(state, bounds), outSince: state.outSince, since: countedFrom(state), backfillDone: state.backfill.done };
+  }
+
+  /** RPC `tokenThreads`: the threads with the most tokens since `from` (null: ever), with their titles. */
+  async topThreads(from: number | null, limit: number): Promise<TokenThreadsView> {
+    const state = await this.serial(() => this.loaded());
+    const rows = topThreads(state, from, limit);
+    const threads = await Promise.all(rows.map(async (row) => ({ ...row, title: await this.title(row.threadId) })));
+    return { threads, daysSince: state.threadDaysSince };
+  }
+
+  /** RPC `tokenMarks`: each provider's tokens from the hour of each mark on. */
+  async marks(marks: readonly number[]): Promise<TokenMarksView> {
+    const state = await this.serial(() => this.loaded());
+    const providers = Object.keys(state.hours)
+      .sort()
+      .map((providerId) => ({ providerId, sums: marks.map((m) => sumSince(state.hours, providerId, m).all) }))
+      .filter((p) => p.sums.some((x) => x > 0));
+    return { providers, since: countedFrom(state), backfillDone: state.backfill.done };
+  }
+
+  /** A thread's title, from bb, kept for the plugin's lifetime (titles rarely change); null when the read fails. */
+  private async title(threadId: string): Promise<string | null> {
+    const cached = this.titles.get(threadId);
+    if (cached !== undefined) return cached;
+    let title: string | null = null;
+    try {
+      const t = (await this.deps.threads.get({ threadId })) as { title?: unknown; titleFallback?: unknown } | null;
+      const text = [t?.title, t?.titleFallback].find((x): x is string => typeof x === "string" && x.trim() !== "");
+      title = text === undefined ? null : text.trim();
+    } catch (cause) {
+      this.deps.log.warn(`token thread title skipped ${threadId}: ${errorClass(cause)}`);
+      return null;
+    }
+    if (this.titles.size >= TITLE_CACHE) this.titles.delete(this.titles.keys().next().value!);
+    this.titles.set(threadId, title);
+    return title;
   }
 
   /** The most recently updated threads, newest first. */

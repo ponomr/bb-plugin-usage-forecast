@@ -201,7 +201,7 @@ describe("TokenCounter", () => {
     await counter.backfill();
     const stored = JSON.stringify([await kv.get("tokens:hours"), await kv.get("tokens:threads")]);
     expect(stored).not.toMatch(/secret|text|@/);
-    expect(Object.keys(JSON.parse(stored)[1].threads.thr_a).sort()).toEqual(["all", "out", "providerId", "seq", "sumAll", "sumWork", "updatedAt", "work"]);
+    expect(Object.keys(JSON.parse(stored)[1].threads.thr_a).sort()).toEqual(["all", "days", "out", "providerId", "seq", "sumAll", "sumWork", "updatedAt", "work"]);
   });
 
   it("collectOld: after the first collection, counts each thread that ended before the buckets into its day, once", async () => {
@@ -264,5 +264,47 @@ describe("TokenCounter", () => {
       [Math.floor((NOW - 10 * MIN_MS) / HOUR_MS) * HOUR_MS, 290, 200, 0],
     ]);
     expect(state.threads.thr_b!.out).toBe(12);
+    // Thread days too start with this growth.
+    expect(state.threadDaysSince).toBe(state.outSince);
+    expect(state.threads.thr_b!.days).toEqual([[Math.floor(NOW / DAY_MS) * DAY_MS, 200]]);
+  });
+
+  it("tokenThreads: most tokens first, with bb's title or its fallback, null when the read fails, read once", async () => {
+    const threads = threeThreads();
+    threads.extras.set("thr_a", { title: "  Fix the band  " });
+    threads.extras.set("thr_b", { title: "", titleFallback: "Codex chat" });
+    const { counter, logs } = setup(threads);
+    await counter.backfill();
+    const reads: string[] = [];
+    threads.onGet = (id) => reads.push(id);
+    const view = await counter.topThreads(null, 5);
+    expect(view.threads.map((t) => [t.threadId, t.providerId, t.title, t.all])).toEqual([
+      ["thr_a", "claude-code", "Fix the band", 30_000],
+      ["thr_b", "codex", "Codex chat", 5_000],
+    ]);
+    expect(view.daysSince).toBe(0);
+    await counter.topThreads(DAY_START, 1);
+    expect(reads).toEqual(["thr_a", "thr_b"]);
+
+    const failing = setup(threeThreads());
+    await failing.counter.backfill();
+    failing.threads.onGet = () => {
+      throw new Error("gone: secret title");
+    };
+    expect((await failing.counter.topThreads(null, 1)).threads[0]!.title).toBeNull();
+    expect(failing.logs.at(-1)).toBe("warn token thread title skipped thr_a: Error");
+    expect(logs.join("\n")).not.toContain("secret");
+  });
+
+  it("tokenMarks: per provider the tokens from the hour of each mark, in mark order", async () => {
+    const { counter } = setup(threeThreads());
+    await counter.backfill();
+    const view = await counter.marks([NOW - 3 * HOUR_MS, NOW - 50 * MIN_MS, NOW + HOUR_MS]);
+    expect(view.backfillDone).toBe(true);
+    expect(view.since).toBe(Math.floor((NOW - 2 * HOUR_MS) / HOUR_MS) * HOUR_MS);
+    expect(view.providers).toEqual([
+      { providerId: "claude-code", sums: [30_000, 20_000, 0] },
+      { providerId: "codex", sums: [5_000, 5_000, 0] },
+    ]);
   });
 });
