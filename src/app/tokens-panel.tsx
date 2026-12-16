@@ -42,7 +42,8 @@ import {
   type TokenRow,
   weeklyWindows,
 } from "./tokens-model";
-import { CONTROL_HOVER, tabClass, Toned } from "./ui";
+import { Button } from "../../components/ui/button";
+import { CONTROL_HOVER, SMALL_BUTTON, tabClass, Toned } from "./ui";
 
 /** The period the user picked last, for every token view on the page. */
 const periodStore = createStore<TokenPeriod>(DEFAULT_TOKEN_PERIOD);
@@ -71,6 +72,25 @@ function ToggleButton({ open, label, testId, onClick, className }: { open: boole
         ▾
       </span>
     </button>
+  );
+}
+
+/** The widget's fold button: outlined like the band's buttons, with a drawn chevron, so it reads as a control. */
+function WidgetToggle({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      aria-expanded={open}
+      className={cn(SMALL_BUTTON, "shrink-0 gap-1 font-medium text-foreground")}
+      data-testid="tokens-toggle"
+      onClick={onClick}
+    >
+      {label}
+      <svg aria-hidden viewBox="0 0 12 12" width={12} height={12} className={cn("transition-transform", open && "rotate-180")}>
+        <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </Button>
   );
 }
 
@@ -460,7 +480,7 @@ export function TokensPanel() {
         <PeriodSwitch s={s} period={period} />
         <div className="flex items-center gap-2">
           {data.since !== null ? <span className="text-muted-foreground">{s.tokensSince(dayText(s, data.since, true))}</span> : null}
-          <ToggleButton open={!collapsed} label={s.tokensWidgetToggle(!collapsed)} testId="tokens-toggle" onClick={() => setCollapsed(!collapsed)} />
+          <WidgetToggle open={!collapsed} label={s.tokensWidgetToggle(!collapsed)} onClick={() => setCollapsed(!collapsed)} />
         </div>
       </div>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
