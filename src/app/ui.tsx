@@ -50,6 +50,16 @@ export const SURFACE_HOVER = "hover:bg-muted";
 export const CONTROL_HOVER = "hover:bg-foreground/10";
 /** The widgets' small button: pass with a vendored Button of size "sm". */
 export const SMALL_BUTTON = `h-6 px-2 text-xs ${CONTROL_HOVER}`;
+/**
+ * One choice in a row of tabs: the limits card's host tabs and the token
+ * views' period switch look the same. Plain text; the chosen one on the muted fill.
+ */
+export function tabClass(selected: boolean): string {
+  return cn(
+    "cursor-pointer rounded-md px-2 py-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+    selected ? "bg-muted font-semibold" : cn("text-muted-foreground hover:text-foreground", CONTROL_HOVER),
+  );
+}
 /** A chip inside a card (the reset credits): the header's border, the tabs' muted fill, lighter. */
 export const CHIP = `border border-border bg-muted/40 text-foreground ${CONTROL_HOVER}`;
 

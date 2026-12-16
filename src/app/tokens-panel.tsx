@@ -25,7 +25,7 @@ import {
   type TokenPeriod,
   type TokenRow,
 } from "./tokens-model";
-import { CONTROL_HOVER, Toned } from "./ui";
+import { tabClass, Toned } from "./ui";
 
 /** The period the user picked last, for every token view on the page. */
 const periodStore = createStore<TokenPeriod>(DEFAULT_TOKEN_PERIOD);
@@ -90,7 +90,7 @@ function Dot({ color, dark }: { color: ProviderColor | undefined; dark: boolean 
 
 function PeriodSwitch({ s, period }: { s: Strings; period: TokenPeriod }) {
   return (
-    <div role="radiogroup" aria-label={s.tokenPeriodLabel} className="inline-flex rounded-md bg-muted p-0.5" data-testid="token-periods">
+    <div role="radiogroup" aria-label={s.tokenPeriodLabel} className="flex flex-wrap gap-1" data-testid="token-periods">
       {TOKEN_PERIODS.map((p) => (
         <button
           key={p}
@@ -98,10 +98,7 @@ function PeriodSwitch({ s, period }: { s: Strings; period: TokenPeriod }) {
           role="radio"
           aria-checked={p === period}
           data-period={p}
-          className={cn(
-            "cursor-pointer rounded px-2 py-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-            p === period ? "bg-background font-semibold text-foreground shadow-sm" : cn("text-muted-foreground hover:text-foreground", CONTROL_HOVER),
-          )}
+          className={tabClass(p === period)}
           onClick={() => periodStore.set(p)}
         >
           {s.tokenPeriod[p]}

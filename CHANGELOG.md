@@ -4,6 +4,14 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.37 — 2026-12-16
+
+### Changed
+
+- The token views' period switch (All time, 30d, 7d, Today) has the look of
+  the limits card's host tabs: plain text, the chosen period on the muted
+  fill, in the card and in the home page widget alike.
+
 ## 0.4.36 — 2026-12-16
 
 ### Added
