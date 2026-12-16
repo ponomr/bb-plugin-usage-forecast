@@ -21,6 +21,7 @@ import { parseFloatStyle, type FloatStyle } from "../shared/float-style";
 import { parseCardStyle, type CardStyle } from "../shared/card-style";
 import { parseHiddenProviders } from "../shared/hidden-providers";
 import { localPeriodStarts } from "../shared/tokens";
+import { dayBounds } from "./tokens-model";
 import { normalizeOverride, usageForecastContract, type CodexResetResult, type CompactResult, type ThreadOverride } from "../shared/contract";
 
 const SNAPSHOT_REFETCH_MS = 60_000;
@@ -233,6 +234,24 @@ export function useTokens(threadId: string | null) {
   });
   useInterval(() => void query.refetch(), TOKENS_REFETCH_MS);
   return query;
+}
+
+/**
+ * The token sums per local day for the Tokens tab and the home widget, with
+ * the bounds they were asked for. The bounds change only at local midnight,
+ * so every view on the page shares one query.
+ */
+export function useTokenDays() {
+  const { dayStart } = localPeriodStarts(useNow());
+  const bounds = useMemo(() => dayBounds(dayStart), [dayStart]);
+  const query = experimental_useRpcQuery({ contract: usageForecastContract, method: "tokenDays", input: { bounds } });
+  useInterval(() => void query.refetch(), TOKENS_REFETCH_MS);
+  return { query, bounds };
+}
+
+/** The `showHomeTokens` setting; on until the settings load and unless it is switched off. */
+export function useHomeTokensShown(): boolean {
+  return useSettings().values?.showHomeTokens !== false;
 }
 
 /** The thread of the composer, or null outside a thread. */

@@ -2,7 +2,7 @@
 // invalidation tags.
 
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import plugin, { CONTEXT_INVALIDATE_MIN_MS, POLL_SCHEDULE } from "../server";
 import { LIMITS_TAG, threadTag, TOKENS_TAG, type LimitsSnapshot, type ThreadState, type Tokens } from "../src/shared/contract";
 import { HOUR_MS } from "../src/shared/windows";
@@ -53,14 +53,14 @@ describe("plugin wiring", () => {
     await plugin(bb);
     const defs = define.mock.calls[0]![0] as Record<string, { label: string; description: string }>;
     expect(Object.keys(defs)).toEqual([
-      "language", "percentMode", "headerShow", "sidebarShow", "showBand", "showFloat", "floatStyle", "cardStyle",
+      "language", "percentMode", "headerShow", "sidebarShow", "showBand", "showFloat", "showHomeTokens", "floatStyle", "cardStyle",
       "limitNotifyEnabled", "limitNotifyPercent", "pollIntervalMinutes", "hiddenProviders", "accountPool",
       "contextLimitTokens", "claudeCodeContextLimitTokens", "codexContextLimitTokens",
       "autoCompactEnabled", "autoCompactThresholdPercent", "summaryClearEnabled",
     ]);
     const group = (label: string) => /^([A-Z]+) · /.exec(label)?.[1] ?? null;
     expect(Object.values(defs).map((d) => group(d.label))).toEqual([
-      "DISPLAY", ...Array(7).fill(null), "LIMITS", ...Array(4).fill(null), "CONTEXT", ...Array(5).fill(null),
+      "DISPLAY", ...Array(8).fill(null), "LIMITS", ...Array(4).fill(null), "CONTEXT", ...Array(5).fill(null),
     ]);
     for (const d of Object.values(defs)) expect(d.label).not.toMatch(/^(Display|Limits|Context):/);
     for (const d of Object.values(defs)) expect(d.description.length).toBeLessThanOrEqual(170);
@@ -258,6 +258,13 @@ describe("plugin wiring", () => {
 });
 
 describe("token totals wiring", () => {
+  // The fixtures are dated around NOW; the counter's 40-day retention reads the clock.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.useRealTimers());
+
   const idle = (harness: Awaited<ReturnType<typeof load>>["harness"], id = T) =>
     harness.emitThreadEvent("thread.idle", { thread: makeThreadResponse({ id }) } as never);
 

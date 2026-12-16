@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  addOldThread,
   applyEvents,
+  countedFrom,
   emptyTokenState,
+  sumByBounds,
+  withOutSince,
   formatTokenCount,
   localPeriodStarts,
   sumSince,
@@ -22,26 +26,26 @@ const NOW = DAY + 13 * HOUR_MS;
 const at = (h: number, m = 0) => DAY + h * HOUR_MS + m * MIN_MS;
 const ref = (threadId = "thr_a", providerId = "claude-code", createdAt: number | null = DAY) => ({ threadId, providerId, createdAt });
 /** An event whose `all` and `work` are the same (no cache reads). */
-const ev = (seq: number, all: number, time: number, work = all): TokenEvent => ({ seq, at: time, work, all });
+const ev = (seq: number, all: number, time: number, work = all, out = 0): TokenEvent => ({ seq, at: time, work, all, out });
 const hoursOf = (state: TokenState, providerId = "claude-code") => state.hours[providerId] ?? [];
 
 describe("tokenTotals (R1)", () => {
   it("AE1: Claude Code leaves cache reads out of work", () => {
-    expect(tokenTotals({ totalTokens: 144_636, cacheReadInputTokens: 144_015 })).toEqual({ work: 621, all: 144_636 });
+    expect(tokenTotals({ totalTokens: 144_636, cacheReadInputTokens: 144_015 })).toEqual({ work: 621, all: 144_636, out: 0 });
   });
 
   it("AE1: Codex uses cacheReadInputTokens over cachedInputTokens", () => {
     const total = { totalTokens: 130_671, inputTokens: 130_343, cachedInputTokens: 130_048, cacheReadInputTokens: 130_048, outputTokens: 328 };
-    expect(tokenTotals(total)).toEqual({ work: 623, all: 130_671 });
+    expect(tokenTotals(total)).toEqual({ work: 623, all: 130_671, out: 328 });
   });
 
   it("falls back to cachedInputTokens without cacheReadInputTokens", () => {
-    expect(tokenTotals({ totalTokens: 1000, cachedInputTokens: 900 })).toEqual({ work: 100, all: 1000 });
+    expect(tokenTotals({ totalTokens: 1000, cachedInputTokens: 900 })).toEqual({ work: 100, all: 1000, out: 0 });
   });
 
   it("counts everything as work without any cache field, and never goes below 0", () => {
-    expect(tokenTotals({ totalTokens: 500 })).toEqual({ work: 500, all: 500 });
-    expect(tokenTotals({ totalTokens: 500, cacheReadInputTokens: 900 })).toEqual({ work: 0, all: 500 });
+    expect(tokenTotals({ totalTokens: 500 })).toEqual({ work: 500, all: 500, out: 0 });
+    expect(tokenTotals({ totalTokens: 500, cacheReadInputTokens: 900 })).toEqual({ work: 0, all: 500, out: 0 });
   });
 
   it("ignores a total with a missing or non-numeric totalTokens", () => {
@@ -51,12 +55,12 @@ describe("tokenTotals (R1)", () => {
     expect(tokenTotals({ totalTokens: Number.NaN })).toBeNull();
     expect(tokenTotals({ totalTokens: -1 })).toBeNull();
     // A non-numeric cache field is treated as absent.
-    expect(tokenTotals({ totalTokens: 10, cacheReadInputTokens: "x" })).toEqual({ work: 10, all: 10 });
+    expect(tokenTotals({ totalTokens: 10, cacheReadInputTokens: "x" })).toEqual({ work: 10, all: 10, out: 0 });
   });
 
   it("reads a thread event row", () => {
     const row = { seq: 7, createdAt: at(10), type: "thread/tokenUsage/updated", data: { tokenUsage: { total: { totalTokens: 50, cacheReadInputTokens: 20 } } } };
-    expect(tokenEventFromRow(row)).toEqual({ seq: 7, at: at(10), work: 30, all: 50 });
+    expect(tokenEventFromRow(row)).toEqual({ seq: 7, at: at(10), work: 30, all: 50, out: 0 });
     expect(tokenEventFromRow({ ...row, seq: "7" })).toBeNull();
     expect(tokenEventFromRow({ ...row, data: {} })).toBeNull();
   });
@@ -68,8 +72,8 @@ describe("applyEvents (R2–R4)", () => {
     const first = applyEvents(emptyTokenState(), ref(), events, NOW);
     expect(first.counted).toBe(true);
     expect(hoursOf(first.state)).toEqual([
-      [at(10), 250, 250],
-      [at(12), 150, 150],
+      [at(10), 250, 250, 0],
+      [at(12), 150, 150, 0],
     ]);
     const again = applyEvents(first.state, ref(), events, NOW);
     expect(again.counted).toBe(false);
@@ -80,8 +84,8 @@ describe("applyEvents (R2–R4)", () => {
   it("sorts events by sequence before use", () => {
     const events = [ev(4, 400, at(12, 10)), ev(1, 100, at(10, 5)), ev(2, 250, at(10, 40))];
     expect(hoursOf(applyEvents(emptyTokenState(), ref(), events, NOW).state)).toEqual([
-      [at(10), 250, 250],
-      [at(12), 150, 150],
+      [at(10), 250, 250, 0],
+      [at(12), 150, 150, 0],
     ]);
   });
 
@@ -106,11 +110,11 @@ describe("applyEvents (R2–R4)", () => {
     const drop = applyEvents(one, ref(), [ev(2, 120, at(11))], NOW).state;
     expect(drop.threads.thr_a!.all).toBe(120);
     expect(hoursOf(drop)).toEqual([
-      [at(10), 400, 400],
-      [at(11), 120, 120],
+      [at(10), 400, 400, 0],
+      [at(11), 120, 120, 0],
     ]);
     const next = applyEvents(drop, ref(), [ev(3, 200, at(12))], NOW).state;
-    expect(hoursOf(next).at(-1)).toEqual([at(12), 80, 80]);
+    expect(hoursOf(next).at(-1)).toEqual([at(12), 80, 80, 0]);
     // The thread's own total runs across the restart.
     expect(next.threads.thr_a).toMatchObject({ all: 200, sumAll: 600 });
   });
@@ -118,8 +122,8 @@ describe("applyEvents (R2–R4)", () => {
   it("keeps work and all apart", () => {
     const state = applyEvents(emptyTokenState(), ref(), [ev(1, 1000, at(10), 100), ev(2, 3000, at(11), 150)], NOW).state;
     expect(hoursOf(state)).toEqual([
-      [at(10), 100, 1000],
-      [at(11), 50, 2000],
+      [at(10), 100, 1000, 0],
+      [at(11), 50, 2000, 0],
     ]);
     expect(sumSince(state.hours, "claude-code", DAY)).toEqual({ work: 150, all: 3000 });
   });
@@ -127,7 +131,7 @@ describe("applyEvents (R2–R4)", () => {
   it("hours older than 40 days advance the remembered value and create no bucket", () => {
     const old = NOW - TOKEN_RETENTION_MS - HOUR_MS;
     const result = applyEvents(emptyTokenState(), ref("thr_a", "codex", old - DAY_MS), [ev(1, 500, old), ev(2, 700, at(10))], NOW);
-    expect(hoursOf(result.state, "codex")).toEqual([[at(10), 200, 200]]);
+    expect(hoursOf(result.state, "codex")).toEqual([[at(10), 200, 200, 0]]);
     expect(result.state.threads.thr_a).toMatchObject({ all: 700, updatedAt: at(10) });
   });
 
@@ -140,19 +144,19 @@ describe("applyEvents (R2–R4)", () => {
     const back = applyEvents(aged, ref("thr_old", "codex", old - DAY_MS), [ev(9, 5600, at(10))], NOW);
     expect(back.counted).toBe(false);
     const later = applyEvents(back.state, ref("thr_old", "codex", old - DAY_MS), [ev(10, 5900, at(11)), ev(10, 5900, at(11))], NOW).state;
-    expect(hoursOf(later, "codex")).toEqual([[at(11), 300, 300]]);
+    expect(hoursOf(later, "codex")).toEqual([[at(11), 300, 300, 0]]);
   });
 
   it("a thread created after the last drop counts in full", () => {
     const state: TokenState = { ...emptyTokenState(), evictedBefore: at(1) };
     const result = applyEvents(state, ref("thr_new", "codex", at(2)), [ev(1, 300, at(10))], NOW);
-    expect(hoursOf(result.state, "codex")).toEqual([[at(10), 300, 300]]);
+    expect(hoursOf(result.state, "codex")).toEqual([[at(10), 300, 300, 0]]);
   });
 
   it("with an unknown creation time and a past drop, the first event is a baseline", () => {
     const state: TokenState = { ...emptyTokenState(), evictedBefore: at(1) };
     const result = applyEvents(state, ref("thr_x", "codex", null), [ev(1, 300, at(10)), ev(2, 350, at(11))], NOW);
-    expect(hoursOf(result.state, "codex")).toEqual([[at(11), 50, 50]]);
+    expect(hoursOf(result.state, "codex")).toEqual([[at(11), 50, 50, 0]]);
   });
 
   it("returns the same state for no usable event", () => {
@@ -163,11 +167,11 @@ describe("applyEvents (R2–R4)", () => {
 
 describe("trims (R6)", () => {
   it("AE8: 4 000 hours and 500 threads, 100 of them older than 40 days", () => {
-    const hours: HourEntry[] = Array.from({ length: 4000 }, (_, i) => [hourOf(NOW - (3999 - i) * HOUR_MS), 10, 100]);
+    const hours: HourEntry[] = Array.from({ length: 4000 }, (_, i) => [hourOf(NOW - (3999 - i) * HOUR_MS), 10, 100, 0]);
     const threads: Record<string, ThreadEntry> = {};
     for (let i = 0; i < 500; i++) {
       const updatedAt = i < 100 ? NOW - TOKEN_RETENTION_MS - (i + 1) * HOUR_MS : NOW - i * MIN_MS;
-      threads[`thr_${i}`] = { providerId: "claude-code", work: 1, all: 2, sumWork: 1, sumAll: 2, updatedAt, seq: i };
+      threads[`thr_${i}`] = { providerId: "claude-code", work: 1, all: 2, out: 0, sumWork: 1, sumAll: 2, updatedAt, seq: i };
     }
     const state = trimTokenState({ ...emptyTokenState(), hours: { "claude-code": hours }, threads }, NOW);
     const kept = state.hours["claude-code"]!;
@@ -206,16 +210,16 @@ describe("trims (R6)", () => {
     const state: TokenState = {
       ...emptyTokenState(),
       evictedBefore: at(12),
-      threads: { thr_a: { providerId: "codex", work: 1, all: 1, sumWork: 1, sumAll: 1, updatedAt: NOW - TOKEN_RETENTION_MS - DAY_MS, seq: 1 } },
+      threads: { thr_a: { providerId: "codex", work: 1, all: 1, out: 0, sumWork: 1, sumAll: 1, updatedAt: NOW - TOKEN_RETENTION_MS - DAY_MS, seq: 1 } },
     };
     expect(trimTokenState(state, NOW).evictedBefore).toBe(at(12));
   });
 
   it("drops the oldest hours across providers when the hours value is too large", () => {
-    const list = (n: number): HourEntry[] => Array.from({ length: n }, (_, i) => [NOW - (n - i) * HOUR_MS, 1, 1]);
+    const list = (n: number): HourEntry[] => Array.from({ length: n }, (_, i) => [NOW - (n - i) * HOUR_MS, 1, 1, 0]);
     const state = trimTokenState({ ...emptyTokenState(), hours: { a: list(300), b: list(300) } }, NOW, 4000);
     expect(bytes(state.hours)).toBeLessThanOrEqual(4000);
-    expect(state.hours.a!.at(-1)).toEqual([NOW - HOUR_MS, 1, 1]);
+    expect(state.hours.a!.at(-1)).toEqual([NOW - HOUR_MS, 1, 1, 0]);
   });
 });
 
@@ -223,10 +227,10 @@ describe("sums (R7)", () => {
   it("AE6: UTC+4 at 16 Nov 01:30 local sums from 15 Nov 20:00 UTC and from 31 Oct 20:00 UTC", () => {
     const hours = {
       codex: [
-        [Date.UTC(2026, 9, 31, 19), 1, 1],
-        [Date.UTC(2026, 9, 31, 20), 10, 10],
-        [Date.UTC(2026, 10, 15, 19), 100, 100],
-        [Date.UTC(2026, 10, 15, 20), 1000, 1000],
+        [Date.UTC(2026, 9, 31, 19), 1, 1, 0],
+        [Date.UTC(2026, 9, 31, 20), 10, 10, 0],
+        [Date.UTC(2026, 10, 15, 19), 100, 100, 0],
+        [Date.UTC(2026, 10, 15, 20), 1000, 1000, 0],
       ] as HourEntry[],
     };
     // Local midnights at UTC+4, as the app would send them.
@@ -238,7 +242,7 @@ describe("sums (R7)", () => {
   });
 
   it("a half-hour offset rounds down to the UTC hour bucket", () => {
-    const hours = { codex: [[Date.UTC(2026, 10, 15, 20), 5, 5]] as HourEntry[] };
+    const hours = { codex: [[Date.UTC(2026, 10, 15, 20), 5, 5, 0]] as HourEntry[] };
     expect(sumSince(hours, "codex", Date.UTC(2026, 10, 15, 20, 30))).toEqual({ work: 5, all: 5 });
   });
 
@@ -248,6 +252,120 @@ describe("sums (R7)", () => {
       dayStart: new Date(2026, 10, 16).getTime(),
       monthStart: new Date(2026, 10, 1).getTime(),
     });
+  });
+});
+
+describe("output tokens", () => {
+  it("reads outputTokens, capped at the total", () => {
+    expect(tokenTotals({ totalTokens: 905_207, cacheReadInputTokens: 819_840, outputTokens: 3_645 })).toEqual({ work: 85_367, all: 905_207, out: 3_645 });
+    expect(tokenTotals({ totalTokens: 10, outputTokens: 50 })).toEqual({ work: 10, all: 10, out: 10 });
+  });
+
+  it("adds output growth to the hour and remembers it per thread", () => {
+    const state = applyEvents(emptyTokenState(), ref(), [ev(1, 1000, at(10), 1000, 40), ev(2, 3000, at(11), 3000, 100)], NOW).state;
+    expect(hoursOf(state)).toEqual([
+      [at(10), 1000, 1000, 40],
+      [at(11), 2000, 2000, 60],
+    ]);
+    expect(state.threads.thr_a!.out).toBe(100);
+  });
+
+  it("a restarted counter counts its output in full", () => {
+    const one = applyEvents(emptyTokenState(), ref(), [ev(1, 400, at(10), 400, 30)], NOW).state;
+    expect(hoursOf(applyEvents(one, ref(), [ev(2, 120, at(11), 120, 9)], NOW).state).at(-1)).toEqual([at(11), 120, 120, 9]);
+  });
+
+  it("a thread stored before output was counted adds no output on its next growth, then counts it", () => {
+    const old: TokenState = {
+      ...emptyTokenState(),
+      outSince: at(9),
+      threads: { thr_a: { providerId: "claude-code", work: 100, all: 100, out: null, sumWork: 100, sumAll: 100, updatedAt: at(8), seq: 1 } },
+    };
+    const next = applyEvents(old, ref(), [ev(2, 300, at(10), 300, 20)], NOW).state;
+    expect(hoursOf(next)).toEqual([[at(10), 200, 200, 0]]);
+    expect(hoursOf(applyEvents(next, ref(), [ev(3, 400, at(11), 400, 35)], NOW).state).at(-1)).toEqual([at(11), 100, 100, 15]);
+  });
+
+  it("outSince: 0 for a state without buckets, else the next hour; kept once set", () => {
+    expect(withOutSince(emptyTokenState(), at(10, 30)).outSince).toBe(0);
+    const counted: TokenState = { ...emptyTokenState(), hours: { codex: [[at(9), 1, 1, 0]] } };
+    expect(withOutSince(counted, at(10, 30)).outSince).toBe(at(11));
+    expect(withOutSince({ ...counted, outSince: at(3) }, at(10, 30)).outSince).toBe(at(3));
+    expect(applyEvents(counted, ref(), [ev(1, 5, at(10))], NOW).state.outSince).toBe(hourOf(NOW) + HOUR_MS);
+  });
+});
+
+describe("days", () => {
+  const utcDay = (ms: number) => Math.floor(ms / DAY_MS) * DAY_MS;
+
+  it("hours past the retention fold into their UTC day instead of being dropped", () => {
+    const old = NOW - TOKEN_RETENTION_MS - 2 * DAY_MS;
+    const hours = { codex: [[hourOf(old), 10, 100, 1], [hourOf(old) + HOUR_MS, 5, 50, 2], [at(10), 1, 1, 0]] as HourEntry[] };
+    const state = trimTokenState({ ...emptyTokenState(), hours }, NOW);
+    expect(state.hours.codex).toEqual([[at(10), 1, 1, 0]]);
+    // Both hours fall in one UTC day unless the first is the day's last hour.
+    const days = state.days.codex!;
+    expect(days.reduce((sum, d) => sum + d[2], 0)).toBe(150);
+    expect(days[0]![0]).toBe(utcDay(hourOf(old)));
+  });
+
+  it("keeps the days object when no hour moves", () => {
+    const days = { codex: [[utcDay(NOW - 50 * DAY_MS), 1, 1, 0]] as HourEntry[] };
+    const state = { ...emptyTokenState(), hours: { codex: [[at(10), 1, 1, 0]] as HourEntry[] }, days };
+    expect(trimTokenState(state, NOW).days).toBe(days);
+  });
+
+  it("hours moved by size go to days too, and days drop their oldest past the byte bound", () => {
+    const list = (n: number): HourEntry[] => Array.from({ length: n }, (_, i) => [NOW - (n - i) * HOUR_MS, 1, 1, 0]);
+    const state = trimTokenState({ ...emptyTokenState(), hours: { a: list(300) } }, NOW, 4000);
+    const moved = 300 - state.hours.a!.length;
+    expect(moved).toBeGreaterThan(0);
+    expect(state.days.a!.reduce((sum, d) => sum + d[2], 0)).toBe(moved);
+
+    const manyDays: HourEntry[] = Array.from({ length: 400 }, (_, i) => [utcDay(NOW) - (400 - i) * DAY_MS, 1, 1, 0]);
+    const old = addOldThread({ ...emptyTokenState(), days: { a: manyDays } }, "a", ev(1, 5, NOW - 500 * DAY_MS), 3000);
+    expect(bytes(old.days)).toBeLessThanOrEqual(3000);
+    expect(old.days.a!.at(-1)![0]).toBe(utcDay(NOW) - DAY_MS);
+  });
+
+  it("countedFrom: the earliest bucket start across hours and days", () => {
+    expect(countedFrom(emptyTokenState())).toBeNull();
+    expect(countedFrom({ hours: { a: [[at(10), 1, 1, 0]] }, days: { b: [[DAY - 3 * DAY_MS, 1, 1, 0]] } })).toBe(DAY - 3 * DAY_MS);
+  });
+
+  it("addOldThread: the whole total to the event's day; a later turn counts from that total", () => {
+    const old = NOW - 60 * DAY_MS;
+    const state = addOldThread(emptyTokenState(), "codex", ev(9, 5000, old, 800, 70));
+    expect(state.days.codex).toEqual([[utcDay(old), 800, 5000, 70]]);
+    expect(state.threads).toEqual({});
+    expect(state.evictedBefore).toBe(old);
+    // The thread resumes: its first newer event is a baseline, the next one grows.
+    const back = applyEvents(state, ref("thr_old", "codex", old - DAY_MS), [ev(10, 5600, at(10), 900, 80)], NOW).state;
+    expect(back.hours.codex).toBeUndefined();
+    const later = applyEvents(back, ref("thr_old", "codex", old - DAY_MS), [ev(11, 5900, at(11), 1000, 90)], NOW).state;
+    expect(later.hours.codex).toEqual([[at(11), 100, 300, 10]]);
+  });
+
+  it("sumByBounds: hours by their start, days by their noon, the rest before, nothing after the last bound", () => {
+    const b0 = DAY - DAY_MS;
+    const bounds = [b0, DAY, DAY + DAY_MS];
+    const state = {
+      hours: {
+        codex: [[b0 + HOUR_MS, 1, 10, 1], [DAY + 5 * HOUR_MS, 2, 20, 2], [DAY + DAY_MS, 9, 90, 9]] as HourEntry[],
+        idle: [] as HourEntry[],
+      },
+      days: { codex: [[b0 - 3 * DAY_MS, 4, 40, 4], [b0, 8, 80, 8]] as HourEntry[] },
+    };
+    expect(sumByBounds(state, bounds)).toEqual([
+      { providerId: "codex", days: [[9, 90, 9], [2, 20, 2]], before: { work: 4, all: 40, out: 4 } },
+    ]);
+  });
+
+  it("stores days within the bound after a year of daily folds", () => {
+    let state: TokenState = emptyTokenState();
+    for (let d = 0; d < 365; d++) state = addOldThread(state, d % 2 ? "codex" : "claude-code", ev(d, 123_456_789, NOW - (400 - d) * DAY_MS, 1_234_567, 98_765));
+    expect(bytes(state.days)).toBeLessThan(200 * 1024);
+    expect(Object.values(state.days).flat()).toHaveLength(365);
   });
 });
 

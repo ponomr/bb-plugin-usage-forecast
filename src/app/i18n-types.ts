@@ -7,6 +7,7 @@ import type { HeaderShow } from "../shared/header-show";
 import type { PercentMode } from "../shared/percent-mode";
 import type { SidebarShow } from "../shared/sidebar-show";
 import type { AccountPool } from "../shared/account-pool";
+import type { TokenPeriod } from "./tokens-model";
 
 export interface Strings {
   lang: Lang;
@@ -182,6 +183,34 @@ export interface Strings {
   /** The line's tooltip: full sums without cache reads, with them in brackets; null parts are left out. */
   tokensTitle(thread: string | null, today: string | null, month: string | null): string;
 
+  // Tokens tab and home page widget
+  /** The limits card's tab for the token view; `limitsTab` names the limits beside it on a single host. */
+  tokensTab: string;
+  limitsTab: string;
+  tokenPeriod: Record<TokenPeriod, string>;
+  /** The period switch's accessible name. */
+  tokenPeriodLabel: string;
+  /** The word under the big number: "tokens". */
+  tokensWord: string;
+  /** "2.83B in · 19.7M out · 96% cached"; `inOut` null when output is not counted for the whole period. */
+  tokensBreakdown(inOut: { in: string; out: string } | null, cached: string | null): string;
+  /** Why in and out are missing: they are counted from this date. */
+  tokensOutFrom(date: string): string;
+  /** "since 12 Nov": the earliest data. */
+  tokensSince(date: string): string;
+  tokensDaily: string;
+  /** A heatmap day: "14 Dec · 212M · Claude Code 98%"; `top` null on an empty day. */
+  tokensDay(date: string, total: string | null, top: string | null): string;
+  tokensNoDayData: string;
+  tokensColumns: { agent: string; tokens: string; cache: string; plan: string };
+  tokensNoData: string;
+  /** While the first collection runs. */
+  tokensCollecting: string;
+  /** The wide view's plan summary: "Plans: Max, Plus". */
+  tokensPlans(plans: string): string;
+  /** The tab's note on where the numbers come from. */
+  tokensSource: string;
+
   // Settings section
   /** `claude` and `codex` are null when their limit is auto. */
   settingsSummary(enabled: boolean, threshold: number, interval: number, limit: string, claude: string | null, codex: string | null): string;
@@ -278,6 +307,10 @@ export interface FormStrings {
   contextSection: string;
   /** The settings page sections. */
   statusSection: FieldText;
+  tokensSection: FieldText;
+  /** The home page section's heading. */
+  homeTokens: string;
+  showHomeTokens: FieldText;
   previewSection: FieldText;
   /** The sidebar footer item. */
   footerItem: string;

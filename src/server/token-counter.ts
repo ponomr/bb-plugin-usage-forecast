@@ -1,10 +1,24 @@
-// Token totals on the server: one writer over `tokens:hours` and
-// `tokens:threads`. Live reads come from `thread.idle`; the first collection
-// walks every thread once. Both go through one promise chain, so a
+// Token totals on the server: one writer over `tokens:hours`, `tokens:days`
+// and `tokens:threads`. Live reads come from `thread.idle`; the first
+// collection walks every thread once, and so does the count of the threads
+// that ended before the buckets begin (`collectOld`). Both go through one promise chain, so a
 // read-modify-write never interleaves with another. Every failure is caught
 // and logged with the thread id and the error class only (R12, R13).
 
-import { applyEvents, sumSince, tokenEventFromRow, type TokenEvent, type TokenPair, type TokenState } from "../shared/tokens";
+import {
+  addOldThread,
+  applyEvents,
+  countedFrom,
+  sumByBounds,
+  sumSince,
+  TOKEN_RETENTION_MS,
+  tokenEventFromRow,
+  withOutSince,
+  type ProviderDays,
+  type TokenEvent,
+  type TokenPair,
+  type TokenState,
+} from "../shared/tokens";
 import { MAX_VALUE_BYTES, type Storage } from "./storage";
 import { readThreadInfo, type ThreadsSdk } from "./threads";
 
@@ -19,7 +33,7 @@ const BACKFILL_INVALIDATE_MS = 10_000;
 
 interface TokenCounterDeps {
   threads: Pick<ThreadsSdk, "get" | "list" | "events">;
-  storage: Pick<Storage, "tokenState" | "setTokenHours" | "setTokenThreads">;
+  storage: Pick<Storage, "tokenState" | "setTokenHours" | "setTokenThreads" | "setTokenDays">;
   /** Called after a write that grew a bucket (throttled during the first collection). */
   invalidate: () => void;
   log: { info(message: string): void; warn(message: string): void };
@@ -30,6 +44,15 @@ interface TokenCounterDeps {
 export interface TokenView {
   thread: TokenPair | null;
   providers: Array<{ providerId: string; today: TokenPair; month: TokenPair }>;
+  backfillDone: boolean;
+}
+
+/** RPC `tokenDays`: the buckets summed into the caller's local days. */
+export interface TokenDaysView {
+  providers: ProviderDays[];
+  outSince: number | null;
+  /** The start of the earliest bucket; null with none. */
+  since: number | null;
   backfillDone: boolean;
 }
 
@@ -61,6 +84,7 @@ export class TokenCounter {
   private state: TokenState | null = null;
   private chain: Promise<unknown> = Promise.resolve();
   private backfilling = false;
+  private collectingOld = false;
   private lastInvalidateAt = -Infinity;
   private pendingInvalidate = false;
   private disposed = false;
@@ -79,7 +103,8 @@ export class TokenCounter {
   }
 
   private async loaded(): Promise<TokenState> {
-    if (this.state === null) this.state = await this.deps.storage.tokenState();
+    // Deciding `outSince` here keeps it from the first load on; it is stored with the next write.
+    if (this.state === null) this.state = withOutSince(await this.deps.storage.tokenState(), this.now());
     return this.state;
   }
 
@@ -152,6 +177,7 @@ export class TokenCounter {
     if (next === before) return;
     await this.deps.storage.setTokenThreads(next);
     if (next.hours !== before.hours) await this.deps.storage.setTokenHours(next.hours);
+    if (next.days !== before.days) await this.deps.storage.setTokenDays(next.days);
     this.state = next;
   }
 
@@ -225,6 +251,58 @@ export class TokenCounter {
     }
   }
 
+  /**
+   * Once, after the first collection: every thread that is not in the table
+   * and whose newest event came before the earliest bucket was never counted
+   * (it ended before the plugin's history begins), so its total goes to the
+   * day of that event (`addOldThread`). Never throws and never runs twice at once.
+   */
+  async collectOld(): Promise<void> {
+    if (this.collectingOld) return;
+    this.collectingOld = true;
+    try {
+      const before = await this.serial(async () => {
+        const state = await this.loaded();
+        if (state.oldThreadsDone || !state.backfill.done) return null;
+        return countedFrom(state) ?? this.now() - TOKEN_RETENTION_MS;
+      });
+      if (before === null) return;
+      let counted = 0;
+      let failed = 0;
+      for (const thread of await this.listAll()) {
+        if (this.disposed) return;
+        const threadId = (thread as { id: string }).id;
+        try {
+          const added = await this.serial(async () => {
+            const state = await this.loaded();
+            if (Object.hasOwn(state.threads, threadId)) return false;
+            const { providerId } = readThreadInfo(thread);
+            if (providerId === null) return false;
+            const event = (await this.newestRow(threadId)).map(tokenEventFromRow).find((e): e is TokenEvent => e !== null);
+            if (event === undefined || event.at >= before) return false;
+            await this.write(state, addOldThread(state, providerId, event, MAX_VALUE_BYTES));
+            return true;
+          });
+          if (added) counted++;
+        } catch (cause) {
+          failed++;
+          this.deps.log.warn(`old token count skipped ${threadId}: ${errorClass(cause)}`);
+        }
+        await (this.deps.sleep ?? sleepFor)(BACKFILL_PAUSE_MS);
+      }
+      await this.serial(async () => {
+        const state = await this.loaded();
+        await this.write(state, { ...state, oldThreadsDone: true });
+      });
+      this.deps.log.info(`old token count done: ${counted} threads counted, ${failed} failed`);
+      if (counted > 0) this.deps.invalidate();
+    } catch (cause) {
+      this.deps.log.warn(`old token count stopped: ${errorClass(cause)}`);
+    } finally {
+      this.collectingOld = false;
+    }
+  }
+
   private async listAll(): Promise<unknown[]> {
     const all: unknown[] = [];
     const seen = new Set<string>();
@@ -259,6 +337,12 @@ export class TokenCounter {
       providers,
       backfillDone: state.backfill.done,
     };
+  }
+
+  /** RPC `tokenDays`: every bucket summed into the intervals of `bounds`. */
+  async days(bounds: readonly number[]): Promise<TokenDaysView> {
+    const state = await this.serial(() => this.loaded());
+    return { providers: sumByBounds(state, bounds), outSince: state.outSince, since: countedFrom(state), backfillDone: state.backfill.done };
   }
 
   /** The most recently updated threads, newest first. */
