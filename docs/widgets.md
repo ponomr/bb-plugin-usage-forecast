@@ -3,14 +3,14 @@
 [Plugin overview](../README.md)
 
 The band above the composer. While all is calm it is one row of bars; here
-the context has passed 80%, so the headline, the auto-compact switch and
-Compact are in view.
+the 5-hour window will run out before its reset, so the headline, the
+auto-compact switch and Compact are in view.
 
 ![The band above the composer with the headline, the auto-compact switch, the Compact button and one bar per window](screenshots/band.png)
 
 The expanded band: every window of the thread's provider with its pace note,
-the context breakdown, the other providers, the token totals and the refresh
-and settings buttons.
+the context breakdown, the other providers, the token totals with the last
+30 days' spark, the recent compacts and the refresh and settings buttons.
 
 ![The expanded band with limit windows, the context breakdown and token totals](screenshots/expanded.png)
 
@@ -32,6 +32,13 @@ The floating widget in its Big numbers style.
 The plugin's section of the thread context card.
 
 ![The thread context card section with the context breakdown and the Compact button](screenshots/context-card.png)
+
+The Tokens section on the home page: the period switch, the daily heatmap
+coloured by agent, the per-agent table with cache share and plan, the weekly
+limit in tokens, and the top spenders with a switch between threads and
+projects. Thread titles here are placeholders.
+
+![The home page Tokens section with the daily heatmap, the per-agent table and the top spenders](screenshots/tokens.png)
 
 The settings in three groups, with «How it looks» below drawing every widget
 in the chosen styles.

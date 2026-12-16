@@ -403,10 +403,13 @@ builtin, with `bb plugin rpc list|inspect|call account-pool`):
   marketplace's long description (`overview/usage-forecast.md` there) is a
   copy of `PLUGIN_OVERVIEW.md`, at most 4000 characters; after changing it,
   open a marketplace PR with the new copy (get-bb/marketplace#973 for
-  0.4.19). Its screenshots are copies of `docs/screenshots/` (the
-  marketplace still has the 0.4.20 set; 0.4.22 re-shot overview, band,
-  expanded band, header card, sidebar card, floating widget and settings with
-  host names shown as Server and Laptop; the context card is from 0.4.20).
+  0.4.19). Its screenshots are copies of `docs/screenshots/`; the entry
+  lists only the band and the expanded band, both re-shot for 0.4.45
+  (get-bb/marketplace#1153), along with the home Tokens section
+  (`tokens.png`, repository only, thread titles replaced by placeholders).
+  0.4.22 re-shot overview, header card, sidebar card, floating widget and
+  settings with host names shown as Server and Laptop; the context card is
+  from 0.4.20.
   Its `displayName` and `description` are set in the marketplace entry, not
   read from `package.json`. The entry (`entries/usage-forecast.json`) is a
   frozen v1 entry: any change to it, tags included, fails the marketplace's

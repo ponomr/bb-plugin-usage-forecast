@@ -21,7 +21,7 @@ right edge and the two rings in the sidebar footer.
 
 ![Ultimate Usage Widgets: the header limits, the band above the composer, the floating widget and the sidebar rings](docs/screenshots/overview.png)
 
-[See the band, cards, floating widget and settings](docs/widgets.md)
+[See the band, cards, floating widget, token view and settings](docs/widgets.md)
 
 ## What it does
 
