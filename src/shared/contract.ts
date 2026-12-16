@@ -394,7 +394,7 @@ const tokenThreadsInputSchema = z
   .object({
     /** Epoch ms of the period's start (a local midnight); null for everything the counter saw. */
     from: periodStartSchema.nullable(),
-    limit: z.number().int().min(1).max(10),
+    limit: z.number().int().min(1).max(20),
   })
   .strict();
 

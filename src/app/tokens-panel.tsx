@@ -9,7 +9,20 @@ import { cn } from "../../lib/utils";
 import { providerColors, type ProviderColor } from "../shared/provider-colors";
 import { formatTokenCount, type TokenSums } from "../shared/tokens";
 import { providerName } from "./format";
-import { errorText, openThread, threadPath, useHiddenProviders, useNow, useSnapshot, useStrings, useTokenDays, useTokenMarks, useTokenThreads } from "./hooks";
+import {
+  errorText,
+  openThread,
+  readStored,
+  threadPath,
+  useHiddenProviders,
+  useNow,
+  useSnapshot,
+  useStrings,
+  useTokenDays,
+  useTokenMarks,
+  useTokenThreads,
+  writeStored,
+} from "./hooks";
 import type { Strings } from "./i18n";
 import { createStore } from "./store";
 import { useDark } from "./theme";
@@ -29,10 +42,37 @@ import {
   type TokenRow,
   weeklyWindows,
 } from "./tokens-model";
-import { tabClass, Toned } from "./ui";
+import { CONTROL_HOVER, tabClass, Toned } from "./ui";
 
 /** The period the user picked last, for every token view on the page. */
 const periodStore = createStore<TokenPeriod>(DEFAULT_TOKEN_PERIOD);
+
+/** Per device: the widget folded down to the period switch and the total. */
+export const COLLAPSED_KEY = "usage-forecast:tokensCollapsed";
+const collapsedStore = createStore<boolean>(readStored(COLLAPSED_KEY) === "1");
+
+function setCollapsed(collapsed: boolean) {
+  writeStored(COLLAPSED_KEY, collapsed ? "1" : "0");
+  collapsedStore.set(collapsed);
+}
+
+/** A muted text button with a chevron that turns when open. */
+function ToggleButton({ open, label, testId, onClick, className }: { open: boolean; label: string; testId: string; onClick: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      className={cn("inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-muted-foreground hover:text-foreground", CONTROL_HOVER, className)}
+      data-testid={testId}
+      onClick={onClick}
+    >
+      {label}
+      <span aria-hidden className={cn("text-[10px] transition-transform", open && "rotate-180")}>
+        ▾
+      </span>
+    </button>
+  );
+}
 
 /** Cell and gap of the heatmap, px; the number of weeks follows the width. */
 const CELL = 11;
@@ -278,6 +318,9 @@ function PerPercentLines({
 }
 
 const TOP_THREADS = 5;
+/** Asked for: room for the open list after hidden providers drop out. */
+const TOP_THREADS_ASKED = 20;
+const TOP_THREADS_OPEN = 10;
 
 /** The period's threads with the most tokens, each a link to the thread, with its share of the period. */
 function TopThreads({
@@ -295,10 +338,13 @@ function TopThreads({
   colors: Map<string, ProviderColor>;
   dark: boolean;
 }) {
-  const data = useTokenThreads(from, 10).data;
+  const data = useTokenThreads(from, TOP_THREADS_ASKED).data;
+  const [open, setOpen] = useState(false);
   if (data === undefined) return null;
-  const rows = data.threads.filter((t) => !hidden.includes(t.providerId)).slice(0, TOP_THREADS);
-  if (rows.length === 0) return null;
+  const all = data.threads.filter((t) => !hidden.includes(t.providerId)).slice(0, TOP_THREADS_OPEN);
+  if (all.length === 0) return null;
+  const rows = open ? all : all.slice(0, TOP_THREADS);
+  const more = all.length - TOP_THREADS;
   const partial = from !== null && data.daysSince !== null && data.daysSince > from;
   return (
     <div className="flex flex-col gap-1 border-border border-t pt-2" data-testid="top-threads">
@@ -321,6 +367,11 @@ function TopThreads({
           <span className="w-10 shrink-0 text-right text-muted-foreground">{total > 0 ? `${Math.round((t.all / total) * 100)}%` : ""}</span>
         </div>
       ))}
+      {more > 0 ? (
+        <div>
+          <ToggleButton open={open} label={s.tokensThreadsToggle(open, more)} testId="top-threads-toggle" onClick={() => setOpen(!open)} className="-ml-1.5" />
+        </div>
+      ) : null}
       {partial ? <span className="text-muted-foreground text-xs">{s.tokensThreadsFrom(dayText(s, data.daysSince!, true))}</span> : null}
     </div>
   );
@@ -379,6 +430,7 @@ export function TokensPanel() {
   const dark = useDark();
   const hidden = useHiddenProviders();
   const period = useSyncExternalStore(periodStore.subscribe, periodStore.get, periodStore.get);
+  const collapsed = useSyncExternalStore(collapsedStore.subscribe, collapsedStore.get, collapsedStore.get);
   const { query, bounds } = useTokenDays();
   const snapshot = useSnapshot().data;
   const directory = useDirectory();
@@ -392,7 +444,8 @@ export function TokensPanel() {
   const nameOf = (id: string) => directory.get(id)?.displayName ?? providerName(s, id);
   const now = useNow();
   const windows = useMemo(() => weeklyWindows(snapshot, hidden, now), [snapshot, hidden, now]);
-  const starts = useMemo(() => windows.map((w) => w.start), [windows]);
+  // Folded, the weekly lines are not shown: ask nothing for them.
+  const starts = useMemo(() => (collapsed ? [] : windows.map((w) => w.start)), [windows, collapsed]);
   const perPercentRows = perPercent(windows, useTokenMarks(starts));
 
   if (data === undefined || model === null) {
@@ -405,7 +458,10 @@ export function TokensPanel() {
     <div className="flex flex-col gap-3 text-sm" data-testid="tokens-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <PeriodSwitch s={s} period={period} />
-        {data.since !== null ? <span className="text-muted-foreground">{s.tokensSince(dayText(s, data.since, true))}</span> : null}
+        <div className="flex items-center gap-2">
+          {data.since !== null ? <span className="text-muted-foreground">{s.tokensSince(dayText(s, data.since, true))}</span> : null}
+          <ToggleButton open={!collapsed} label={s.tokensWidgetToggle(!collapsed)} testId="tokens-toggle" onClick={() => setCollapsed(!collapsed)} />
+        </div>
       </div>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         <div className="flex flex-col">
@@ -418,32 +474,36 @@ export function TokensPanel() {
         </div>
         {plans.length > 0 ? <span className="text-muted-foreground">{s.tokensPlans(plans.join(", "))}</span> : null}
       </div>
-      {!data.backfillDone ? <span className="text-muted-foreground">{s.tokensCollecting}</span> : null}
-      {data.providers.length === 0 ? (
-        <span className="text-muted-foreground">{s.tokensNoData}</span>
-      ) : (
+      {collapsed ? null : (
         <>
-          <div className="border-border border-t pt-3">
-            <Heatmap s={s} cells={model.cells} colors={colors} dark={dark} nameOf={nameOf} />
-            {extraLegend.length > 0 ? (
-              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
-                {extraLegend.map((id) => (
-                  <span key={id} className="inline-flex items-center gap-1">
-                    <Dot color={colors.get(id)} dark={dark} />
-                    {nameOf(id)}
-                  </span>
-                ))}
+          {!data.backfillDone ? <span className="text-muted-foreground">{s.tokensCollecting}</span> : null}
+          {data.providers.length === 0 ? (
+            <span className="text-muted-foreground">{s.tokensNoData}</span>
+          ) : (
+            <>
+              <div className="border-border border-t pt-3">
+                <Heatmap s={s} cells={model.cells} colors={colors} dark={dark} nameOf={nameOf} />
+                {extraLegend.length > 0 ? (
+                  <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
+                    {extraLegend.map((id) => (
+                      <span key={id} className="inline-flex items-center gap-1">
+                        <Dot color={colors.get(id)} dark={dark} />
+                        {nameOf(id)}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-          </div>
-          <div className="border-border border-t pt-2">
-            <AgentTable s={s} rows={model.rows} period={period} colors={colors} dark={dark} nameOf={nameOf} />
-          </div>
-          {perPercentRows.length > 0 ? <PerPercentLines s={s} rows={perPercentRows} colors={colors} dark={dark} nameOf={nameOf} /> : null}
-          <TopThreads s={s} from={periodFrom(bounds, period)} total={model.total.all} hidden={hidden} colors={colors} dark={dark} />
+              <div className="border-border border-t pt-2">
+                <AgentTable s={s} rows={model.rows} period={period} colors={colors} dark={dark} nameOf={nameOf} />
+              </div>
+              {perPercentRows.length > 0 ? <PerPercentLines s={s} rows={perPercentRows} colors={colors} dark={dark} nameOf={nameOf} /> : null}
+              <TopThreads s={s} from={periodFrom(bounds, period)} total={model.total.all} hidden={hidden} colors={colors} dark={dark} />
+            </>
+          )}
+          <span className="text-muted-foreground text-xs">{outNote === null ? s.tokensSource : `${s.tokensSource} ${outNote}`}</span>
         </>
       )}
-      <span className="text-muted-foreground text-xs">{outNote === null ? s.tokensSource : `${s.tokensSource} ${outNote}`}</span>
     </div>
   );
 }

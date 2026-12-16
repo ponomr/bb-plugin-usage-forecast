@@ -241,10 +241,11 @@ right edge and the two rings in the sidebar footer.
   start, and is left out for a provider signed in to different accounts on
   different hosts (tokens are summed per provider, not per account). «Top
   threads» lists the period's five threads with the most tokens, each a link
-  to the thread, with its share of the period. Threads are counted by day
+  to the thread, with its share of the period; «Show 5 more» opens it to ten. Threads are counted by day
   from the upgrade to 0.4.39: until then the shorter periods show only the
-  days since, «All» is complete. The setting «Tokens on the home page» turns
-  the home widget off.
+  days since, «All» is complete. «Collapse» at the top right folds the
+  widget to the period switch and the total; the browser remembers it. The
+  setting «Tokens on the home page» turns the home widget off.
 - **Live context.** The server listens to the thread's context events
   (usage updated, compacted, cleared) and refreshes the open band at once;
   a poll every 30 s while the agent answers is only a backstop.

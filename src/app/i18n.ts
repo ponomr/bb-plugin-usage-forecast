@@ -173,6 +173,8 @@ export const en: Strings = {
   tokensPerPercentTitle: (tokens, used, start) =>
     `${tokens} in BB threads since the window began (${start}) for ${used}% of the limit. An estimate: use outside BB counts toward the limit too, and the limit weighs models and cache differently.`,
   tokensTopThreads: "Top threads",
+  tokensThreadsToggle: (open, more) => (open ? "Show fewer" : `Show ${more} more`),
+  tokensWidgetToggle: (open) => (open ? "Collapse" : "Expand"),
   tokensUntitled: "Untitled thread",
   tokensThreadsFrom: (date) => `Threads are counted by day from ${date}.`,
   tokensSparkTitle: (total) => `Last 30 days: ${total}`,
@@ -392,6 +394,8 @@ export const ru: Strings = {
   tokensPerPercentTitle: (tokens, used, start) =>
     `${tokens} в тредах BB с начала окна (${start}) на ${used}% лимита. Оценка: в лимит идёт и работа вне BB, а модели и кэш лимит взвешивает по-своему.`,
   tokensTopThreads: "Самые расходные треды",
+  tokensThreadsToggle: (open, more) => (open ? "Скрыть" : `Ещё ${more}`),
+  tokensWidgetToggle: (open) => (open ? "Свернуть" : "Развернуть"),
   tokensUntitled: "Тред без названия",
   tokensThreadsFrom: (date) => `Треды считаются по дням с ${date}.`,
   tokensSparkTitle: (total) => `За 30 дней: ${total}`,
