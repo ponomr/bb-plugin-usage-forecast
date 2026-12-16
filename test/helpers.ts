@@ -187,6 +187,8 @@ export class FakeThreads implements ThreadsSdk {
   createdAt = new Map<string, number>();
   /** Thread ids `list` returns, in order; every known thread by default. */
   listed: string[] | null = null;
+  /** A thread's project in `list`; none when unset. */
+  projectOf = new Map<string, string>();
   listCalls: Array<{ includeHidden?: boolean; limit?: number; offset?: number }> = [];
   listError: Error | null = null;
   /** Token-usage event rows per thread, as `threads.events.list` returns them. */
@@ -212,6 +214,7 @@ export class FakeThreads implements ThreadsSdk {
       id,
       providerId: this.providers.get(id) ?? null,
       createdAt: this.createdAt.get(id) ?? NOW - 24 * HOUR_MS,
+      projectId: this.projectOf.get(id),
     }));
   }
 

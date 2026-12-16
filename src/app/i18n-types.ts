@@ -213,8 +213,22 @@ export interface Strings {
   tokensPerPercent(perPercent: string, left: number, leftTokens: string): string;
   /** The line's tooltip: what the estimate is made of; `start` is when the weekly window began. */
   tokensPerPercentTitle(tokens: string, used: number, start: string): string;
-  /** Heading of the most-tokens thread list. */
-  tokensTopThreads: string;
+  /** Heading of the most-tokens list. */
+  tokensTop: string;
+  /** The list's switch between threads and projects: its accessible name and the two choices. */
+  tokensTopViewLabel: string;
+  tokensTopView: { threads: string; projects: string };
+  /** bb's personal project: the threads outside any project. */
+  tokensNoProject: string;
+  /** Threads bb no longer lists. */
+  tokensUnlistedThreads: string;
+  /** A project bb no longer lists. */
+  tokensUnlistedProject: string;
+  /** A project's thread count, short ("22 thr.") and in full for its tooltip. */
+  tokensProjectThreads(n: number): string;
+  tokensProjectThreadsTitle(n: number): string;
+  /** The projects view when bb's thread or project list could not be read. */
+  tokensProjectsError: string;
   /** The top-threads list's button: open shows all ten, `more` is how many it adds. */
   tokensThreadsToggle: (open: boolean, more: number) => string;
   /** The home widget's fold button; `open` is the widget unfolded. */

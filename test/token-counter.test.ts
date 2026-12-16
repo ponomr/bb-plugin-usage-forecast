@@ -7,13 +7,31 @@ import { FakeThreads, NOW } from "./helpers";
 
 const DAY_START = NOW - 12 * HOUR_MS;
 
-function setup(threads = new FakeThreads(), kv = createFakePluginHost({ pluginId: "usage-forecast" }).bb.storage.kv) {
+/** `projects.list` with an AI hub project and the personal one. */
+function fakeProjects() {
+  const calls: unknown[] = [];
+  let answer: unknown = [
+    { id: "proj_hub", kind: "standard", name: "ai-hub" },
+    { id: "proj_personal", kind: "personal", name: "Personal" },
+  ];
+  return {
+    calls,
+    set: (next: unknown) => (answer = next),
+    list: async (args: { includePersonal: boolean }) => {
+      calls.push(args);
+      return answer;
+    },
+  };
+}
+
+function setup(threads = new FakeThreads(), kv = createFakePluginHost({ pluginId: "usage-forecast" }).bb.storage.kv, projects = fakeProjects()) {
   const storage = new Storage(kv);
   const logs: string[] = [];
   let invalidations = 0;
   let clock = NOW;
   const counter = new TokenCounter({
     threads,
+    projects,
     storage,
     invalidate: () => invalidations++,
     log: { info: (m) => logs.push(`info ${m}`), warn: (m) => logs.push(`warn ${m}`) },
@@ -22,6 +40,7 @@ function setup(threads = new FakeThreads(), kv = createFakePluginHost({ pluginId
   });
   return {
     threads,
+    projects,
     kv,
     storage,
     counter,
@@ -296,6 +315,55 @@ describe("TokenCounter", () => {
     expect((await failing.counter.topThreads(null, 1)).threads[0]!.title).toBeNull();
     expect(failing.logs.at(-1)).toBe("warn token thread title skipped thr_a: Error");
     expect(logs.join("\n")).not.toContain("secret");
+  });
+
+  it("tokenProjects: thread sums by project with names, the personal project marked, unlisted threads under null; the index is cached", async () => {
+    const threads = threeThreads();
+    threads.projectOf.set("thr_a", "proj_hub").set("thr_b", "proj_personal");
+    const { counter, projects, advance } = setup(threads);
+    await counter.backfill();
+    threads.listCalls.length = 0;
+    const view = await counter.topProjects(null);
+    expect(view.projects).toEqual([
+      { projectId: "proj_hub", name: "ai-hub", personal: false, providers: [{ providerId: "claude-code", all: 30_000, estimated: false }], threads: 1 },
+      { projectId: "proj_personal", name: "Personal", personal: true, providers: [{ providerId: "codex", all: 5_000, estimated: false }], threads: 1 },
+    ]);
+    expect(projects.calls).toEqual([{ includePersonal: true }]);
+    expect(threads.listCalls[0]).toMatchObject({ includeHidden: true });
+
+    // A thread counted after the index was read waits for it under null for a minute, then the index is read again.
+    threads.thread("thr_d", "claude-code", null).tokenEvent("thr_d", NOW, total(2_000));
+    threads.projectOf.set("thr_d", "proj_hub");
+    await counter.onIdle("thr_d");
+    advance(30_000);
+    expect((await counter.topProjects(null)).projects.at(-1)).toMatchObject({ projectId: null, threads: 1 });
+    expect(projects.calls).toHaveLength(1);
+    advance(31_000);
+    expect((await counter.topProjects(null)).projects[0]).toMatchObject({ projectId: "proj_hub", threads: 2 });
+    expect(projects.calls).toHaveLength(2);
+
+    // After ten minutes it is read again anyway: bb no longer lists thr_b.
+    threads.listed = ["thr_a", "thr_d"];
+    advance(10 * 60_000);
+    const later = await counter.topProjects(null);
+    expect(projects.calls).toHaveLength(3);
+    expect(later.projects.map((p) => [p.projectId, p.name, p.threads])).toEqual([
+      ["proj_hub", "ai-hub", 2],
+      [null, null, 1],
+    ]);
+  });
+
+  it("tokenProjects: a project bb does not list keeps its id with no name; a malformed answer lists none", async () => {
+    const threads = threeThreads();
+    threads.projectOf.set("thr_a", "proj_gone");
+    const { counter, projects } = setup(threads);
+    projects.set({ not: "a list" });
+    await counter.backfill();
+    const view = await counter.topProjects(null);
+    expect(view.projects.map((p) => [p.projectId, p.name, p.personal])).toEqual([
+      ["proj_gone", null, false],
+      [null, null, false],
+    ]);
   });
 
   it("tokenMarks: per provider the tokens from the hour of each mark, in mark order", async () => {

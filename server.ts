@@ -290,6 +290,7 @@ export default async function plugin(bb: BbPluginApi) {
 
   const counter = new TokenCounter({
     threads,
+    projects: { list: (args) => bb.sdk.projects.list(args) },
     storage,
     invalidate: () => bb.rpc.experimental_invalidate([TOKENS_TAG]),
     log: bb.log,
@@ -369,6 +370,7 @@ export default async function plugin(bb: BbPluginApi) {
     tokens: ({ threadId, dayStart, monthStart }) => counter.view(threadId ?? null, dayStart, monthStart),
     tokenDays: ({ bounds }) => counter.days(bounds),
     tokenThreads: ({ from, limit }) => counter.topThreads(from, limit),
+    tokenProjects: ({ from }) => counter.topProjects(from),
     tokenMarks: ({ marks }) => counter.marks(marks),
     codexReset: ({ hostId }) => service.codexReset(hostId),
   });

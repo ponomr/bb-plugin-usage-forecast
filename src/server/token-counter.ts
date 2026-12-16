@@ -9,12 +9,15 @@ import {
   addOldThread,
   applyEvents,
   countedFrom,
+  projectSums,
   sumByBounds,
   sumSince,
+  threadSums,
   topThreads,
   TOKEN_RETENTION_MS,
   tokenEventFromRow,
   withOutSince,
+  type ProjectSum,
   type ProviderDays,
   type TokenEvent,
   type TokenPair,
@@ -32,8 +35,14 @@ export const BACKFILL_PAUSE_MS = 50;
 /** During the first collection the app is told at most this often. */
 const BACKFILL_INVALIDATE_MS = 10_000;
 
+/** `projects.list`: `includePersonal` adds the personal project, which holds the threads outside any project. */
+export interface ProjectsSdk {
+  list(args: { includePersonal: boolean }): Promise<unknown>;
+}
+
 interface TokenCounterDeps {
   threads: Pick<ThreadsSdk, "get" | "list" | "events">;
+  projects: ProjectsSdk;
   storage: Pick<Storage, "tokenState" | "setTokenHours" | "setTokenThreads" | "setTokenDays">;
   /** Called after a write that grew a bucket (throttled during the first collection). */
   invalidate: () => void;
@@ -63,6 +72,12 @@ export interface TokenThreadsView {
   daysSince: number | null;
 }
 
+/** RPC `tokenProjects`. */
+export interface TokenProjectsView {
+  projects: Array<ProjectSum & { name: string | null; personal: boolean }>;
+  daysSince: number | null;
+}
+
 /** RPC `tokenMarks`. */
 export interface TokenMarksView {
   providers: Array<{ providerId: string; sums: number[] }>;
@@ -72,6 +87,19 @@ export interface TokenMarksView {
 
 /** Thread titles kept in memory for the most-tokens list. */
 const TITLE_CACHE = 200;
+/** The thread-to-project index is read again after this long… */
+const PROJECT_INDEX_MS = 10 * 60_000;
+/** …or sooner, but not more often than this, when a counted thread is missing from it. */
+const PROJECT_INDEX_MISS_MS = 60_000;
+/** The most projects one answer carries. */
+const TOKEN_PROJECTS_MAX = 100;
+
+/** Each listed thread's project and each project's name; `at` is when it was read. */
+interface ProjectIndex {
+  at: number;
+  threadProject: Map<string, string>;
+  projects: Map<string, { name: string | null; personal: boolean }>;
+}
 
 export interface TokenThreadRow extends TokenPair {
   threadId: string;
@@ -103,6 +131,8 @@ export class TokenCounter {
   private backfilling = false;
   private collectingOld = false;
   private readonly titles = new Map<string, string | null>();
+  private projectIndex: ProjectIndex | null = null;
+  private projectIndexing: Promise<ProjectIndex> | null = null;
   private lastInvalidateAt = -Infinity;
   private pendingInvalidate = false;
   private disposed = false;
@@ -369,6 +399,54 @@ export class TokenCounter {
     const rows = topThreads(state, from, limit);
     const threads = await Promise.all(rows.map(async (row) => ({ ...row, title: await this.title(row.threadId) })));
     return { threads, daysSince: state.threadDaysSince };
+  }
+
+  /**
+   * RPC `tokenProjects`: the period's thread sums (as `topThreads`) summed by
+   * project. Threads bb no longer lists go under a null project.
+   */
+  async topProjects(from: number | null): Promise<TokenProjectsView> {
+    const state = await this.serial(() => this.loaded());
+    const rows = threadSums(state, from);
+    const index = await this.projectsOf(rows.map((r) => r.threadId));
+    const projects = projectSums(rows, (threadId) => index.threadProject.get(threadId) ?? null)
+      .slice(0, TOKEN_PROJECTS_MAX)
+      .map((p) => {
+        const info = p.projectId === null ? undefined : index.projects.get(p.projectId);
+        return { ...p, name: info?.name ?? null, personal: info?.personal ?? false };
+      });
+    return { projects, daysSince: state.threadDaysSince };
+  }
+
+  /** The project index, read again when stale or, at most once a minute, when a counted thread is missing from it. */
+  private async projectsOf(threadIds: readonly string[]): Promise<ProjectIndex> {
+    const index = this.projectIndex;
+    const age = index === null ? Infinity : this.now() - index.at;
+    const missing = index !== null && threadIds.some((id) => !index.threadProject.has(id));
+    if (index !== null && age < PROJECT_INDEX_MS && !(missing && age >= PROJECT_INDEX_MISS_MS)) return index;
+    this.projectIndexing ??= this.readProjectIndex().finally(() => {
+      this.projectIndexing = null;
+    });
+    return this.projectIndexing;
+  }
+
+  private async readProjectIndex(): Promise<ProjectIndex> {
+    const at = this.now();
+    const [threads, list] = await Promise.all([this.listAll(), this.deps.projects.list({ includePersonal: true })]);
+    const threadProject = new Map<string, string>();
+    for (const thread of threads) {
+      const t = thread as { id?: unknown; projectId?: unknown };
+      if (typeof t.id === "string" && typeof t.projectId === "string" && t.projectId !== "") threadProject.set(t.id, t.projectId);
+    }
+    const projects = new Map<string, { name: string | null; personal: boolean }>();
+    for (const project of Array.isArray(list) ? list : []) {
+      const p = project as { id?: unknown; name?: unknown; kind?: unknown } | null;
+      if (typeof p?.id !== "string") continue;
+      const name = typeof p.name === "string" && p.name.trim() !== "" ? p.name.trim() : null;
+      projects.set(p.id, { name, personal: p.kind === "personal" });
+    }
+    this.projectIndex = { at, threadProject, projects };
+    return this.projectIndex;
   }
 
   /** RPC `tokenMarks`: each provider's tokens from the hour of each mark on. */

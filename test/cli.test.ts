@@ -406,6 +406,7 @@ describe("tokens command (UF-12 R10)", () => {
     const base = setup();
     const counter = new TokenCounter({
       threads: base.threads,
+      projects: { list: async () => [] },
       storage: base.storage,
       invalidate: () => {},
       log: { info() {}, warn() {} },
