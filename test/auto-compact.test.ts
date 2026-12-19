@@ -319,3 +319,95 @@ describe("isUnsupportedError", () => {
     expect(isUnsupportedError(new Error("timeout"))).toBe(false);
   });
 });
+
+describe("auto-compact before the prompt cache expires", () => {
+  const HOUR = 3_600_000;
+  const TOTAL = { totalTokens: 1, inputTokens: 1, outputTokens: 0 };
+  /** A Claude Code thread at 90 % of its 117 000 point whose last turn ended now with a one-hour cache. */
+  const cacheSetup = () => {
+    vi.useFakeTimers();
+    const t = setup({ autoCompactTiming: "cache" });
+    t.threads.thread(T, "claude-code", claudeContext(105_300));
+    t.threads.tokenEvent(T, t.clock.value, TOTAL, HOUR);
+    // The plan's timer and the clock move together.
+    const advance = async (ms: number) => {
+      t.clock.advance(ms);
+      await vi.advanceTimersByTimeAsync(ms);
+    };
+    return { ...t, advance };
+  };
+
+  it("plans the compact three minutes before the expiry instead of compacting on idle", async () => {
+    const t = cacheSetup();
+    await t.compactor.onIdle(T);
+    expect(t.threads.compactCalls).toEqual([]);
+    expect(t.compactor.plannedAt(T)).toBe(NOW + HOUR - 3 * MIN);
+    expect(t.invalidated).toContain(T);
+    await t.advance(HOUR - 3 * MIN - 1);
+    expect(t.threads.compactCalls).toEqual([]);
+    await t.advance(1);
+    expect(t.threads.compactCalls).toEqual([T]);
+    expect(t.compactor.plannedAt(T)).toBeNull();
+  });
+
+  it("drops the plan when the user starts a new turn", async () => {
+    const t = cacheSetup();
+    await t.compactor.onIdle(T);
+    t.compactor.onActive(T);
+    expect(t.compactor.plannedAt(T)).toBeNull();
+    await t.advance(HOUR);
+    expect(t.threads.compactCalls).toEqual([]);
+  });
+
+  it("skips the compact when the plan fires after the cache expired", async () => {
+    const t = cacheSetup();
+    await t.compactor.onIdle(T);
+    // The machine slept: the clock passed the expiry before the timer fired.
+    t.clock.advance(HOUR + MIN);
+    await vi.advanceTimersByTimeAsync(HOUR);
+    expect(t.threads.compactCalls).toEqual([]);
+    expect(await t.storage.log()).toEqual([]);
+  });
+
+  it("does not compact at the planned time when the fill fell below the threshold", async () => {
+    const t = cacheSetup();
+    await t.compactor.onIdle(T);
+    t.threads.contexts.set(T, [claudeContext(50_000)]);
+    await t.advance(HOUR);
+    expect(t.threads.compactCalls).toEqual([]);
+  });
+
+  it("compacts at once when the provider reports no cache lifetime (Codex)", async () => {
+    const t = setup({ autoCompactTiming: "cache" });
+    t.threads.thread(T, "codex", codexContext(0.9 * 258_400));
+    t.threads.tokenEvent(T, t.clock.value, TOTAL);
+    await t.compactor.onIdle(T);
+    expect(t.threads.compactCalls).toEqual([T]);
+    expect(t.compactor.plannedAt(T)).toBeNull();
+  });
+
+  it("compacts at once when the events cannot be read", async () => {
+    const t = setup({ autoCompactTiming: "cache" });
+    t.threads.thread(T, "claude-code", claudeContext(105_300));
+    t.threads.eventErrors.add(T);
+    await t.compactor.onIdle(T);
+    expect(t.threads.compactCalls).toEqual([T]);
+  });
+
+  it("skips an idle that comes after the cache already expired", async () => {
+    const t = setup({ autoCompactTiming: "cache" });
+    t.threads.thread(T, "claude-code", claudeContext(105_300));
+    t.threads.tokenEvent(T, t.clock.value - 2 * HOUR, TOTAL, HOUR);
+    await t.compactor.onIdle(T);
+    expect(t.threads.compactCalls).toEqual([]);
+  });
+
+  it("clears the plans on dispose", async () => {
+    const t = cacheSetup();
+    await t.compactor.onIdle(T);
+    t.compactor.dispose();
+    expect(t.compactor.plannedAt(T)).toBeNull();
+    await t.advance(HOUR);
+    expect(t.threads.compactCalls).toEqual([]);
+  });
+});

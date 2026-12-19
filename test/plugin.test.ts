@@ -56,11 +56,11 @@ describe("plugin wiring", () => {
       "language", "percentMode", "headerShow", "sidebarShow", "showBand", "showFloat", "showHomeTokens", "floatStyle", "cardStyle",
       "limitNotifyEnabled", "limitNotifyPercent", "pollIntervalMinutes", "hiddenProviders", "accountPool",
       "contextLimitTokens", "claudeCodeContextLimitTokens", "codexContextLimitTokens",
-      "autoCompactEnabled", "autoCompactThresholdPercent", "summaryClearEnabled",
+      "autoCompactEnabled", "autoCompactThresholdPercent", "autoCompactTiming", "summaryClearEnabled",
     ]);
     const group = (label: string) => /^([A-Z]+) · /.exec(label)?.[1] ?? null;
     expect(Object.values(defs).map((d) => group(d.label))).toEqual([
-      "DISPLAY", ...Array(8).fill(null), "LIMITS", ...Array(4).fill(null), "CONTEXT", ...Array(5).fill(null),
+      "DISPLAY", ...Array(8).fill(null), "LIMITS", ...Array(4).fill(null), "CONTEXT", ...Array(6).fill(null),
     ]);
     for (const d of Object.values(defs)) expect(d.label).not.toMatch(/^(Display|Limits|Context):/);
     for (const d of Object.values(defs)) expect(d.description.length).toBeLessThanOrEqual(170);

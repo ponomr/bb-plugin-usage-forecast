@@ -4,6 +4,25 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.46 — 2026-12-19
+
+### Added
+
+- Setting «Auto-compact when»: «Idle» (default, as before) or «Before
+  cache». With «Before cache» a thread at its threshold is compacted 3
+  minutes before its prompt cache expires instead of as soon as it goes
+  idle: a thread you return to within the cache lifetime keeps its full
+  context, and one you leave is compacted while the cache is still warm. A
+  new turn drops the plan; a plan that fires after the expiry skips the
+  compact. The lifetime comes from bb's token usage event (Claude Code: one
+  hour); Codex reports none and compacts on idle. `bb usage-forecast
+  thread` prints the planned time (UF-23).
+
+### Changed
+
+- The marketplace overview is shorter, to leave room under its 4000
+  characters.
+
 ## 0.4.45 — 2026-12-16
 
 ### Fixed

@@ -7,9 +7,9 @@ Your Claude Code and Codex limits wherever you look in bb, each coloured by whet
 - **Band above the composer.** One row of bars while all is calm. When a window will not last or the context passes 80%, a headline, an auto-compact switch and a Compact button join it. Expanded: every window with a pace note, the context breakdown, other providers and token totals.
 - **Floating widget.** Optional panel at the right edge: big numbers or one line per provider. Folds to a badge.
 - **Limits card.** The header and the sidebar icon open a card with every provider's windows, one tab per host: rows with bars, or big numbers. Refresh, style and settings buttons.
-- **Codex reset credits.** When Codex grants credits that reset its limits, the limits card and the band show how many are left and redeem one only after you confirm.
+- **Codex reset credits.** The limits card and the band show how many Codex limit-reset credits are left and redeem one only after you confirm.
 - **Context card.** On the desktop, the thread context card shows the fill in tokens, the breakdown, Compact and the thread's auto-compact mode.
-- **Tokens.** A home page widget under the composer (can be turned off): tokens of bb threads for All, 30d, 7d or Today with in, out and cache share, a daily heatmap, a table per agent, tokens per 1% of the weekly limit and the top threads or projects.
+- **Tokens.** A home page widget (can be turned off): bb threads' tokens for All, 30d, 7d or Today with in, out and cache share, a daily heatmap, a table per agent, tokens per 1% of the weekly limit and the top threads or projects.
 
 Every indicator shows the share left (default) or the share used, by one setting. A section «How it looks» on the settings page draws each widget live in the styles you choose.
 
@@ -31,7 +31,7 @@ At 90 % of a window used (configurable) the server sends one push through bb's p
 
 ## Auto-compact
 
-Off by default. When it is on, the server compacts a thread when the thread goes idle with its context at or above the threshold (80 % by default, 50–95). It never interrupts a turn. The threshold is a percent of the thread's working context limit, set per thread, per provider or globally.
+Off by default. When on, the server compacts a thread that goes idle with its context at or above the threshold (80 % by default, 50–95). It never interrupts a turn and can wait until just before the prompt cache expires. The threshold is a percent of the thread's working context limit, set per thread, per provider or globally.
 
 For a provider that cannot compact (custom ACP agents), an optional setting asks the agent for a summary, clears the context and sends the summary back. Nothing is cleared without a summary.
 
@@ -47,4 +47,4 @@ Limits appear only for providers that report them to bb: today Claude Code and C
 
 All limits come from bb itself; Codex reset credits come from the host's own Codex. The plugin reads no provider credentials. Account e-mails and keys are never stored.
 
-Formerly «Usage Forecast»; the plugin id stays `usage-forecast`. Source and issues: https://github.com/ponomr/bb-plugin-usage-forecast
+Source and issues: https://github.com/ponomr/bb-plugin-usage-forecast

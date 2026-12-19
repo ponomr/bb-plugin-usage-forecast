@@ -31,6 +31,7 @@ import {
 import { parseLang, type Lang } from "../shared/language";
 import { parsePercentMode, type PercentMode } from "../shared/percent-mode";
 import { parseHiddenProviders } from "../shared/hidden-providers";
+import { parseCompactTiming, type CompactTiming } from "../shared/compact-timing";
 import type { Storage } from "./storage";
 
 type LimitProvider = keyof typeof PROVIDER_LIMIT_SETTINGS;
@@ -40,6 +41,8 @@ export interface PluginSettings {
   /** For a provider that cannot compact: summarise, clear the context and send the summary back. */
   summaryClearEnabled: boolean;
   autoCompactThresholdPercent: number;
+  /** Compact at once on idle, or shortly before the prompt cache expires. */
+  autoCompactTiming: CompactTiming;
   pollIntervalMinutes: number;
   /** The global working context limit in tokens; the thread's window caps it. */
   contextLimitTokens: number;
@@ -85,6 +88,7 @@ export function parseSettings(raw: Record<string, unknown> | null | undefined): 
       THRESHOLD_MAX_PERCENT,
       THRESHOLD_DEFAULT_PERCENT,
     ),
+    autoCompactTiming: parseCompactTiming(raw?.autoCompactTiming),
     pollIntervalMinutes: clampInt(raw?.pollIntervalMinutes, POLL_MIN_MINUTES, POLL_MAX_MINUTES, POLL_DEFAULT_MINUTES),
     contextLimitTokens: clampInt(
       raw?.contextLimitTokens,

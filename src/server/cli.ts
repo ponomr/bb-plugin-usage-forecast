@@ -135,6 +135,7 @@ export function formatThread(t: ThreadState, now: number): string {
   const limitOverride = t.override.limitTokens === undefined ? "" : `, limit ${n(t.override.limitTokens)} tokens`;
   lines.push(`Override: ${t.override.autoCompact}${t.override.thresholdPercent ? ` ${t.override.thresholdPercent}%` : ""}${limitOverride}`);
   if (t.cooldownUntil !== null) lines.push(`Cooldown: ${formatDuration(t.cooldownUntil - now)} left`);
+  if (a.plannedAt !== undefined) lines.push(`Planned compact: in ${formatDuration(Math.max(0, a.plannedAt - now))}, before the prompt cache expires`);
   if (!t.compactSupported) {
     lines.push(
       t.summaryClear

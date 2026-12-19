@@ -17,10 +17,18 @@
 // answer is one, clears the context (`threads.clearContext`; the history
 // stays visible) and sends the summary back as the next turn. Nothing is
 // cleared without a summary, and a turn the user starts meanwhile cancels it.
+//
+// With `autoCompactTiming: cache` a thread at its threshold is not compacted
+// on idle but planned for shortly before its prompt cache expires (see
+// `src/shared/compact-timing.ts`); a new turn drops the plan, and a plan that
+// fires after the expiry (a timer delayed by sleep) skips the compact. Plans
+// live in memory: a plugin reload drops them, and the thread's next idle
+// plans again.
 
 import type { CompactLogEntry, CompactMethod, CompactResult, ThreadContext } from "../shared/contract";
 import { STRINGS } from "../app/i18n";
 import { readSummary } from "../shared/summary";
+import { cachePlan, readCacheLife, type CacheLife } from "../shared/compact-timing";
 import type { Storage } from "./storage";
 import {
   effectivePolicy,
@@ -63,6 +71,13 @@ interface Waiter {
   resolve: (idle: boolean) => void;
 }
 
+/** A compact planned for before the prompt cache expires. */
+interface Plan {
+  runAt: number;
+  expiresAt: number;
+  timer: ReturnType<typeof setTimeout>;
+}
+
 /** A pending wait for the end of a turn; see `idleAfter`. */
 interface IdleWait {
   promise: Promise<boolean>;
@@ -80,6 +95,7 @@ export class AutoCompactor {
   private readonly followUps = new Set<Promise<void>>();
   /** Threads with summary and clear running; busy like `busy`, but past the caller's return. */
   private readonly summaries = new Set<string>();
+  private readonly plans = new Map<string, Plan>();
   private disposed = false;
 
   constructor(private readonly deps: AutoCompactDeps) {
@@ -92,6 +108,12 @@ export class AutoCompactor {
 
   onActive(threadId: string): void {
     this.activity.set(threadId, (this.activity.get(threadId) ?? 0) + 1);
+    this.dropPlan(threadId);
+  }
+
+  /** Epoch ms of the thread's planned compact, or null. */
+  plannedAt(threadId: string): number | null {
+    return this.plans.get(threadId)?.runAt ?? null;
   }
 
   /** `thread.idle` handler. Never throws: failures are logged. */
@@ -108,7 +130,8 @@ export class AutoCompactor {
     }
   }
 
-  private async checkIdle(threadId: string): Promise<void> {
+  /** `expiresAt` is set when a plan fires: the compact runs only before the cache expires. */
+  private async checkIdle(threadId: string, expiresAt?: number): Promise<void> {
     const { threads, storage } = this.deps;
     const [settings, metadata] = await Promise.all([this.deps.settings(), threads.getPluginMetadata({ threadId })]);
     const override = parseOverride(metadata);
@@ -128,6 +151,19 @@ export class AutoCompactor {
     if (context === null) return;
     if (context.percent < effectiveThreshold(policy.thresholdPercent, context)) return;
 
+    if (expiresAt === undefined && settings.autoCompactTiming === "cache") {
+      const life = await this.cacheLife(threadId);
+      if (life !== null) {
+        const plan = cachePlan(life);
+        if (plan.runAt > this.now()) return this.plan(threadId, plan.runAt, plan.expiresAt);
+        expiresAt = plan.expiresAt;
+      }
+    }
+    if (expiresAt !== undefined && this.now() >= expiresAt) {
+      this.deps.log.info(`skipped auto-compact of ${threadId}: its prompt cache expired`);
+      return;
+    }
+
     // The agent may have started answering while the context was read.
     const again = readThreadInfo(await threads.get({ threadId }));
     if (again.active || (this.activity.get(threadId) ?? 0) !== generation) {
@@ -145,6 +181,48 @@ export class AutoCompactor {
 
     if (unsupported) this.startSummary(threadId, info.providerId, context, "auto");
     else await this.compactNow(threadId, info.providerId, context, "auto", settings.summaryClearEnabled);
+  }
+
+  /** The thread's prompt cache lifetime from its newest token usage event; null when unknown or unreadable. */
+  private async cacheLife(threadId: string): Promise<CacheLife | null> {
+    try {
+      const page = await this.deps.threads.events({ threadId, types: ["thread/tokenUsage/updated"], order: "desc", limit: "1" });
+      return Array.isArray(page) ? readCacheLife(page[0]) : null;
+    } catch (cause) {
+      this.deps.log.warn(`could not read the cache lifetime of ${threadId}: ${cleanMessage(cause)}`);
+      return null;
+    }
+  }
+
+  private plan(threadId: string, runAt: number, expiresAt: number): void {
+    this.dropPlan(threadId);
+    const timer = this.timer(runAt - this.now(), () => void this.runPlan(threadId, expiresAt));
+    this.plans.set(threadId, { runAt, expiresAt, timer });
+    this.deps.log.info(`planned auto-compact of ${threadId} for ${new Date(runAt).toISOString()}, before its prompt cache expires`);
+    this.deps.invalidate(threadId);
+  }
+
+  private dropPlan(threadId: string): void {
+    const plan = this.plans.get(threadId);
+    if (!plan) return;
+    clearTimeout(plan.timer);
+    this.timers.delete(plan.timer);
+    this.plans.delete(threadId);
+  }
+
+  private async runPlan(threadId: string, expiresAt: number): Promise<void> {
+    this.plans.delete(threadId);
+    // Open pages drop the planned time even when the check below does nothing.
+    this.deps.invalidate(threadId);
+    if (this.disposed || this.isBusy(threadId)) return;
+    this.busy.add(threadId);
+    try {
+      await this.checkIdle(threadId, expiresAt);
+    } catch (cause) {
+      this.deps.log.warn(`planned auto-compact failed for ${threadId}: ${cleanMessage(cause)}`);
+    } finally {
+      this.busy.delete(threadId);
+    }
   }
 
   /** Manual compact from the RPC or CLI. */
@@ -421,6 +499,7 @@ export class AutoCompactor {
 
   dispose(): void {
     this.disposed = true;
+    this.plans.clear();
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
     for (const list of this.idleWaiters.values()) for (const w of list) w.resolve(false);

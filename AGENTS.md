@@ -279,6 +279,9 @@ Token usage (checked 2026-11-16 with a throwaway plugin over 105 threads):
   `outputTokens`: Claude Code's `totalTokens` is input + cache read + cache
   write + output, Codex's is input (cached included) + output (checked
   2026-12-16, bb 0.52.0).
+- Claude Code's event also carries `tokenUsage.promptCacheTtlMs: 3600000`
+  (all 267 Claude Code events in the server's bb.db, 2026-12-19); Codex's
+  has none. `autoCompactTiming: cache` plans the compact from it.
 
 UI surfaces:
 

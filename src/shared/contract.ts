@@ -298,6 +298,8 @@ const threadStateSchema = z.object({
     /** The same point in tokens, or null while the context is not measured. */
     effectiveThresholdTokens: z.number().nullable(),
     source: z.enum(["settings", "thread"]),
+    /** Epoch ms of a compact planned before the prompt cache expires (`autoCompactTiming: cache`); absent when none. */
+    plannedAt: z.number().optional(),
   }),
   /** False once a compact of this provider failed as unsupported. */
   compactSupported: z.boolean(),

@@ -156,6 +156,11 @@ asks for it.
 
 - It runs only on `thread.idle`, when the context is at or above the
   threshold, and never for an answering thread.
+- With `autoCompactTiming: cache` it does not compact on idle but plans the
+  compact for 3 minutes before the prompt cache expires (Claude Code reports
+  a one-hour cache); `thread` prints «Planned compact: in …». A new turn
+  drops the plan, and a plan that fires after the expiry skips the compact.
+  Codex reports no cache lifetime and compacts on idle.
 - When the limit lies above the point where the provider compacts on its own,
   the threshold is capped 2 % of the window below that point so the compact
   happens between turns. Codex reports no such point: keep its limit at or

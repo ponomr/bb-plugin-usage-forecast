@@ -7,6 +7,7 @@ import type { HeaderShow } from "../shared/header-show";
 import type { PercentMode } from "../shared/percent-mode";
 import type { SidebarShow } from "../shared/sidebar-show";
 import type { AccountPool } from "../shared/account-pool";
+import type { CompactTiming } from "../shared/compact-timing";
 import type { TokenPeriod } from "./tokens-model";
 
 export interface Strings {
@@ -333,6 +334,7 @@ export interface FormStrings {
   codexContextLimit: FieldText;
   autoCompactEnabled: FieldText;
   autoCompactThresholdPercent: { label: string; description(min: number, max: number): string };
+  autoCompactTiming: FieldText & { options: Record<CompactTiming, string> };
   summaryClearEnabled: FieldText;
   /** The thread context card's section. */
   contextSection: string;
