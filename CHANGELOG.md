@@ -4,6 +4,17 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.53 — 2026-12-19
+
+### Added
+
+- Subscription payback (UF-31): with the new setting «Subscription prices»
+  (USD a month per provider, `claude-code=200, codex=20`), the home Tokens
+  widget compares each priced provider's cost at API prices with its
+  subscription for the same time, «Claude Code: $640 · 3.2× of $200/mo».
+  The subscription is prorated from the later of the period's start and the
+  first priced turn; under an hour of it shows nothing.
+
 ## 0.4.52 — 2026-12-19
 
 ### Added

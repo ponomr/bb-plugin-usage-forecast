@@ -177,6 +177,9 @@ export const en: Strings = {
   tokensPlans: (plans) => `Plans: ${plans}`,
   tokensCost: (usd, from) => (from === null ? `≈ ${usd} at API prices` : `≈ ${usd} at API prices from ${from}`),
   tokensCostTitle: "An estimate at the models' API prices (LiteLLM's table), not a bill: a subscription is not charged per token. Cache writes count at the input price.",
+  tokensPayback: (name, usd, ratio, price) => `${name}: ${usd} · ${ratioText(ratio, ".")}× of ${price}/mo`,
+  tokensPaybackTitle: (planUsd, days) =>
+    `The cost at API prices against the subscription for the same ${daysText(days, "en")} (${planUsd}); above 1× the subscription pays off. Set prices in «Subscription prices».`,
   tokensSource: "BB threads only, cache reads included. A thread from before the plugin counts on the day of its last turn.",
   tokensPerPercentHeading: "Weekly limit",
   tokensPerPercent: (perPercent, left, leftTokens) => `1% ≈ ${perPercent} · ${left}% left ≈ ${leftTokens}`,
@@ -427,6 +430,9 @@ export const ru: Strings = {
   tokensPlans: (plans) => `Планы: ${plans}`,
   tokensCost: (usd, from) => (from === null ? `≈ ${usd} по ценам API` : `≈ ${usd} по ценам API с ${from}`),
   tokensCostTitle: "Оценка по ценам моделей в API (таблица LiteLLM), а не счёт: подписка не платит за токены. Запись в кэш считается по цене входа.",
+  tokensPayback: (name, usd, ratio, price) => `${name}: ${usd} · ${ratioText(ratio, ",")}× от ${price}/мес`,
+  tokensPaybackTitle: (planUsd, days) =>
+    `Стоимость по ценам API против подписки за те же ${daysText(days, "ru")} (${planUsd}); больше 1× — подписка окупается. Цены — в настройке «Цены подписок».`,
   tokensSource: "Только треды BB, с чтением кэша. Тред, начатый до плагина, засчитан в день его последнего хода.",
   tokensPerPercentHeading: "Недельный лимит",
   tokensPerPercent: (perPercent, left, leftTokens) => `1% ≈ ${perPercent} · осталось ${left}% ≈ ${leftTokens}`,
@@ -509,6 +515,21 @@ export const ru: Strings = {
 
 export const STRINGS: Record<Lang, Strings> = { en, ru };
 
+/** A payback ratio: «0.4», «2.1», «12»; `point` is the decimal mark. */
+function ratioText(ratio: number, point: string): string {
+  return (ratio >= 10 ? String(Math.round(ratio)) : ratio.toFixed(1)).replace(".", point);
+}
+
+/** A compared span: whole days, or hours under a day. */
+function daysText(days: number, lang: Lang): string {
+  if (days < 1) {
+    const h = Math.max(1, Math.round(days * 24));
+    return lang === "en" ? `${h} ${h === 1 ? "hour" : "hours"}` : `${h} ${ruPlural(h, "час", "часа", "часов")}`;
+  }
+  const d = Math.round(days);
+  return lang === "en" ? `${d} ${d === 1 ? "day" : "days"}` : `${d} ${ruPlural(d, "день", "дня", "дней")}`;
+}
+
 /** Russian noun form for a count: 1 сброс, 2 сброса, 5 сбросов. */
 function ruPlural(n: number, one: string, few: string, many: string): string {
   const mod100 = n % 100;
@@ -571,6 +592,7 @@ export const FORM: Record<Lang, FormStrings> = {
     homeTokens: "Tokens",
     showHomeTokens: { label: "Tokens on the home page", description: "The Tokens widget under the new-thread composer." },
     apiPrices: { label: "Cost at API prices", description: "An estimate of threads' cost from LiteLLM's public price table, downloaded once a day from GitHub. Off: no download, no costs." },
+    subscriptionPrices: { label: "Subscription prices", description: "USD per month per provider, e.g. claude-code=200, codex=20. The Tokens widget then compares the cost at API prices with it. Ids: bb usage-forecast status." },
     previewSection: { label: "How it looks", description: "Header, sidebar icon, band, floating widget and limits card, live." },
     footerItem: en.indicatorLabel,
   },
@@ -625,6 +647,7 @@ export const FORM: Record<Lang, FormStrings> = {
     homeTokens: "Токены",
     showHomeTokens: { label: "Токены на главной", description: "Виджет «Токены» под полем нового треда." },
     apiPrices: { label: "Стоимость по ценам API", description: "Оценка стоимости тредов по публичной таблице цен LiteLLM, раз в сутки с GitHub. Выключено: ни загрузки, ни стоимости." },
+    subscriptionPrices: { label: "Цены подписок", description: "Долларов в месяц по провайдерам, например claude-code=200, codex=20. Виджет токенов сравнит с ними стоимость по ценам API. Id: bb usage-forecast status." },
     previewSection: { label: "Как это выглядит", description: "Шапка, значок в сайдбаре, полоса, плавающий виджет и карточка лимитов вживую." },
     footerItem: ru.indicatorLabel,
   },

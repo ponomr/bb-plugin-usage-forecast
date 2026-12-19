@@ -30,7 +30,8 @@ auto-compact without open clients.
   and the host-entry contract with the parsers of Codex's reset-credit
   answers (`codex-resets.ts`), the `accountPool` setting's values
   (`account-pool.ts`), and the cost at API prices: the cost ledger by hour,
-  day and thread, model-name matching and USD format (`costs.ts`).
+  day and thread, model-name matching and USD format (`costs.ts`), and the
+  `subscriptionPrices` setting's parser (`subscription-prices.ts`).
 - `src/server/` — poller (with `pollHost` for one host, `pollMinutes` for
   the idle slowdown) and the poll of a
   thread's host after its turn (`turn-poll.ts`), KV storage, auto-compact, limit push notifications
@@ -55,7 +56,7 @@ auto-compact without open clients.
   settings row (`card-actions.tsx`), the pool's card tab and widget source
   (`pool.ts`: `sourceHosts` swaps in each provider's freest pool account
   when the pool is first), the token view (`tokens-model.ts` periods,
-  heatmap, weekly windows and tokens-per-percent model, `tokens-panel.tsx` the view, `home-tokens.tsx` the home
+  heatmap, weekly windows, tokens-per-percent and subscription payback model, `tokens-panel.tsx` the view, `home-tokens.tsx` the home
   page section with its setting),
   the shared dark-mode hook (`theme.ts`); UI strings in `i18n.ts`.
 - `components/`, `lib/` — vendored BB UI components (only the ones `src/`

@@ -6,7 +6,8 @@ import { accountGroups } from "../shared/accounts";
 import type { LimitsSnapshot, ProviderLimits, TokenDays, TokenMarks } from "../shared/contract";
 import { planText } from "../shared/plan";
 import type { TokenSums } from "../shared/tokens";
-import { DAY_MS } from "../shared/windows";
+import { MONTH_MS, subscriptionPrice } from "../shared/subscription-prices";
+import { DAY_MS, HOUR_MS } from "../shared/windows";
 
 export const TOKEN_PERIODS = ["all", "d30", "d7", "today"] as const;
 export type TokenPeriod = (typeof TOKEN_PERIODS)[number];
@@ -190,6 +191,52 @@ export function periodCost(data: TokenDays, bounds: readonly number[], period: T
   }
   const since = data.costSince ?? null;
   return { usd, partial: since === null || since > periodStart(data, bounds, period), since };
+}
+
+/** One provider's payback: the period's cost at API prices against its subscription for the same time. */
+export interface PaybackRow {
+  providerId: string;
+  /** The period's cost at API prices. */
+  usd: number;
+  /** The subscription's monthly price from the setting. */
+  price: number;
+  /** The subscription's price for the time compared. */
+  planUsd: number;
+  /** `usd / planUsd`: above 1 the subscription pays off. */
+  ratio: number;
+}
+
+/**
+ * Payback per provider with a price in `subscriptionPrices`, most first.
+ * Costs exist only from `costSince`, so the subscription is prorated over
+ * the time from the later of the period's start and `costSince` until `now`;
+ * under an hour of it compares too little and gives no rows.
+ */
+export function payback(
+  data: TokenDays,
+  bounds: readonly number[],
+  period: TokenPeriod,
+  prices: Readonly<Record<string, number>>,
+  now: number,
+  hidden: readonly string[] = [],
+): PaybackRow[] {
+  const since = data.costSince ?? null;
+  if (data.costs === undefined || since === null) return [];
+  const start = period === "all" ? since : Math.max(since, periodStart(data, bounds, period));
+  const span = now - start;
+  if (span < HOUR_MS) return [];
+  const n = bounds.length - 1;
+  const first = period === "all" ? 0 : Math.max(0, n - PERIOD_DAYS[period]);
+  const rows: PaybackRow[] = [];
+  for (const p of data.costs) {
+    const price = subscriptionPrice(prices, p.providerId);
+    if (price === null || hidden.includes(p.providerId)) continue;
+    let usd = period === "all" ? p.before : 0;
+    for (let i = first; i < n; i++) usd += p.sums[i] ?? 0;
+    const planUsd = (price * span) / MONTH_MS;
+    rows.push({ providerId: p.providerId, usd, price, planUsd, ratio: usd / planUsd });
+  }
+  return rows.sort((a, b) => b.usd - a.usd);
 }
 
 /** The local start of a period, or null for `all` (everything the counter saw). */

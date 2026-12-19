@@ -19,6 +19,7 @@ import { parsePercentMode } from "../shared/percent-mode";
 import { parseHeaderShow, type HeaderShow } from "../shared/header-show";
 import { parseFloatStyle, type FloatStyle } from "../shared/float-style";
 import { parseCardStyle, type CardStyle } from "../shared/card-style";
+import { parseSubscriptionPrices } from "../shared/subscription-prices";
 import { parseHiddenProviders } from "../shared/hidden-providers";
 import { localPeriodStarts } from "../shared/tokens";
 import { dayBounds } from "./tokens-model";
@@ -171,6 +172,12 @@ const hiddenHere = createStore<readonly string[]>([], (a, b) => a.length === b.l
 /** Drops every pressed Hide; for tests, whose renders share this module. */
 export function clearHiddenOverrides() {
   hiddenHere.set([]);
+}
+
+/** The `subscriptionPrices` setting, parsed; none until the settings load. */
+export function useSubscriptionPrices(): Record<string, number> {
+  const raw = useSettings().values?.subscriptionPrices;
+  return useMemo(() => parseSubscriptionPrices(raw), [raw]);
 }
 
 /** The `hiddenProviders` setting, parsed, with the ids just pressed; none until the settings load. */
