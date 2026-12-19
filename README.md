@@ -276,7 +276,15 @@ right edge and the two rings in the sidebar footer.
   note under the list. The runs of one automation (bb's automations, same
   agent and title) show as one row with «×N», the newest run's link and the
   runs' sum, among the leading 60 threads. There is no breakdown by model:
-  bb's token-usage events name no model. «Collapse» at the top right folds the
+  bb's token-usage events name no model. Under the total, «≈ $12 at API
+  prices» estimates what the period's tokens would cost at the providers'
+  public API prices, and each top thread shows its own; it is not a bill (a
+  subscription costs what it costs). Prices come from LiteLLM's public price
+  table, downloaded from GitHub at most once a day; the setting «Cost at API
+  prices» turns the download and the line off. The estimate prices each
+  thread's growth at the model of its latest turn, cache writes at the input
+  price, and counts only from the upgrade to 0.4.51 («from <day>» until the
+  period lies wholly after it). Models missing from the table add nothing. «Collapse» at the top right folds the
   widget to the period switch and the total; the browser remembers it. The
   setting «Tokens on the home page» turns the home widget off.
 - **Live context.** The server listens to the thread's context events
