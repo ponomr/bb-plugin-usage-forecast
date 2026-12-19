@@ -1,7 +1,7 @@
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it } from "vitest";
 import { Storage } from "../src/server/storage";
-import { TokenCounter } from "../src/server/token-counter";
+import { groupAutomationRuns, TokenCounter } from "../src/server/token-counter";
 import { DAY_MS, HOUR_MS, MIN_MS } from "../src/shared/windows";
 import { FakeThreads, NOW } from "./helpers";
 
@@ -220,7 +220,7 @@ describe("TokenCounter", () => {
     await counter.backfill();
     const stored = JSON.stringify([await kv.get("tokens:hours"), await kv.get("tokens:threads")]);
     expect(stored).not.toMatch(/secret|text|@/);
-    expect(Object.keys(JSON.parse(stored)[1].threads.thr_a).sort()).toEqual(["all", "days", "out", "providerId", "seq", "sumAll", "sumWork", "updatedAt", "work"]);
+    expect(Object.keys(JSON.parse(stored)[1].threads.thr_a).sort()).toEqual(["all", "days", "hours", "out", "providerId", "seq", "sumAll", "sumWork", "updatedAt", "work"]);
   });
 
   it("collectOld: after the first collection, counts each thread that ended before the buckets into its day, once", async () => {
@@ -313,8 +313,41 @@ describe("TokenCounter", () => {
       throw new Error("gone: secret title");
     };
     expect((await failing.counter.topThreads(null, 1)).threads[0]!.title).toBeNull();
-    expect(failing.logs.at(-1)).toBe("warn token thread title skipped thr_a: Error");
+    expect(failing.logs).toContain("warn token thread title skipped thr_a: Error");
     expect(logs.join("\n")).not.toContain("secret");
+  });
+
+  it("tokenThreads with windows: each provider's thread hours from its window start, the hours' start in the answer", async () => {
+    const { counter } = setup(threeThreads());
+    await counter.backfill();
+    const all = await counter.topThreads(null, 5, { "claude-code": 0, codex: 0 });
+    expect(all.threads.map((t) => [t.threadId, t.all])).toEqual([
+      ["thr_a", 30_000],
+      ["thr_b", 5_000],
+    ]);
+    expect(all.hoursSince).toBe(0);
+    expect((await counter.topThreads(null, 5, { codex: 0 })).threads.map((t) => t.threadId)).toEqual(["thr_b"]);
+    expect((await counter.topThreads(null, 5, { "claude-code": NOW + HOUR_MS })).threads).toEqual([]);
+  });
+
+  it("groupAutomationRuns: runs of one automation (same provider and title) merge into one row with the newest id and the run count", () => {
+    const row = (threadId: string, all: number, updatedAt: number, providerId = "claude-code") => ({ threadId, providerId, all, updatedAt, estimated: false });
+    const auto = (title: string | null) => ({ title, origin: "automations" });
+    const rows = groupAutomationRuns([
+      { row: row("thr_1", 500, 1), info: auto("Nightly digest") },
+      { row: row("thr_2", 400, 5), info: { title: "Nightly digest", origin: null } },
+      { row: row("thr_3", 300, 9), info: auto("Nightly digest") },
+      { row: row("thr_4", 250, 7, "codex"), info: auto("Nightly digest") },
+      { row: row("thr_5", 200, 3), info: auto(null) },
+      { row: row("thr_6", 100, 2), info: auto(null) },
+    ]);
+    expect(rows.map((r) => [r.threadId, r.all, r.runs])).toEqual([
+      ["thr_3", 800, 2],
+      ["thr_2", 400, undefined],
+      ["thr_4", 250, undefined],
+      ["thr_5", 200, undefined],
+      ["thr_6", 100, undefined],
+    ]);
   });
 
   it("tokenProjects: thread sums by project with names, the personal project marked, unlisted threads under null; the index is cached", async () => {

@@ -4,7 +4,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { HomeTokens } from "../src/app/home-tokens";
-import { COLLAPSED_KEY, TOP_VIEW_KEY } from "../src/app/tokens-panel";
+import { COLLAPSED_KEY, TOP_SCOPE_KEY, TOP_VIEW_KEY } from "../src/app/tokens-panel";
 import { dayBounds } from "../src/app/tokens-model";
 import type { TokenDays, TokenDaysInput, TokenProjects, TokenThreads } from "../src/shared/contract";
 import { DAY_MS } from "../src/shared/windows";
@@ -136,6 +136,35 @@ describe("home Tokens widget, weekly limit and top threads", () => {
     fireEvent.click(link);
     window.removeEventListener("popstate", onPop);
     expect(seen).toEqual(["/threads/thr_big"]);
+  });
+
+  it("counts the top list over each provider's current window: no shares, automation runs as ×N, an empty window keeps the switch", async () => {
+    const start = resetsAt - WEEK;
+    const inWindow: TokenThreads = {
+      threads: [{ threadId: "thr_run", providerId: "claude-code", title: "Nightly digest", all: 900_000, updatedAt: 5, estimated: false, runs: 3 }],
+      daysSince: 0,
+      hoursSince: start + DAY_MS,
+    };
+    const b = backend({
+      snapshot: withWeekly,
+      tokenDays: async (input) => answer(input),
+      tokenThreads: async (input) => ("windows" in input && input.windows !== undefined ? inWindow : threads),
+    });
+    render(HostSection, {}, b);
+    const scope = (v: string) => screen.getByTestId("top-scope").querySelector(`[data-scope="${v}"]`)!;
+    await screen.findByTestId("top-scope");
+    fireEvent.click(scope("week"));
+    await waitFor(() => expect(screen.getByTestId("top-threads").querySelector('[data-thread="thr_run"]')).not.toBeNull());
+    expect(callsTo(b, "tokenThreads").at(-1)!.input).toMatchObject({ windows: { "claude-code": start, codex: start } });
+    expect(window.localStorage.getItem(TOP_SCOPE_KEY)).toBe("week");
+    const row = screen.getByTestId("top-threads").querySelector('[data-thread="thr_run"]')!;
+    expect(row.textContent).toBe("Nightly digest×3900k");
+    expect(screen.getByTestId("tokens-panel").textContent).toContain("counted by hour from");
+    // No provider has a 5-hour window here: the list says so and the switch stays.
+    fireEvent.click(scope("five"));
+    await waitFor(() => expect(screen.getByTestId("tokens-panel").textContent).toContain("No provider reports this window."));
+    fireEvent.click(scope("period"));
+    expect(window.localStorage.getItem(TOP_SCOPE_KEY)).toBe("period");
   });
 
   it("a period that starts before threads were counted by day says from when", async () => {

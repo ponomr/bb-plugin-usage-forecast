@@ -380,8 +380,8 @@ export default async function plugin(bb: BbPluginApi) {
     setCardStyle: (input) => setCardStyle((values) => settingsHandle.experimental_set(values), input),
     tokens: ({ threadId, dayStart, monthStart }) => counter.view(threadId ?? null, dayStart, monthStart),
     tokenDays: ({ bounds }) => counter.days(bounds),
-    tokenThreads: ({ from, limit }) => counter.topThreads(from, limit),
-    tokenProjects: ({ from }) => counter.topProjects(from),
+    tokenThreads: ({ from, limit, windows }) => counter.topThreads(from, limit, windows),
+    tokenProjects: ({ from, windows }) => counter.topProjects(from, windows),
     tokenMarks: ({ marks }) => counter.marks(marks),
     codexReset: ({ hostId }) => service.codexReset(hostId),
   });

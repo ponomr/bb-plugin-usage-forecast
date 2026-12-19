@@ -12,8 +12,9 @@ import {
   projectSums,
   sumByBounds,
   sumSince,
+  byTokens,
   threadSums,
-  topThreads,
+  threadWindowSums,
   TOKEN_RETENTION_MS,
   tokenEventFromRow,
   withOutSince,
@@ -21,6 +22,7 @@ import {
   type ProviderDays,
   type TokenEvent,
   type TokenPair,
+  type ThreadSum,
   type TokenState,
 } from "../shared/tokens";
 import { MAX_VALUE_BYTES, type Storage } from "./storage";
@@ -68,8 +70,9 @@ export interface TokenDaysView {
 
 /** RPC `tokenThreads`. */
 export interface TokenThreadsView {
-  threads: Array<{ threadId: string; providerId: string; title: string | null; all: number; updatedAt: number; estimated: boolean }>;
+  threads: Array<{ threadId: string; providerId: string; title: string | null; all: number; updatedAt: number; estimated: boolean; runs?: number }>;
   daysSince: number | null;
+  hoursSince?: number | null;
 }
 
 /** RPC `tokenProjects`. */
@@ -101,6 +104,47 @@ interface ProjectIndex {
   projects: Map<string, { name: string | null; personal: boolean }>;
 }
 
+interface ThreadInfo {
+  title: string | null;
+  /** `originPluginId` of the thread: `automations` for a scheduled run. */
+  origin: string | null;
+}
+
+/** The plugin id bb's automations start their runs with. */
+const AUTOMATIONS_PLUGIN_ID = "automations";
+/** How many rows per asked row are read to find the runs of one automation. */
+const AUTOMATION_LOOKAHEAD = 3;
+
+type TopRow = TokenThreadsView["threads"][number];
+
+/**
+ * Rows in token order with titles; the runs of one automation (same
+ * provider and title, started by bb's automations) merge into the first,
+ * which takes the newest run's id and time, the sum and the run count.
+ */
+export function groupAutomationRuns(rows: ReadonlyArray<{ row: ThreadSum; info: ThreadInfo }>): TopRow[] {
+  const out: TopRow[] = [];
+  const groups = new Map<string, TopRow>();
+  for (const { row, info } of rows) {
+    const key = info.origin === AUTOMATIONS_PLUGIN_ID && info.title !== null ? `${row.providerId}\n${info.title}` : null;
+    const group = key === null ? undefined : groups.get(key);
+    if (group === undefined) {
+      const next: TopRow = { ...row, title: info.title };
+      out.push(next);
+      if (key !== null) groups.set(key, next);
+      continue;
+    }
+    group.all += row.all;
+    group.estimated ||= row.estimated;
+    group.runs = (group.runs ?? 1) + 1;
+    if (row.updatedAt > group.updatedAt) {
+      group.updatedAt = row.updatedAt;
+      group.threadId = row.threadId;
+    }
+  }
+  return out.sort((a, b) => b.all - a.all || b.updatedAt - a.updatedAt);
+}
+
 export interface TokenThreadRow extends TokenPair {
   threadId: string;
   providerId: string;
@@ -130,7 +174,7 @@ export class TokenCounter {
   private chain: Promise<unknown> = Promise.resolve();
   private backfilling = false;
   private collectingOld = false;
-  private readonly titles = new Map<string, string | null>();
+  private readonly titles = new Map<string, ThreadInfo>();
   private projectIndex: ProjectIndex | null = null;
   private projectIndexing: Promise<ProjectIndex> | null = null;
   private lastInvalidateAt = -Infinity;
@@ -394,20 +438,24 @@ export class TokenCounter {
   }
 
   /** RPC `tokenThreads`: the threads with the most tokens since `from` (null: ever), with their titles. */
-  async topThreads(from: number | null, limit: number): Promise<TokenThreadsView> {
+  async topThreads(from: number | null, limit: number, windows?: Readonly<Record<string, number>>): Promise<TokenThreadsView> {
     const state = await this.serial(() => this.loaded());
-    const rows = topThreads(state, from, limit);
-    const threads = await Promise.all(rows.map(async (row) => ({ ...row, title: await this.title(row.threadId) })));
-    return { threads, daysSince: state.threadDaysSince };
+    const sums = windows === undefined ? threadSums(state, from) : threadWindowSums(state, windows);
+    // Runs of one automation become one row; only the leading rows are read,
+    // so a run outside them stays out of its row's sum.
+    const leading = byTokens(sums).slice(0, limit * AUTOMATION_LOOKAHEAD);
+    const infos = await Promise.all(leading.map(async (row) => ({ row, info: await this.info(row.threadId) })));
+    const threads = groupAutomationRuns(infos).slice(0, limit);
+    return windows === undefined ? { threads, daysSince: state.threadDaysSince } : { threads, daysSince: state.threadDaysSince, hoursSince: state.threadHoursSince };
   }
 
   /**
    * RPC `tokenProjects`: the period's thread sums (as `topThreads`) summed by
    * project. Threads bb no longer lists go under a null project.
    */
-  async topProjects(from: number | null): Promise<TokenProjectsView> {
+  async topProjects(from: number | null, windows?: Readonly<Record<string, number>>): Promise<TokenProjectsView> {
     const state = await this.serial(() => this.loaded());
-    const rows = threadSums(state, from);
+    const rows = windows === undefined ? threadSums(state, from) : threadWindowSums(state, windows);
     const index = await this.projectsOf(rows.map((r) => r.threadId));
     const projects = projectSums(rows, (threadId) => index.threadProject.get(threadId) ?? null)
       .slice(0, TOKEN_PROJECTS_MAX)
@@ -459,22 +507,22 @@ export class TokenCounter {
     return { providers, since: countedFrom(state), backfillDone: state.backfill.done };
   }
 
-  /** A thread's title, from bb, kept for the plugin's lifetime (titles rarely change); null when the read fails. */
-  private async title(threadId: string): Promise<string | null> {
+  /** The thread's title and the plugin that started it, cached; null fields when it could not be read. */
+  private async info(threadId: string): Promise<ThreadInfo> {
     const cached = this.titles.get(threadId);
     if (cached !== undefined) return cached;
-    let title: string | null = null;
+    let info: ThreadInfo;
     try {
-      const t = (await this.deps.threads.get({ threadId })) as { title?: unknown; titleFallback?: unknown } | null;
+      const t = (await this.deps.threads.get({ threadId })) as { title?: unknown; titleFallback?: unknown; originPluginId?: unknown } | null;
       const text = [t?.title, t?.titleFallback].find((x): x is string => typeof x === "string" && x.trim() !== "");
-      title = text === undefined ? null : text.trim();
+      info = { title: text === undefined ? null : text.trim(), origin: typeof t?.originPluginId === "string" ? t.originPluginId : null };
     } catch (cause) {
       this.deps.log.warn(`token thread title skipped ${threadId}: ${errorClass(cause)}`);
-      return null;
+      return { title: null, origin: null };
     }
     if (this.titles.size >= TITLE_CACHE) this.titles.delete(this.titles.keys().next().value!);
-    this.titles.set(threadId, title);
-    return title;
+    this.titles.set(threadId, info);
+    return info;
   }
 
   /** The most recently updated threads, newest first. */

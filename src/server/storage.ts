@@ -207,6 +207,7 @@ function parseTokenState(hoursValue: unknown, threadsStored: unknown, daysValue:
           seq: e.seq,
           days: Array.isArray(e.days) ? e.days.filter((d): d is [number, number] => Array.isArray(d) && d.length === 2 && d.every(isNum)) : [],
           ...(isNum(e.lastBefore) ? { lastBefore: e.lastBefore } : {}),
+          ...threadHoursOf(e.hours),
         };
       }
     }
@@ -222,9 +223,17 @@ function parseTokenState(hoursValue: unknown, threadsStored: unknown, daysValue:
     if (isNum(threadsStored.evictedBefore)) state.evictedBefore = threadsStored.evictedBefore;
     if (isNum(threadsStored.outSince)) state.outSince = threadsStored.outSince;
     if (isNum(threadsStored.threadDaysSince)) state.threadDaysSince = threadsStored.threadDaysSince;
+    if (isNum(threadsStored.threadHoursSince)) state.threadHoursSince = threadsStored.threadHoursSince;
     state.oldThreadsDone = threadsStored.oldThreadsDone === true;
   }
   return state;
+}
+
+/** A thread's stored `hours`, or nothing when absent, malformed or empty. */
+function threadHoursOf(value: unknown): { hours?: Array<[number, number]> } {
+  if (!Array.isArray(value)) return {};
+  const hours = value.filter((h): h is [number, number] => Array.isArray(h) && h.length === 2 && h.every(isNum));
+  return hours.length === 0 ? {} : { hours };
 }
 
 function isLatest(value: unknown): value is StoredLatest {

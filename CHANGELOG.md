@@ -4,6 +4,19 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.48 — 2026-12-19
+
+### Added
+
+- «Top spenders» counts over the period or over each provider's current
+  limit window: a switch «All time / 5H window / Week window» under its
+  heading, remembered by the browser. A window lists each thread's tokens
+  since its provider's window began, without shares; threads keep their
+  growth per UTC hour for 8 days for this, so a window that began before
+  the upgrade is marked as partial (UF-25).
+- The runs of one automation (started by bb's automations, same agent and
+  title) show as one row with «×N», the runs' sum and the newest run's link.
+
 ## 0.4.47 — 2026-12-19
 
 ### Added

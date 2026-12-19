@@ -23,8 +23,8 @@ auto-compact without open clients.
   (`headroom.ts`), the plan multiplier and its text (`plan.ts`) and the
   `hiddenProviders` setting's parser (`hidden-providers.ts`), and the token
   totals' pure core: counting with the output share, hourly entries rolled
-  into UTC days past retention, each thread's last 32 UTC days for the
-  top-threads list and its sums by project, trims, sums by day bounds and number format
+  into UTC days past retention, each thread's last 32 UTC days and 8 days of UTC hours for the
+  top-threads list (by period or by limit window) and its sums by project, trims, sums by day bounds and number format
   (`tokens.ts`), the providers' colours (`provider-colors.ts`: brand table,
   then bb's `iconTint`, then a hashed fallback),
   and the host-entry contract with the parsers of Codex's reset-credit
@@ -265,6 +265,10 @@ Token usage (checked 2026-11-16 with a throwaway plugin over 105 threads):
   «Thread event limit cannot exceed 100»); there is no cursor, the next page
   is `afterSeq: String(<last seq>)`. `order: "desc", limit: "1"` gives the
   newest event.
+- A thread an automation started has `originPluginId: "automations"` in
+  `threads.get` (checked 2026-12-19); the top list merges such runs by
+  provider and title. `thread/tokenUsage/updated` names no model, so tokens
+  cannot be split by model.
 - The host keeps only the newest `thread/tokenUsage/updated` event of a
   thread: every one of the 105 threads, idle or archived, had at most one.
   It is written at the end of a turn; a thread in its first turn has none.

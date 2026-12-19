@@ -250,15 +250,17 @@ export function useTokenDays() {
 }
 
 /** The threads with the most tokens since `from` (null: ever), for the home widget. */
-export function useTokenThreads(from: number | null, limit: number) {
-  const query = experimental_useRpcQuery({ contract: usageForecastContract, method: "tokenThreads", input: { from, limit } });
+export function useTokenThreads(from: number | null, limit: number, windows?: Record<string, number>) {
+  const input = windows === undefined ? { from, limit } : { from, limit, windows };
+  const query = experimental_useRpcQuery({ contract: usageForecastContract, method: "tokenThreads", input });
   useInterval(() => void query.refetch(), TOKENS_REFETCH_MS);
   return query;
 }
 
 /** The period's tokens by project, for the home widget; asked only while `enabled`. */
-export function useTokenProjects(from: number | null, enabled: boolean) {
-  const query = experimental_useRpcQuery({ contract: usageForecastContract, method: "tokenProjects", input: { from }, enabled });
+export function useTokenProjects(from: number | null, enabled: boolean, windows?: Record<string, number>) {
+  const input = windows === undefined ? { from } : { from, windows };
+  const query = experimental_useRpcQuery({ contract: usageForecastContract, method: "tokenProjects", input, enabled });
   useInterval(() => {
     if (enabled) void query.refetch();
   }, TOKENS_REFETCH_MS);
