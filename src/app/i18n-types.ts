@@ -199,8 +199,9 @@ export interface Strings {
   tokenPeriodLabel: string;
   /** The word under the big number: "tokens". */
   tokensWord: string;
-  /** "2.83B in · 19.7M out · 96% cached"; `inOut` null when output is not counted for the whole period. */
-  tokensBreakdown(inOut: { in: string; out: string } | null, cached: string | null): string;
+  /** "2.83B in · 19.7M out" when output is counted for the whole period. */
+  tokensInOut(input: string, output: string): string;
+  tokensCached(cached: string): string;
   /** Why in and out are missing: they are counted from this date. */
   tokensOutFrom(date: string): string;
   /** "since 12 Nov": the earliest data. */
@@ -215,11 +216,11 @@ export interface Strings {
   tokensCollecting: string;
   /** The wide view's plan summary: "Plans: Max, Plus". */
   tokensPlans(plans: string): string;
-  /** «≈ $12 at API prices»; `from` names the day costs start when the period began earlier. */
-  tokensCost(usd: string, from: string | null): string;
+  /** `from` names the day costs start when the period began earlier. */
+  tokensCost(from: string | null): string;
   tokensCostTitle: string;
-  /** A provider's payback line: «Claude Code: $420 · 2.1× of $200/mo». */
-  tokensPayback(name: string, usd: string, ratio: number, price: string): string;
+  tokensPaybackRatio(ratio: number): string;
+  tokensPaybackPlan(price: string): string;
   /** Its hover text: the subscription's price for the compared time. */
   /** `fromPlan`: the price is the plan's public list price, not the setting's. */
   tokensPaybackTitle(planUsd: string, days: number, fromPlan: boolean): string;

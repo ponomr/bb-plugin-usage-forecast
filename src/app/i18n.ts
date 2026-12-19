@@ -162,10 +162,8 @@ export const en: Strings = {
   tokenPeriod: { all: "All time", d30: "30d", d7: "7d", today: "Today" },
   tokenPeriodLabel: "Period",
   tokensWord: "tokens",
-  tokensBreakdown: (inOut, cached) =>
-    [inOut === null ? null : `${inOut.in} in`, inOut === null ? null : `${inOut.out} out`, cached === null ? null : `${cached} cached`]
-      .filter((p) => p !== null)
-      .join(" · "),
+  tokensInOut: (input, output) => `${input} in · ${output} out`,
+  tokensCached: (cached) => `${cached} cached`,
   tokensOutFrom: (date) => `In and out are counted from ${date}.`,
   tokensSince: (date) => `since ${date}`,
   tokensDaily: "Daily",
@@ -175,9 +173,10 @@ export const en: Strings = {
   tokensNoData: "No token data yet.",
   tokensCollecting: "Counting earlier threads…",
   tokensPlans: (plans) => `Plans: ${plans}`,
-  tokensCost: (usd, from) => (from === null ? `≈ ${usd} at API prices` : `≈ ${usd} at API prices from ${from}`),
+  tokensCost: (from) => (from === null ? "at API prices" : `at API prices from ${from}`),
   tokensCostTitle: "An estimate at the models' API prices (LiteLLM's table), not a bill: a subscription is not charged per token. Cache writes count at the input price.",
-  tokensPayback: (name, usd, ratio, price) => `${name}: ${usd} · ${ratioText(ratio, ".")}× of ${price}/mo`,
+  tokensPaybackRatio: (ratio) => `${ratioText(ratio, ".")}×`,
+  tokensPaybackPlan: (price) => `of ${price}/mo`,
   tokensPaybackTitle: (planUsd, days, fromPlan) =>
     `The cost at API prices against the subscription for the same ${daysText(days, "en")} (${planUsd}); above 1× the subscription pays off. ${
       fromPlan ? "The plan's public monthly price; «Subscription prices» overrides it." : "Price from «Subscription prices»."
@@ -417,10 +416,8 @@ export const ru: Strings = {
   tokenPeriod: { all: "Всё время", d30: "30 дн", d7: "7 дн", today: "Сегодня" },
   tokenPeriodLabel: "Период",
   tokensWord: "токенов",
-  tokensBreakdown: (inOut, cached) =>
-    [inOut === null ? null : `вход ${inOut.in}`, inOut === null ? null : `выход ${inOut.out}`, cached === null ? null : `из кэша ${cached}`]
-      .filter((p) => p !== null)
-      .join(" · "),
+  tokensInOut: (input, output) => `вход ${input} · выход ${output}`,
+  tokensCached: (cached) => `из кэша ${cached}`,
   tokensOutFrom: (date) => `Вход и выход считаются с ${date}.`,
   tokensSince: (date) => `с ${date}`,
   tokensDaily: "По дням",
@@ -430,9 +427,10 @@ export const ru: Strings = {
   tokensNoData: "Данных о токенах пока нет.",
   tokensCollecting: "Считаю прошлые треды…",
   tokensPlans: (plans) => `Планы: ${plans}`,
-  tokensCost: (usd, from) => (from === null ? `≈ ${usd} по ценам API` : `≈ ${usd} по ценам API с ${from}`),
+  tokensCost: (from) => (from === null ? "по ценам API" : `по ценам API с ${from}`),
   tokensCostTitle: "Оценка по ценам моделей в API (таблица LiteLLM), а не счёт: подписка не платит за токены. Запись в кэш считается по цене входа.",
-  tokensPayback: (name, usd, ratio, price) => `${name}: ${usd} · ${ratioText(ratio, ",")}× от ${price}/мес`,
+  tokensPaybackRatio: (ratio) => `${ratioText(ratio, ",")}×`,
+  tokensPaybackPlan: (price) => `от ${price}/мес`,
   tokensPaybackTitle: (planUsd, days, fromPlan) =>
     `Стоимость по ценам API против подписки за те же ${daysText(days, "ru")} (${planUsd}); больше 1× — подписка окупается. ${
       fromPlan ? "Цена тарифа — публичная месячная; настройка «Цены подписок» её заменяет." : "Цена из настройки «Цены подписок»."

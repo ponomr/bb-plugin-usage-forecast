@@ -8,7 +8,7 @@ import { experimental_useProviders } from "@get-bb/plugin-sdk/app";
 import { cn } from "../../lib/utils";
 import { providerColors, type ProviderColor } from "../shared/provider-colors";
 import type { TokenProjects, TokenThreads } from "../shared/contract";
-import { formatTokenCount, type TokenSums } from "../shared/tokens";
+import { formatTokenCount } from "../shared/tokens";
 import { providerName } from "./format";
 import {
   errorText,
@@ -174,11 +174,6 @@ const percent = (p: number | null) => (p === null ? null : `${p}%`);
 /** "16 Dec" for the heatmap's label; `long` ("16 December") inside a sentence, where a short month's dot would clash. */
 function dayText(s: Strings, at: number, long = false): string {
   return new Intl.DateTimeFormat(s.locale, { day: "numeric", month: long ? "long" : "short" }).format(at);
-}
-
-function breakdown(s: Strings, total: TokenSums, inOutKnown: boolean): string {
-  const inOut = inOutKnown && total.all > 0 ? { in: fmt(s, total.all - total.out), out: fmt(s, total.out) } : null;
-  return s.tokensBreakdown(inOut, percent(cachedPercent(total)));
 }
 
 function Dot({ color, dark }: { color: ProviderColor | undefined; dark: boolean }) {
@@ -685,6 +680,10 @@ export function TokensPanel() {
     return plan === undefined ? formatUsd(r.price) : `${plan} ${formatUsd(r.price)}`;
   };
   const outNote = !model.inOutKnown && data.outSince !== null && data.outSince > 0 ? s.tokensOutFrom(dayText(s, data.outSince, true)) : null;
+  const cached = percent(cachedPercent(model.total));
+  const inOut = model.inOutKnown && model.total.all > 0
+    ? s.tokensInOut(fmt(s, model.total.all - model.total.out), fmt(s, model.total.out))
+    : null;
   const extraLegend = model.legend.filter((id) => !model.rows.some((r) => r.providerId === id));
   return (
     <div className="flex flex-col gap-3 text-sm" data-testid="tokens-panel">
@@ -695,34 +694,51 @@ export function TokensPanel() {
           <WidgetToggle open={!collapsed} label={s.tokensWidgetToggle(!collapsed)} onClick={() => setCollapsed(!collapsed)} />
         </div>
       </div>
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-        <div className="flex flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-bold text-2xl tabular-nums" data-testid="token-total">
             {fmt(s, model.total.all)} <span className="font-normal text-muted-foreground text-xs">{s.tokensWord}</span>
           </span>
-          <span className="text-muted-foreground tabular-nums" title={outNote ?? undefined} data-testid="token-breakdown">
-            {breakdown(s, model.total, model.inOutKnown)}
-          </span>
-          {cost === null ? null : (
-            <span className="text-muted-foreground tabular-nums" title={s.tokensCostTitle} data-testid="token-cost">
-              {s.tokensCost(formatUsd(cost.usd), cost.partial && cost.since !== null ? dayText(s, cost.since, true) : null)}
+          {cached === null ? null : (
+            <span className="rounded-full bg-muted px-2 py-0.5 font-medium text-xs tabular-nums" title={outNote ?? undefined} data-testid="token-cache">
+              {s.tokensCached(cached)}
             </span>
           )}
-          {cost === null
-            ? null
-            : paybacks.map((r) => (
-                <span
+          <span className="text-muted-foreground text-xs tabular-nums empty:hidden" title={outNote ?? undefined} data-testid="token-breakdown">
+            {inOut}
+          </span>
+        </div>
+        {plans.length > 0 ? <span className="text-muted-foreground text-xs">{s.tokensPlans(plans.join(", "))}</span> : null}
+      </div>
+      {cost === null ? null : (
+        <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 tabular-nums">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5" title={s.tokensCostTitle} data-testid="token-cost">
+            <strong className="shrink-0 font-semibold text-lg">≈ {formatUsd(cost.usd)}</strong>{" "}
+            <span className="text-muted-foreground text-xs">{s.tokensCost(cost.partial && cost.since !== null ? dayText(s, cost.since, true) : null)}</span>
+          </div>
+          {paybacks.length > 0 ? (
+            <ul className="mt-2 divide-y divide-border border-border border-t text-xs">
+              {paybacks.map((r) => (
+                <li
                   key={r.providerId}
-                  className="text-muted-foreground tabular-nums"
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1.5 last:pb-0"
                   title={s.tokensPaybackTitle(formatUsd(r.planUsd), ((r.planUsd / r.price) * MONTH_MS) / DAY_MS, r.providerId.toLowerCase() in subs.plans)}
                   data-testid="token-payback"
                 >
-                  {s.tokensPayback(nameOf(r.providerId), formatUsd(r.usd), r.ratio, priceText(r))}
-                </span>
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-medium">{nameOf(r.providerId)}</span>{" "}
+                    <span>{formatUsd(r.usd)}</span>
+                  </span>{" "}
+                  <span className="text-muted-foreground">
+                    <strong className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground">{s.tokensPaybackRatio(r.ratio)}</strong>{" "}
+                    {s.tokensPaybackPlan(priceText(r))}
+                  </span>
+                </li>
               ))}
+            </ul>
+          ) : null}
         </div>
-        {plans.length > 0 ? <span className="text-muted-foreground">{s.tokensPlans(plans.join(", "))}</span> : null}
-      </div>
+      )}
       {collapsed ? null : (
         <>
           {!data.backfillDone ? <span className="text-muted-foreground">{s.tokensCollecting}</span> : null}
