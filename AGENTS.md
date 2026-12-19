@@ -39,7 +39,9 @@ auto-compact without open clients.
   `tokenProjects` (projects from `threads.list` and `projects.list`, cached) and
   `tokenMarks` answers (`token-counter.ts`), the per-host Codex reset credits cache and
   redeem (`codex-resets.ts`), the Account Pooler reader (`pool.ts`: each
-  pool account stored like a host under `pool~<hash>`), LiteLLM's price
+  pool account stored like a host under `pool~<hash>`), other plugins'
+  `provider-usage.v1` limits merged into each host's poll answer
+  (`extra-sources.ts`), LiteLLM's price
   table, downloaded at most daily and kept only for the models seen
   (`prices.ts`), CLI.
 - `src/app/` — composer band (design after `claude-code-usage-quota-mod`;
@@ -84,7 +86,9 @@ an account). Detail: Layout above and `docs/`.
    owner's decision, 2026-12-19): with the `apiPrices` setting on (default),
    the server downloads LiteLLM's public price table from GitHub at most once
    a day for the cost estimate (`src/server/prices.ts`); it is not a provider
-   API and the request carries no user data.
+   API and the request carries no user data. The fourth: other plugins'
+   `provider-usage.v1` limits (Kimi, Gemini…) are read over that RPC
+   (`extra-sources.ts`); those plugins collect them.
 2. **No account identifiers in logs or storage.** `usageLimits` returns
    `accountEmail` and an undocumented `accountKey`; drop both before logging
    or storing anything. The same holds for the Account Pooler's
@@ -399,7 +403,14 @@ plugin rpc list`, none installed here):
   `grok-build-usage` itself reads `usageLimits` for the `grok` provider, so
   Grok's windows reach `usageLimits` where its provider reports usage
   (unchecked live). In bb 0.52 `provider-claude-code`, `provider-codex` and
-  `provider-acp` publish that interface too. Reading every publisher is UF-30.
+  `provider-acp` publish that interface too, with the same providers as
+  `usageLimits` (ACP: `acp-opencode`, `acp-grok`, `acp-antigravity`, checked
+  2026-12-19), each resource scoped to a host. Since 0.4.52 the plugin finds
+  publishers with `plugins.experimental_discoverRpc({method})` and skips
+  those three and `account-pool`. `gemini-quota`'s `getResource` with
+  `refresh: true` runs `agy` in a terminal, so the plugin always asks with
+  `refresh: false`; that plugin reads by itself every minute. `kimi-usage`
+  names its provider «Kimi Code», `gemini-quota` «Gemini».
 
 Account Pooler (checked 2026-12-13, bb 0.52.0, `account-pool@0.1.0`
 builtin, with `bb plugin rpc list|inspect|call account-pool`):

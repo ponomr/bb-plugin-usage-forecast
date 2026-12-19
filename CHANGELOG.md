@@ -4,6 +4,18 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.52 — 2026-12-19
+
+### Added
+
+- Limits from other plugins (UF-30): providers that plugins such as
+  `kimi-usage` and `gemini-quota` publish over the `provider-usage.v1` RPC
+  join the host they belong to (a shared one the primary host), with the
+  same widgets, forecast, pace and pushes. bb's own provider plugins and the
+  Account Pooler are skipped; a provider the host reports is never replaced.
+  Sources are found within 10 minutes of install and asked for their latest
+  reading without a forced refresh.
+
 ## 0.4.51 — 2026-12-19
 
 ### Added
