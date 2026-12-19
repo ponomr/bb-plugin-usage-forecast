@@ -22,6 +22,7 @@ export function settingsOf(over: Partial<PluginSettings> = {}): () => Promise<Pl
     autoCompactTiming: "idle",
     pollIntervalMinutes: 2,
     pollSlowWhenIdle: true,
+    apiPrices: true,
     contextLimitTokens: 150_000,
     providerLimitTokens: { "claude-code": 0, codex: 0 },
     limitNotifyEnabled: true,
@@ -200,6 +201,8 @@ export class FakeThreads implements ThreadsSdk {
   eventCalls: Array<{ threadId: string; order: string; limit: string; afterSeq?: string }> = [];
   /** Thread ids whose `events` call throws. */
   eventErrors = new Set<string>();
+  /** The model of each thread's newest turn request (`client/turn/requested`). */
+  turnModel = new Map<string, string>();
 
   /** Adds a token-usage event row to a thread; `seq` grows by one per call. */
   tokenEvent(threadId: string, createdAt: number, total: Record<string, number>, promptCacheTtlMs?: number): this {
@@ -222,7 +225,11 @@ export class FakeThreads implements ThreadsSdk {
     }));
   }
 
-  async events({ threadId, order, limit, afterSeq }: { threadId: string; order: "asc" | "desc"; limit: string; afterSeq?: string }) {
+  async events({ threadId, types, order, limit, afterSeq }: { threadId: string; types?: readonly string[]; order: "asc" | "desc"; limit: string; afterSeq?: string }) {
+    if (types?.[0] === "client/turn/requested") {
+      const model = this.turnModel.get(threadId);
+      return model === undefined ? [] : [{ seq: 1, type: "client/turn/requested", data: { execution: { model } } }];
+    }
     this.eventCalls.push({ threadId, order, limit, ...(afterSeq === undefined ? {} : { afterSeq }) });
     if (this.eventErrors.has(threadId)) throw new Error(`events of ${threadId} failed: secret message text`);
     const n = Number(limit);

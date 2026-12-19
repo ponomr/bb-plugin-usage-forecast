@@ -6,6 +6,7 @@ import { fullWindows, type ClosedWindow } from "../shared/forecast";
 import type { HeldPace } from "../shared/pace";
 import type { CompactLogEntry, ProviderLimits } from "../shared/contract";
 import { parseLang, type Lang } from "../shared/language";
+import { emptyCostState, type CostState, type Price } from "../shared/costs";
 import { emptyTokenState, type DayEntry, type HourEntry, type ThreadEntry, type TokenState, threadsValue } from "../shared/tokens";
 
 /** Upper bound for any serialized value, in bytes. */
@@ -45,6 +46,8 @@ export const keys = {
   tokenHours: "tokens:hours",
   tokenThreads: "tokens:threads",
   tokenDays: "tokens:days",
+  tokenCosts: "tokens:costs",
+  prices: "prices:litellm",
   formLanguage: "settings:form-language",
 } as const;
 
@@ -507,4 +510,67 @@ export class Storage {
     if (byteLength(value) > MAX_VALUE_BYTES) throw new Error("token threads exceed the value limit");
     await this.kv.set(keys.tokenThreads, value);
   }
+
+  /** The cost ledger; another shape reads as empty. */
+  async costState(): Promise<CostState> {
+    return parseCostState(await this.kv.get<unknown>(keys.tokenCosts));
+  }
+
+  async setCostState(state: CostState): Promise<void> {
+    if (byteLength(state) > MAX_VALUE_BYTES) throw new Error("token costs exceed the value limit");
+    await this.kv.set(keys.tokenCosts, state);
+  }
+
+  /** The prices of the models seen, from the last LiteLLM download; null before one. */
+  async prices(): Promise<StoredPrices | null> {
+    return parseStoredPrices(await this.kv.get<unknown>(keys.prices));
+  }
+
+  async setPrices(prices: StoredPrices): Promise<void> {
+    if (byteLength(prices) > MAX_VALUE_BYTES) throw new Error("prices exceed the value limit");
+    await this.kv.set(keys.prices, prices);
+  }
+}
+
+/** Seen models' prices; a model LiteLLM does not list is stored as null. */
+export interface StoredPrices {
+  /** Epoch ms of the download they come from. */
+  fetchedAt: number;
+  models: Record<string, Price | null>;
+}
+
+const isUsd = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+
+function parsePrice(value: unknown): Price | null {
+  const p = value as Partial<Price> | null;
+  return p !== null && typeof p === "object" && isUsd(p.input) && isUsd(p.output) && isUsd(p.cacheRead)
+    ? { input: p.input, output: p.output, cacheRead: p.cacheRead }
+    : null;
+}
+
+function parseStoredPrices(value: unknown): StoredPrices | null {
+  const v = value as { fetchedAt?: unknown; models?: unknown } | null;
+  if (v === null || typeof v !== "object" || !isUsd(v.fetchedAt) || typeof v.models !== "object" || v.models === null) return null;
+  const models: Record<string, Price | null> = {};
+  for (const [model, price] of Object.entries(v.models)) models[model] = parsePrice(price);
+  return { fetchedAt: v.fetchedAt, models };
+}
+
+function parseCostEntries(value: unknown): Record<string, Array<[number, number]>> {
+  const out: Record<string, Array<[number, number]>> = {};
+  if (value === null || typeof value !== "object") return out;
+  for (const [id, list] of Object.entries(value)) {
+    if (!Array.isArray(list)) continue;
+    const entries = list.filter((e): e is [number, number] => Array.isArray(e) && isUsd(e[0]) && isUsd(e[1])).map(([a, b]): [number, number] => [a, b]);
+    if (entries.length > 0) out[id] = entries;
+  }
+  return out;
+}
+
+function parseCostState(value: unknown): CostState {
+  const v = value as Partial<Record<keyof CostState, unknown>> | null;
+  if (v === null || typeof v !== "object") return emptyCostState();
+  const threads: Record<string, number> = {};
+  if (typeof v.threads === "object" && v.threads !== null) for (const [id, usd] of Object.entries(v.threads)) if (isUsd(usd)) threads[id] = usd;
+  return { since: isUsd(v.since) ? v.since : null, hours: parseCostEntries(v.hours), days: parseCostEntries(v.days), threads };
 }

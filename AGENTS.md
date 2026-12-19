@@ -28,8 +28,9 @@ auto-compact without open clients.
   (`tokens.ts`), the providers' colours (`provider-colors.ts`: brand table,
   then bb's `iconTint`, then a hashed fallback),
   and the host-entry contract with the parsers of Codex's reset-credit
-  answers (`codex-resets.ts`), and the `accountPool` setting's values
-  (`account-pool.ts`).
+  answers (`codex-resets.ts`), the `accountPool` setting's values
+  (`account-pool.ts`), and the cost at API prices: the cost ledger by hour,
+  day and thread, model-name matching and USD format (`costs.ts`).
 - `src/server/` — poller (with `pollHost` for one host, `pollMinutes` for
   the idle slowdown) and the poll of a
   thread's host after its turn (`turn-poll.ts`), KV storage, auto-compact, limit push notifications
@@ -38,7 +39,9 @@ auto-compact without open clients.
   `tokenProjects` (projects from `threads.list` and `projects.list`, cached) and
   `tokenMarks` answers (`token-counter.ts`), the per-host Codex reset credits cache and
   redeem (`codex-resets.ts`), the Account Pooler reader (`pool.ts`: each
-  pool account stored like a host under `pool~<hash>`), CLI.
+  pool account stored like a host under `pool~<hash>`), LiteLLM's price
+  table, downloaded at most daily and kept only for the models seen
+  (`prices.ts`), CLI.
 - `src/app/` — composer band (design after `claude-code-usage-quota-mod`;
   `auto-compact-next.ts`: what auto-compact does next),
   context card section, settings section with its live preview (`preview-section.tsx`), the sidebar-footer ring
@@ -77,7 +80,11 @@ an account). Detail: Layout above and `docs/`.
    never on a schedule. The second exception: with the `accountPool`
    setting on, bb's own `account-pool` plugin is read over its
    `provider-usage.v1` RPC (two read methods, see Host facts); bb collects
-   that usage, the plugin still calls no provider API.
+   that usage, the plugin still calls no provider API. The third (the
+   owner's decision, 2026-12-19): with the `apiPrices` setting on (default),
+   the server downloads LiteLLM's public price table from GitHub at most once
+   a day for the cost estimate (`src/server/prices.ts`); it is not a provider
+   API and the request carries no user data.
 2. **No account identifiers in logs or storage.** `usageLimits` returns
    `accountEmail` and an undocumented `accountKey`; drop both before logging
    or storing anything. The same holds for the Account Pooler's
@@ -271,7 +278,9 @@ Token usage (checked 2026-11-16 with a throwaway plugin over 105 threads):
 - A thread an automation started has `originPluginId: "automations"` in
   `threads.get` (checked 2026-12-19); the top list merges such runs by
   provider and title. `thread/tokenUsage/updated` names no model, so tokens
-  cannot be split by model.
+  cannot be split by model. The turn's model is in the
+  `client/turn/requested` event's `data.execution.model` (seen in bb.db
+  2026-12-19); the cost at API prices takes the thread's newest one.
 - The host keeps only the newest `thread/tokenUsage/updated` event of a
   thread: every one of the 105 threads, idle or archived, had at most one.
   It is written at the end of a turn; a thread in its first turn has none.

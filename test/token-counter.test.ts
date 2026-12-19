@@ -317,6 +317,51 @@ describe("TokenCounter", () => {
     expect(logs.join("\n")).not.toContain("secret");
   });
 
+  it("prices each thread's growth by its latest turn's model: the period's cost by provider and each thread's share (UF-26)", async () => {
+    const threads = threeThreads();
+    threads.turnModel.set("thr_a", "claude-opus-5-5");
+    let enabled = true;
+    const asked: string[] = [];
+    const price = { input: 1e-6, output: 1e-5, cacheRead: 1e-7 };
+    const kv = createFakePluginHost({ pluginId: "usage-forecast" }).bb.storage.kv;
+    const storage = new Storage(kv);
+    const counter = new TokenCounter({
+      threads,
+      projects: fakeProjects(),
+      storage,
+      invalidate: () => {},
+      log: { info: () => {}, warn: () => {} },
+      now: () => NOW,
+      sleep: async () => undefined,
+      costs: {
+        enabled: async () => enabled,
+        priceOf: async (model) => {
+          asked.push(model);
+          return price;
+        },
+      },
+    });
+    await counter.backfill();
+    // thr_a: 30k all, 27k of them cache reads; thr_b (codex) has no turn model and stays unpriced.
+    expect(asked).toEqual(["claude-opus-5-5"]);
+    const usd = 3_000 * 1e-6 + 27_000 * 1e-7;
+    const costs = await storage.costState();
+    expect(costs.threads.thr_a).toBeCloseTo(usd);
+    expect(costs.since).toBe(NOW);
+    const days = await counter.days([DAY_START, DAY_START + 24 * HOUR_MS]);
+    expect(days.costs).toEqual([{ providerId: "claude-code", sums: [expect.closeTo(usd)], before: 0 }]);
+    expect(days.costSince).toBe(NOW);
+    const top = await counter.topThreads(null, 5);
+    expect(top.threads.map((t) => [t.threadId, t.cost === undefined ? undefined : Math.round(t.cost * 1e6)])).toEqual([
+      ["thr_a", Math.round(usd * 1e6)],
+      ["thr_b", undefined],
+    ]);
+    // Off: nothing shown, nothing priced.
+    enabled = false;
+    expect((await counter.days([DAY_START, DAY_START + 24 * HOUR_MS])).costs).toBeUndefined();
+    expect((await counter.topThreads(null, 5)).threads[0]!.cost).toBeUndefined();
+  });
+
   it("tokenThreads with windows: each provider's thread hours from its window start, the hours' start in the answer", async () => {
     const { counter } = setup(threeThreads());
     await counter.backfill();

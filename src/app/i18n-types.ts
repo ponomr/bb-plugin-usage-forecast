@@ -215,6 +215,9 @@ export interface Strings {
   tokensCollecting: string;
   /** The wide view's plan summary: "Plans: Max, Plus". */
   tokensPlans(plans: string): string;
+  /** «≈ $12 at API prices»; `from` names the day costs start when the period began earlier. */
+  tokensCost(usd: string, from: string | null): string;
+  tokensCostTitle: string;
   /** The tab's note on where the numbers come from. */
   tokensSource: string;
   /** Heading of the weekly-limit lines. */
@@ -366,6 +369,7 @@ export interface FormStrings {
   /** The home page section's heading. */
   homeTokens: string;
   showHomeTokens: FieldText;
+  apiPrices: FieldText;
   previewSection: FieldText;
   /** The sidebar footer item. */
   footerItem: string;

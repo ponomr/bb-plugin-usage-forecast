@@ -164,9 +164,18 @@ describe("applyEvents (R2–R4)", () => {
     expect(hoursOf(result.state, "codex")).toEqual([[at(11), 50, 50, 0]]);
   });
 
+  it("reports the counted growth at the newest counted event, and none for a baseline", () => {
+    const first = applyEvents(emptyTokenState(), ref(), [ev(1, 1_000, at(1), 800, 50)], NOW);
+    expect(first.growth).toEqual({ work: 800, all: 1_000, out: 50, at: at(1) });
+    const more = applyEvents(first.state, ref(), [ev(2, 1_500, at(2), 1_100, 80), ev(3, 1_600, at(3), 1_150, 90)], NOW);
+    expect(more.growth).toEqual({ work: 350, all: 600, out: 40, at: at(3) });
+    const dropped: TokenState = { ...emptyTokenState(), evictedBefore: at(5) };
+    expect(applyEvents(dropped, ref("thr_b", "claude-code", null), [ev(1, 100, at(4))], NOW).growth).toBeNull();
+  });
+
   it("returns the same state for no usable event", () => {
     const state = emptyTokenState();
-    expect(applyEvents(state, ref(), [], NOW)).toEqual({ state, counted: false });
+    expect(applyEvents(state, ref(), [], NOW)).toEqual({ state, counted: false, growth: null });
   });
 });
 
