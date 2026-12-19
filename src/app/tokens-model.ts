@@ -170,6 +170,28 @@ function heatCells(providers: readonly ProviderDays[], bounds: readonly number[]
   });
 }
 
+/** The period's estimated cost at API prices; null when the server sends none (`apiPrices` off). */
+export interface PeriodCost {
+  usd: number;
+  /** Costs were booked only from `since`, after the period began. */
+  partial: boolean;
+  since: number | null;
+}
+
+export function periodCost(data: TokenDays, bounds: readonly number[], period: TokenPeriod, hidden: readonly string[] = []): PeriodCost | null {
+  if (data.costs === undefined) return null;
+  const n = bounds.length - 1;
+  const first = period === "all" ? 0 : Math.max(0, n - PERIOD_DAYS[period]);
+  let usd = 0;
+  for (const p of data.costs) {
+    if (hidden.includes(p.providerId)) continue;
+    if (period === "all") usd += p.before;
+    for (let i = first; i < n; i++) usd += p.sums[i] ?? 0;
+  }
+  const since = data.costSince ?? null;
+  return { usd, partial: since === null || since > periodStart(data, bounds, period), since };
+}
+
 /** The local start of a period, or null for `all` (everything the counter saw). */
 export function periodFrom(bounds: readonly number[], period: TokenPeriod): number | null {
   if (period === "all") return null;

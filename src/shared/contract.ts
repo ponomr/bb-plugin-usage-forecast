@@ -389,6 +389,10 @@ const tokenDaysSchema = z.object({
   /** The start of the earliest bucket; null with none. */
   since: z.number().nullable(),
   backfillDone: z.boolean(),
+  /** With `apiPrices` on: per provider, the estimated USD cost in each interval of `bounds`. */
+  costs: z.array(z.object({ providerId: z.string(), sums: z.array(z.number()), before: z.number() })).optional(),
+  /** With `apiPrices` on: costs are booked from this time on; null before the first. */
+  costSince: z.number().nullable().optional(),
 });
 export type TokenDays = z.infer<typeof tokenDaysSchema>;
 
@@ -426,6 +430,8 @@ const tokenThreadsSchema = z.object({
       estimated: z.boolean(),
       /** For the runs of one automation shown as one row: how many; `threadId` is the newest run. Absent for one thread. */
       runs: z.number().int().optional(),
+      /** With `apiPrices` on: the estimated USD cost of `all`; absent when none of its growth was priced. */
+      cost: z.number().optional(),
     }),
   ),
   /** Threads' per-day sums are complete from this time on; null before the counter decided. */

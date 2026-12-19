@@ -68,6 +68,26 @@ describe("home Tokens widget", () => {
     fireEvent.click(screen.getByRole("radio", { name: "30d" }));
   });
 
+  it("shows the period's cost at API prices when the server sends costs, from when they start", async () => {
+    const costs = (input: TokenDaysInput) => {
+      const n = input.bounds.length - 1;
+      return [{ providerId: "claude-code", sums: Array.from({ length: n }, (_, i) => (i === n - 1 ? 12.5 : i === n - 2 ? 2 : 0)), before: 100 }];
+    };
+    const b = backend({ snapshot: limits, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: input.bounds.at(-2)! }) });
+    render(HostSection, {}, b);
+    fireEvent.click(await screen.findByRole("radio", { name: "Today" }));
+    await waitFor(() => expect(screen.getByTestId("token-cost").textContent).toBe("≈ $13 at API prices"));
+    fireEvent.click(screen.getByRole("radio", { name: "7d" }));
+    expect(screen.getByTestId("token-cost").textContent).toMatch(/^≈ \$15 at API prices from /);
+    expect(screen.getByTestId("token-cost").getAttribute("title")).toContain("not a bill");
+  });
+
+  it("shows no cost without costs from the server", async () => {
+    render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input) }));
+    await waitFor(() => expect(screen.getByTestId("token-total").textContent).toContain("M"));
+    expect(screen.queryByTestId("token-cost")).toBeNull();
+  });
+
   it("with showHomeTokens off hides bb's section, heading and all", async () => {
     render(HostSection, {}, backend(), { settings: { showHomeTokens: false } });
     await waitFor(() => expect((screen.getByTestId("host-section") as HTMLElement).hidden).toBe(true));
@@ -141,7 +161,7 @@ describe("home Tokens widget, weekly limit and top threads", () => {
   it("counts the top list over each provider's current window: no shares, automation runs as ×N, an empty window keeps the switch", async () => {
     const start = resetsAt - WEEK;
     const inWindow: TokenThreads = {
-      threads: [{ threadId: "thr_run", providerId: "claude-code", title: "Nightly digest", all: 900_000, updatedAt: 5, estimated: false, runs: 3 }],
+      threads: [{ threadId: "thr_run", providerId: "claude-code", title: "Nightly digest", all: 900_000, updatedAt: 5, estimated: false, runs: 3, cost: 1.234 }],
       daysSince: 0,
       hoursSince: start + DAY_MS,
     };
@@ -158,7 +178,7 @@ describe("home Tokens widget, weekly limit and top threads", () => {
     expect(callsTo(b, "tokenThreads").at(-1)!.input).toMatchObject({ windows: { "claude-code": start, codex: start } });
     expect(window.localStorage.getItem(TOP_SCOPE_KEY)).toBe("week");
     const row = screen.getByTestId("top-threads").querySelector('[data-thread="thr_run"]')!;
-    expect(row.textContent).toBe("Nightly digest×3900k");
+    expect(row.textContent).toBe("Nightly digest×3900k$1.23");
     expect(screen.getByTestId("tokens-panel").textContent).toContain("counted by hour from");
     // No provider has a 5-hour window here: the list says so and the switch stays.
     fireEvent.click(scope("five"));

@@ -35,6 +35,7 @@ import {
   DEFAULT_TOKEN_PERIOD,
   HEAT_WEEKS,
   perPercent,
+  periodCost,
   periodFrom,
   plansByProvider,
   TOKEN_PERIODS,
@@ -49,6 +50,7 @@ import {
 } from "./tokens-model";
 import type { LimitsSnapshot } from "../shared/contract";
 import { DAY_MS, HOUR_MS } from "../shared/windows";
+import { formatUsd } from "../shared/costs";
 import { Button } from "../../components/ui/button";
 import { CONTROL_HOVER, SMALL_BUTTON, tabClass, Toned } from "./ui";
 
@@ -518,6 +520,11 @@ function ThreadRows({
         {t.estimated ? "≈" : ""}
         {fmt(s, t.all)}
       </span>
+      {t.cost !== undefined ? (
+        <span className="shrink-0 text-muted-foreground" title={s.tokensCostTitle} data-testid="thread-cost">
+          {formatUsd(t.cost)}
+        </span>
+      ) : null}
       <span className="w-12 shrink-0 text-right text-muted-foreground">{shareText(t.all, total)}</span>
     </div>
   ));
@@ -662,6 +669,9 @@ export function TokensPanel() {
     return query.error ? <Toned tone="amber">{errorText(query.error)}</Toned> : <span className="text-muted-foreground">{s.loading}</span>;
   }
   const plans = [...new Set(model.rows.flatMap((r) => r.plans))];
+  // No cost before the first priced turn: nothing to show yet.
+  const priced = periodCost(data, bounds, period, hidden);
+  const cost = priced === null || priced.since === null ? null : priced;
   const outNote = !model.inOutKnown && data.outSince !== null && data.outSince > 0 ? s.tokensOutFrom(dayText(s, data.outSince, true)) : null;
   const extraLegend = model.legend.filter((id) => !model.rows.some((r) => r.providerId === id));
   return (
@@ -681,6 +691,11 @@ export function TokensPanel() {
           <span className="text-muted-foreground tabular-nums" title={outNote ?? undefined} data-testid="token-breakdown">
             {breakdown(s, model.total, model.inOutKnown)}
           </span>
+          {cost === null ? null : (
+            <span className="text-muted-foreground tabular-nums" title={s.tokensCostTitle} data-testid="token-cost">
+              {s.tokensCost(formatUsd(cost.usd), cost.partial && cost.since !== null ? dayText(s, cost.since, true) : null)}
+            </span>
+          )}
         </div>
         {plans.length > 0 ? <span className="text-muted-foreground">{s.tokensPlans(plans.join(", "))}</span> : null}
       </div>

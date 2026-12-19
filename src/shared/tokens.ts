@@ -190,6 +190,8 @@ interface ApplyResult {
   state: TokenState;
   /** True when a bucket grew. */
   counted: boolean;
+  /** What the buckets grew by, at the newest counted event's time; null when nothing was counted. */
+  growth: (TokenSums & { at: number }) | null;
 }
 
 /** Adds the sums to the entry that starts at `start`, keeping the list ascending. Works for hours and days. */
@@ -224,6 +226,7 @@ export function applyEvents(state: TokenState, thread: ThreadRef, events: readon
   let entry: ThreadEntry | undefined = state.threads[thread.threadId];
   let providerHours = state.hours[thread.providerId] ?? [];
   let counted = false;
+  let growth = null as ApplyResult["growth"];
   let first = true;
   for (const event of sorted) {
     if (entry !== undefined && event.seq <= entry.seq) continue;
@@ -240,6 +243,7 @@ export function applyEvents(state: TokenState, thread: ThreadRef, events: readon
     if (countsNow) {
       providerHours = addToBucket(providerHours, hourStart(event.at), work, all, out);
       counted = true;
+      growth = { work: (growth?.work ?? 0) + work, all: (growth?.all ?? 0) + all, out: (growth?.out ?? 0) + out, at: event.at };
     }
     const days: Array<[number, number]> = entry?.days ?? [];
     const hours: Array<[number, number]> = countsNow && all > 0 ? addThreadHour(entry?.hours ?? [], event.at, all, now) : (entry?.hours ?? []);
@@ -259,13 +263,13 @@ export function applyEvents(state: TokenState, thread: ThreadRef, events: readon
     };
     first = false;
   }
-  if (entry === undefined) return { state, counted: false };
+  if (entry === undefined) return { state, counted: false, growth: null };
   const next: TokenState = {
     ...withOutSince(state, now),
     hours: counted ? { ...state.hours, [thread.providerId]: providerHours } : state.hours,
     threads: { ...state.threads, [thread.threadId]: entry },
   };
-  return { state: trimTokenState(next, now, maxBytes), counted };
+  return { state: trimTokenState(next, now, maxBytes), counted, growth };
 }
 
 const byteLength = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
@@ -499,7 +503,7 @@ export interface ProviderDays {
 }
 
 /** The interval of `ms` in ascending `bounds`: -1 before the first, `bounds.length - 1` at or after the last. */
-function intervalOf(bounds: readonly number[], ms: number): number {
+export function intervalOf(bounds: readonly number[], ms: number): number {
   let lo = 0;
   let hi = bounds.length;
   while (lo < hi) {

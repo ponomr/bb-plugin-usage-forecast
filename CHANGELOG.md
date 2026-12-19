@@ -4,6 +4,18 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.51 — 2026-12-19
+
+### Added
+
+- Cost at API prices, an estimate (UF-26): the home Tokens widget shows the
+  period's cost («≈ $12 at API prices», «from …» while the period began
+  before costs were counted) and each top thread its cost. A thread's growth
+  is priced by the model of its latest turn (bb's turn request names it; the
+  token events do not) with LiteLLM's public price table, downloaded from
+  GitHub at most once a day; only the seen models' prices are stored.
+  Setting «Cost at API prices», on by default; off downloads nothing.
+
 ## 0.4.50 — 2026-12-19
 
 ### Added

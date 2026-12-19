@@ -46,6 +46,8 @@ export interface PluginSettings {
   pollIntervalMinutes: number;
   /** Polls at most every `IDLE_POLL_MINUTES` while no thread was active for a while. */
   pollSlowWhenIdle: boolean;
+  /** Estimates costs at API prices from LiteLLM's table, downloaded at most daily. */
+  apiPrices: boolean;
   /** The global working context limit in tokens; the thread's window caps it. */
   contextLimitTokens: number;
   /** Per-provider working limit in tokens; PROVIDER_LIMIT_AUTO (0) is auto. */
@@ -97,6 +99,7 @@ export function parseSettings(raw: Record<string, unknown> | null | undefined): 
     autoCompactTiming: parseCompactTiming(raw?.autoCompactTiming),
     pollIntervalMinutes: clampInt(raw?.pollIntervalMinutes, POLL_MIN_MINUTES, POLL_MAX_MINUTES, POLL_DEFAULT_MINUTES),
     pollSlowWhenIdle: raw?.pollSlowWhenIdle !== false,
+    apiPrices: raw?.apiPrices !== false,
     contextLimitTokens: clampInt(
       raw?.contextLimitTokens,
       CONTEXT_LIMIT_MIN_TOKENS,
@@ -349,7 +352,7 @@ export interface ThreadsSdk {
   /** `threads.events.list`: `limit` is a string, at most "100"; the next page starts after a seq. */
   events(args: {
     threadId: string;
-    types: ["thread/tokenUsage/updated"];
+    types: ["thread/tokenUsage/updated"] | ["client/turn/requested"];
     order: "asc" | "desc";
     limit: string;
     afterSeq?: string;

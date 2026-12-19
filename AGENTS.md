@@ -77,7 +77,11 @@ an account). Detail: Layout above and `docs/`.
    never on a schedule. The second exception: with the `accountPool`
    setting on, bb's own `account-pool` plugin is read over its
    `provider-usage.v1` RPC (two read methods, see Host facts); bb collects
-   that usage, the plugin still calls no provider API.
+   that usage, the plugin still calls no provider API. The third (the
+   owner's decision, 2026-12-19): with the `apiPrices` setting on (default),
+   the server downloads LiteLLM's public price table from GitHub at most once
+   a day for the cost estimate (`src/server/prices.ts`); it is not a provider
+   API and the request carries no user data.
 2. **No account identifiers in logs or storage.** `usageLimits` returns
    `accountEmail` and an undocumented `accountKey`; drop both before logging
    or storing anything. The same holds for the Account Pooler's

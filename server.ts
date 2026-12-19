@@ -49,6 +49,7 @@ import { DEFAULT_SIDEBAR_SHOW, SIDEBAR_SHOW } from "./src/shared/sidebar-show";
 import { DEFAULT_FLOAT_STYLE, FLOAT_STYLE } from "./src/shared/float-style";
 import { CARD_STYLE, DEFAULT_CARD_STYLE } from "./src/shared/card-style";
 import { TurnPoll } from "./src/server/turn-poll";
+import { downloadText, Prices } from "./src/server/prices";
 
 export const POLL_SCHEDULE = "poll-limits";
 
@@ -115,6 +116,7 @@ export default async function plugin(bb: BbPluginApi) {
     showBand: { type: "boolean", label: f.showBand.label, description: f.showBand.description, default: true },
     showFloat: { type: "boolean", label: f.showFloat.label, description: f.showFloat.description, default: false },
     showHomeTokens: { type: "boolean", label: f.showHomeTokens.label, description: f.showHomeTokens.description, default: true },
+    apiPrices: { type: "boolean", label: f.apiPrices.label, description: f.apiPrices.description, default: true },
     floatStyle: {
       type: "select",
       label: f.floatStyle.label,
@@ -307,10 +309,13 @@ export default async function plugin(bb: BbPluginApi) {
   const compactor = new AutoCompactor({ threads, storage, settings, invalidate: invalidateThread, log: bb.log });
   bb.onDispose(() => compactor.dispose());
 
+  // API prices for the cost estimate: LiteLLM's table, downloaded at most daily while `apiPrices` is on.
+  const prices = new Prices({ download: downloadText, storage, log: bb.log });
   const counter = new TokenCounter({
     threads,
     projects: { list: (args) => bb.sdk.projects.list(args) },
     storage,
+    costs: { enabled: async () => (await settings()).apiPrices, priceOf: (model) => prices.priceOf(model) },
     invalidate: () => bb.rpc.experimental_invalidate([TOKENS_TAG]),
     log: bb.log,
   });

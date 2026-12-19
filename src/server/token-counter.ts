@@ -25,10 +25,12 @@ import {
   type ThreadSum,
   type TokenState,
 } from "../shared/tokens";
+import { addCost, costByBounds, costOf, emptyCostState, threadPeriodCost, type CostState, type Price, type ProviderCosts } from "../shared/costs";
 import { MAX_VALUE_BYTES, type Storage } from "./storage";
 import { readThreadInfo, type ThreadsSdk } from "./threads";
 
 const TOKEN_TYPES: ["thread/tokenUsage/updated"] = ["thread/tokenUsage/updated"];
+const TURN_TYPES: ["client/turn/requested"] = ["client/turn/requested"];
 /** The host's cap for `threads.events.list`. */
 const EVENTS_PAGE = 100;
 const LIST_PAGE = 200;
@@ -45,7 +47,9 @@ export interface ProjectsSdk {
 interface TokenCounterDeps {
   threads: Pick<ThreadsSdk, "get" | "list" | "events">;
   projects: ProjectsSdk;
-  storage: Pick<Storage, "tokenState" | "setTokenHours" | "setTokenThreads" | "setTokenDays">;
+  storage: Pick<Storage, "tokenState" | "setTokenHours" | "setTokenThreads" | "setTokenDays" | "costState" | "setCostState">;
+  /** Prices a thread's growth (`apiPrices`); without it nothing is priced. */
+  costs?: { enabled(): Promise<boolean>; priceOf(model: string): Promise<Price | null> };
   /** Called after a write that grew a bucket (throttled during the first collection). */
   invalidate: () => void;
   log: { info(message: string): void; warn(message: string): void };
@@ -66,11 +70,13 @@ export interface TokenDaysView {
   /** The start of the earliest bucket; null with none. */
   since: number | null;
   backfillDone: boolean;
+  costs?: ProviderCosts[];
+  costSince?: number | null;
 }
 
 /** RPC `tokenThreads`. */
 export interface TokenThreadsView {
-  threads: Array<{ threadId: string; providerId: string; title: string | null; all: number; updatedAt: number; estimated: boolean; runs?: number }>;
+  threads: Array<{ threadId: string; providerId: string; title: string | null; all: number; updatedAt: number; estimated: boolean; runs?: number; cost?: number }>;
   daysSince: number | null;
   hoursSince?: number | null;
 }
@@ -122,7 +128,7 @@ type TopRow = TokenThreadsView["threads"][number];
  * provider and title, started by bb's automations) merge into the first,
  * which takes the newest run's id and time, the sum and the run count.
  */
-export function groupAutomationRuns(rows: ReadonlyArray<{ row: ThreadSum; info: ThreadInfo }>): TopRow[] {
+export function groupAutomationRuns(rows: ReadonlyArray<{ row: ThreadSum & { cost?: number }; info: ThreadInfo }>): TopRow[] {
   const out: TopRow[] = [];
   const groups = new Map<string, TopRow>();
   for (const { row, info } of rows) {
@@ -135,6 +141,7 @@ export function groupAutomationRuns(rows: ReadonlyArray<{ row: ThreadSum; info: 
       continue;
     }
     group.all += row.all;
+    if (row.cost !== undefined) group.cost = (group.cost ?? 0) + row.cost;
     group.estimated ||= row.estimated;
     group.runs = (group.runs ?? 1) + 1;
     if (row.updatedAt > group.updatedAt) {
@@ -171,6 +178,7 @@ function createdAtOf(thread: unknown): number | null {
 
 export class TokenCounter {
   private state: TokenState | null = null;
+  private costs: CostState | null = null;
   private chain: Promise<unknown> = Promise.resolve();
   private backfilling = false;
   private collectingOld = false;
@@ -229,9 +237,42 @@ export class TokenCounter {
     const rows = known ? await this.newestRow(threadId) : await this.allRows(threadId);
     const events = rows.map(tokenEventFromRow).filter((e): e is TokenEvent => e !== null);
     if (events.length === 0) return false;
-    const { state: next, counted } = applyEvents(state, { threadId, providerId, createdAt: createdAtOf(info) }, events, this.now(), MAX_VALUE_BYTES);
+    const { state: next, counted, growth } = applyEvents(state, { threadId, providerId, createdAt: createdAtOf(info) }, events, this.now(), MAX_VALUE_BYTES);
     await this.write(state, next);
+    if (growth !== null) await this.bookCost(threadId, providerId, growth, next);
     return counted;
+  }
+
+  private async loadedCosts(): Promise<CostState> {
+    this.costs ??= await this.deps.storage.costState();
+    return this.costs;
+  }
+
+  /** Prices the growth by the model of the thread's latest turn; a failure only skips the price. */
+  private async bookCost(threadId: string, providerId: string, growth: NonNullable<ReturnType<typeof applyEvents>["growth"]>, tokens: TokenState): Promise<void> {
+    const costs = this.deps.costs;
+    if (costs === undefined) return;
+    try {
+      if (!(await costs.enabled())) return;
+      const model = await this.modelOf(threadId);
+      const price = model === null ? null : await costs.priceOf(model);
+      if (price === null) return;
+      const usd = costOf(growth, price);
+      if (!(usd > 0)) return;
+      const next = addCost(await this.loadedCosts(), { providerId, threadId, at: growth.at, usd }, new Set(Object.keys(tokens.threads)), this.now());
+      await this.deps.storage.setCostState(next);
+      this.costs = next;
+    } catch (cause) {
+      this.deps.log.warn(`token cost skipped for ${threadId}: ${errorClass(cause)}`);
+    }
+  }
+
+  /** The model of the thread's newest turn request (`execution.model`), or null. */
+  private async modelOf(threadId: string): Promise<string | null> {
+    const page = await this.deps.threads.events({ threadId, types: TURN_TYPES, order: "desc", limit: "1" });
+    const row = Array.isArray(page) ? (page[0] as { data?: { execution?: { model?: unknown } } } | undefined) : undefined;
+    const model = row?.data?.execution?.model;
+    return typeof model === "string" && model !== "" ? model : null;
   }
 
   private async newestRow(threadId: string): Promise<unknown[]> {
@@ -434,7 +475,15 @@ export class TokenCounter {
   /** RPC `tokenDays`: every bucket summed into the intervals of `bounds`. */
   async days(bounds: readonly number[]): Promise<TokenDaysView> {
     const state = await this.serial(() => this.loaded());
-    return { providers: sumByBounds(state, bounds), outSince: state.outSince, since: countedFrom(state), backfillDone: state.backfill.done };
+    const view: TokenDaysView = { providers: sumByBounds(state, bounds), outSince: state.outSince, since: countedFrom(state), backfillDone: state.backfill.done };
+    const costs = await this.shownCosts();
+    return costs === null ? view : { ...view, costs: costByBounds(costs, bounds), costSince: costs.since };
+  }
+
+  /** The cost ledger while `apiPrices` is on, else null. */
+  private async shownCosts(): Promise<CostState | null> {
+    if (this.deps.costs === undefined || !(await this.deps.costs.enabled())) return null;
+    return this.serial(() => this.loadedCosts()).catch(() => emptyCostState());
   }
 
   /** RPC `tokenThreads`: the threads with the most tokens since `from` (null: ever), with their titles. */
@@ -443,7 +492,13 @@ export class TokenCounter {
     const sums = windows === undefined ? threadSums(state, from) : threadWindowSums(state, windows);
     // Runs of one automation become one row; only the leading rows are read,
     // so a run outside them stays out of its row's sum.
-    const leading = byTokens(sums).slice(0, limit * AUTOMATION_LOOKAHEAD);
+    const costs = await this.shownCosts();
+    const leading = byTokens(sums)
+      .slice(0, limit * AUTOMATION_LOOKAHEAD)
+      .map((row) => {
+        const cost = costs === null ? undefined : threadPeriodCost(costs.threads[row.threadId], row.all, state.threads[row.threadId]?.sumAll ?? 0);
+        return cost === undefined ? row : { ...row, cost };
+      });
     const infos = await Promise.all(leading.map(async (row) => ({ row, info: await this.info(row.threadId) })));
     const threads = groupAutomationRuns(infos).slice(0, limit);
     return windows === undefined ? { threads, daysSince: state.threadDaysSince } : { threads, daysSince: state.threadDaysSince, hoursSince: state.threadHoursSince };
