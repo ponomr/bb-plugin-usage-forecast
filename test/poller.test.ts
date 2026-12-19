@@ -313,7 +313,7 @@ describe("pace state", () => {
     expect(sessionPace((await t.poller.poll()).latest)).toBe("calm");
   });
 
-  it("does not change what the limit push sends (AE7)", async () => {
+  it("keeps the threshold push apart from the pace (AE7); the pace push speaks for it", async () => {
     const sent: PushMessage[] = [];
     const storage = makeStorage();
     const notifier = new LimitNotifier({
@@ -336,15 +336,16 @@ describe("pace state", () => {
       afterPoll: (hosts, now) => notifier.checkHosts(hosts, now),
       now: clock.now,
     });
-    // Critical below the push threshold: 50 % after 30 minutes runs out in 30 minutes.
+    // Critical below the push threshold: 50 % after 30 minutes runs out in 30
+    // minutes. The threshold push stays silent; only the pace push (UF-24) speaks.
     expect(sessionPace((await poller.poll()).latest)).toBe("critical");
-    expect(sent).toEqual([]);
+    expect(sent.map((m) => m.title)).toEqual(["Claude Code: 5 Hour limit won't last"]);
     // A new window, calm, crossing the threshold ten minutes before its reset.
     session = 61;
     clock.advance(5 * HOUR_MS);
     resetsAt = clock.value + 10 * MIN;
     expect(sessionPace((await poller.poll()).latest)).toBe("calm");
-    expect(sent.map((m) => m.title)).toEqual(["Claude Code: 5 Hour limit at 61%"]);
+    expect(sent.map((m) => m.title)).toEqual(["Claude Code: 5 Hour limit won't last", "Claude Code: 5 Hour limit at 61%"]);
   });
 });
 

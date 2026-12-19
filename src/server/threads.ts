@@ -51,6 +51,10 @@ export interface PluginSettings {
   /** Push through the push-notifications plugin when a limit window nears its end. */
   limitNotifyEnabled: boolean;
   limitNotifyPercent: number;
+  /** An earlier push when a window's pace says it will not last to its reset. */
+  limitNotifyPace: boolean;
+  /** A push when a window that ran out starts its new period. */
+  limitNotifyReset: boolean;
   language: Lang;
   /** What limit percents in push texts show. */
   percentMode: PercentMode;
@@ -106,6 +110,8 @@ export function parseSettings(raw: Record<string, unknown> | null | undefined): 
       LIMIT_NOTIFY_MAX_PERCENT,
       LIMIT_NOTIFY_DEFAULT_PERCENT,
     ),
+    limitNotifyPace: raw?.limitNotifyPace !== false,
+    limitNotifyReset: raw?.limitNotifyReset !== false,
     language: parseLang(raw?.language),
     percentMode: parsePercentMode(raw?.percentMode),
     hiddenProviders: parseHiddenProviders(raw?.hiddenProviders),

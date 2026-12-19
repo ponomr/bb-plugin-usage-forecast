@@ -143,6 +143,8 @@ export default async function plugin(bb: BbPluginApi) {
       default: LIMIT_NOTIFY_DEFAULT_PERCENT,
       experimental_schema: limitNotifySchema,
     },
+    limitNotifyPace: { type: "boolean", label: f.limitNotifyPace.label, description: f.limitNotifyPace.description, default: true },
+    limitNotifyReset: { type: "boolean", label: f.limitNotifyReset.label, description: f.limitNotifyReset.description, default: true },
     pollIntervalMinutes: {
       type: "number",
       label: f.pollIntervalMinutes.label,

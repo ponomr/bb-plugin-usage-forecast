@@ -298,6 +298,11 @@ export interface Strings {
   pushReachedTitle(provider: string, window: string): string;
   /** A push title with the hosts it is about, when more than one host is known. */
   pushOnHosts(title: string, hosts: string): string;
+  pushPaceTitle(provider: string, window: string): string;
+  /** The run-out from now and its lead on the reset, both as spans. */
+  pushPaceBody(runOutIn: string, beforeReset: string): string;
+  pushResetTitle(provider: string, window: string): string;
+  pushResetBody: string;
   /** Push body: the reset span from formatResetIn, or null when unknown. */
   pushBody(resetIn: string | null): string;
 }
@@ -332,6 +337,8 @@ export interface FormStrings {
   contextLimitTokens: { label: string; description(min: string, max: string): string };
   claudeContextLimit: FieldText;
   codexContextLimit: FieldText;
+  limitNotifyPace: FieldText;
+  limitNotifyReset: FieldText;
   autoCompactEnabled: FieldText;
   autoCompactThresholdPercent: { label: string; description(min: number, max: number): string };
   autoCompactTiming: FieldText & { options: Record<CompactTiming, string> };
