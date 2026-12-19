@@ -159,6 +159,20 @@ describe("band, auto compact", () => {
     expect(await actsAt()).toBe("Auto compact at 70%");
   });
 
+  it("says what auto-compact does next: below the threshold, planned before the cache expires, nothing while off", async () => {
+    const autoCompact = { enabled: true, thresholdPercent: 70, effectiveThresholdPercent: 70, effectiveThresholdTokens: 105_000, source: "settings" as const };
+    render(Banner, {}, backend({ thread: threadState({ autoCompact }) }));
+    // The fixture's context is at 60 %.
+    expect((await screen.findByTestId("auto-compact-next")).textContent).toBe("· now 60%");
+    cleanup();
+    render(Banner, {}, backend({ thread: threadState({ autoCompact: { ...autoCompact, effectiveThresholdPercent: 50, plannedAt: Date.now() + 12 * 60_000 } }) }));
+    expect((await screen.findByTestId("auto-compact-next")).textContent).toBe("· compacts in 12m, before the cache expires");
+    cleanup();
+    render(Banner, {}, backend());
+    await toggle();
+    expect(screen.queryByTestId("auto-compact-next")).toBeNull();
+  });
+
   it("asks before compacting when turned on past the threshold; Now compacts once", async () => {
     const autoCompact = { enabled: false, thresholdPercent: 50, effectiveThresholdPercent: 50, effectiveThresholdTokens: 75_000, source: "settings" as const };
     const b = backend({ thread: threadState({ autoCompact }) });

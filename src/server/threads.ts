@@ -44,6 +44,8 @@ export interface PluginSettings {
   /** Compact at once on idle, or shortly before the prompt cache expires. */
   autoCompactTiming: CompactTiming;
   pollIntervalMinutes: number;
+  /** Polls at most every `IDLE_POLL_MINUTES` while no thread was active for a while. */
+  pollSlowWhenIdle: boolean;
   /** The global working context limit in tokens; the thread's window caps it. */
   contextLimitTokens: number;
   /** Per-provider working limit in tokens; PROVIDER_LIMIT_AUTO (0) is auto. */
@@ -94,6 +96,7 @@ export function parseSettings(raw: Record<string, unknown> | null | undefined): 
     ),
     autoCompactTiming: parseCompactTiming(raw?.autoCompactTiming),
     pollIntervalMinutes: clampInt(raw?.pollIntervalMinutes, POLL_MIN_MINUTES, POLL_MAX_MINUTES, POLL_DEFAULT_MINUTES),
+    pollSlowWhenIdle: raw?.pollSlowWhenIdle !== false,
     contextLimitTokens: clampInt(
       raw?.contextLimitTokens,
       CONTEXT_LIMIT_MIN_TOKENS,

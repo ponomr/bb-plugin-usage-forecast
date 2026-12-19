@@ -142,6 +142,15 @@ export interface Strings {
   autoCompact: string;
   autoCompactAt(percent: string): string;
   autoCompactHint: string;
+  /** What auto-compact does next, after its threshold in the band. */
+  autoCompactNext: {
+    unsupported: string;
+    planned(span: string): string;
+    cooldown(time: string): string;
+    below(percent: string): string;
+    afterTurn: string;
+    nextTurn: string;
+  };
   thresholdLabel: string;
   thresholdShort: string;
   thresholdRange(min: number, max: number): string;
@@ -338,6 +347,7 @@ export interface FormStrings {
   limitNotifyEnabled: FieldText;
   limitNotifyPercent: { label: string; description(min: number, max: number): string };
   pollIntervalMinutes: { label: string; description(min: number, max: number): string };
+  pollSlowWhenIdle: FieldText;
   hiddenProviders: FieldText;
   accountPool: FieldText & { options: Record<AccountPool, string> };
   contextLimitTokens: { label: string; description(min: string, max: string): string };

@@ -21,6 +21,7 @@ export function settingsOf(over: Partial<PluginSettings> = {}): () => Promise<Pl
     autoCompactThresholdPercent: 80,
     autoCompactTiming: "idle",
     pollIntervalMinutes: 2,
+    pollSlowWhenIdle: true,
     contextLimitTokens: 150_000,
     providerLimitTokens: { "claude-code": 0, codex: 0 },
     limitNotifyEnabled: true,

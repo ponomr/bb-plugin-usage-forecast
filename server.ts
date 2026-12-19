@@ -32,7 +32,7 @@ import { CodexResets, codexHosts, HOST_CALL_TIMEOUT_MS } from "./src/server/code
 import { codexHostContract } from "./src/shared/codex-resets";
 import { createCli } from "./src/server/cli";
 import { LimitNotifier } from "./src/server/limit-notifier";
-import { Poller, TICK_CRON } from "./src/server/poller";
+import { Poller, pollMinutes, TICK_CRON } from "./src/server/poller";
 import { ACCOUNT_POOL_PLUGIN_ID, PoolPoller } from "./src/server/pool";
 import { ACCOUNT_POOL, DEFAULT_ACCOUNT_POOL } from "./src/shared/account-pool";
 import { COMPACT_TIMINGS, DEFAULT_COMPACT_TIMING } from "./src/shared/compact-timing";
@@ -153,6 +153,7 @@ export default async function plugin(bb: BbPluginApi) {
       default: POLL_DEFAULT_MINUTES,
       experimental_schema: pollIntervalSchema,
     },
+    pollSlowWhenIdle: { type: "boolean", label: f.pollSlowWhenIdle.label, description: f.pollSlowWhenIdle.description, default: true },
     hiddenProviders: { type: "string", label: f.hiddenProviders.label, description: f.hiddenProviders.description, default: "" },
     accountPool: {
       type: "select",
@@ -262,12 +263,18 @@ export default async function plugin(bb: BbPluginApi) {
     log: bb.log,
   });
 
+  // bb's last thread activity: a turn starting or ending. Idle long enough, polls slow down.
+  let lastActivityAt = Date.now();
+  const intervalMinutes = async () => {
+    const s = await settings();
+    return pollMinutes(s.pollIntervalMinutes, s.pollSlowWhenIdle, lastActivityAt, Date.now());
+  };
   const poller = new Poller({
     usageLimits: (args) => bb.sdk.system.usageLimits(args),
     hosts: () => bb.sdk.hosts.list(),
     primaryHostId: async () => (await bb.sdk.system.config()).primaryHostId,
     storage,
-    intervalMinutes: async () => (await settings()).pollIntervalMinutes,
+    intervalMinutes,
     invalidate: invalidateLimits,
     afterPoll: async (hosts, now) => {
       // Not awaited: a cold `codex app-server` must not hold up the poll.
@@ -283,7 +290,7 @@ export default async function plugin(bb: BbPluginApi) {
       bb.sdk.plugins.callRpc({ pluginId: ACCOUNT_POOL_PLUGIN_ID, method, input, outputSchema }),
     storage,
     setting: async () => (await settings()).accountPool,
-    intervalMinutes: async () => (await settings()).pollIntervalMinutes,
+    intervalMinutes,
     invalidate: invalidateLimits,
     log: bb.log,
   });
@@ -324,7 +331,10 @@ export default async function plugin(bb: BbPluginApi) {
     await poller.tick();
   });
 
-  bb.events.on("thread.active", ({ thread }) => compactor.onActive(thread.id));
+  bb.events.on("thread.active", ({ thread }) => {
+    lastActivityAt = Date.now();
+    compactor.onActive(thread.id);
+  });
   // A turn that moved the context number, or a compaction, invalidates the
   // thread's RPC cache so an open app re-reads at once instead of on its
   // backstop poll (after bb-plugin-context-meter). The host reports a usage
@@ -378,6 +388,7 @@ export default async function plugin(bb: BbPluginApi) {
   });
   bb.onDispose(() => turnPoll.dispose());
   bb.events.on("thread.idle", ({ thread }) => {
+    lastActivityAt = Date.now();
     void turnPoll.onIdle(thread.id);
   });
 

@@ -30,8 +30,10 @@ right edge and the two rings in the sidebar footer.
   «Tight. At this pace about 92% will be used by …», «At this pace you'll run
   out before the … reset.», «At this pace you'll run out in 20m.», «Limit
   reached…»), an
-  auto-compact switch that names the threshold it acts at, and a Compact
-  button. The collapsed
+  auto-compact switch that names the threshold it acts at and, while on,
+  what it does next («now 64%», «compacts after this turn», «compacts in
+  12m, before the cache expires», «waits until 14:20 after the last try»,
+  «this agent cannot compact»), and a Compact button. The collapsed
   row has a bar per limit window of the thread's provider (or of the worst
   provider) with time to reset, percent used and a marker where the pace ends
   at the reset, plus a context bar split into messages, tools and other.
@@ -334,6 +336,7 @@ in the styles chosen above.
 | Push when a window won't last | on | — | An earlier push, once per window, when at the current pace the limit runs out at least 15 minutes before its reset |
 | Push when a limit is back | on | — | One push when a window that ran out resets or a reset credit clears it |
 | Check every, min | 2 | 1–10 | How often the server asks bb for limits |
+| Check less when idle | on | — | After 30 minutes with no turn in any thread, at most every 10 minutes; the next turn restores the interval. Turn it off when you spend the same limits outside bb, so pushes stay timely |
 | Hidden providers | empty | provider ids, separated by commas or spaces | Providers left out of the band's other providers, the sidebar ring and card, the header, the floating widget, limit pushes and `headroom`; a thread's own provider stays. Case does not matter; an unknown id is ignored. `bb usage-forecast status` prints the ids |
 | Account Pooler | Off | Off, First tab, After machines | Limits of the accounts in bb's Account Pooler. First tab: the card opens on the Pool tab and the band, header, ring and floating widget show each provider's freest pool account. After machines: the Pool tab comes after the machines' tabs. Needs the built-in `account-pool` plugin |
 | CONTEXT · Limit, tokens | 150 000 | 10 000–2 000 000 | The global working limit: used when neither a provider limit nor the provider's own compaction point applies; a smaller model window caps it |

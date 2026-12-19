@@ -15,7 +15,7 @@ Every indicator shows the share left (default) or used. «How it looks» on the 
 
 ## How the forecast works
 
-The server polls bb for limits every 2 minutes (1–10) and right after a turn, even with every client closed. The forecast extends the window's pace once 5 % has passed and learns from the last eight closed windows. A window without a forecast stays grey; amber means tight or will not last, red means it runs out soon or is used up.
+The server polls bb for limits every 2 minutes (1–10; 10 when idle) and right after a turn, even with every client closed. The forecast extends the window's pace once 5 % has passed and learns from the last eight closed windows. A window without a forecast stays grey; amber means tight or will not last, red means it runs out soon or is used up.
 
 ## Several hosts
 
@@ -23,7 +23,7 @@ Each connected bb host is polled on its own, with its own history and forecast; 
 
 ## Account pool
 
-Off by default. With bb's Account Pooler, the limits card gets a Pool tab with each pooled account's windows and forecast. As the first tab, it also feeds the header, band, icon and widget with each provider's freest account.
+Off by default. With bb's Account Pooler, the limits card gets a Pool tab with each pooled account's windows. As the first tab, it also feeds the header, band, icon and widget with each provider's freest account.
 
 ## Push notifications
 

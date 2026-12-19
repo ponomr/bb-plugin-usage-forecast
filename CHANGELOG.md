@@ -4,6 +4,18 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.50 — 2026-12-19
+
+### Added
+
+- Setting «Check less when idle», on by default: after 30 minutes with no
+  turn in any thread the limits (and the pool) are polled at most every 10
+  minutes; the next turn restores the interval (UF-29).
+- The band's auto-compact switch says what happens next while it is on:
+  the fill below the threshold, «compacts after this turn», a compact
+  planned before the cache expires, the wait after a failed try, or an
+  agent that cannot compact (UF-29).
+
 ## 0.4.49 — 2026-12-19
 
 ### Added
