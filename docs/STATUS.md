@@ -6,12 +6,13 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Installed
 
-- 0.4.50 is installed on the owner's server host from the git source `^0.4.0`
+- 0.4.51 is installed on the owner's server host from the git source `^0.4.0`
   (checked 2026-12-19 with `bb plugin list`; settings kept, only new keys
   added). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-19): auto-compact off globally (`autoCompactTiming`
   idle), `summaryClearEnabled` on, `codexContextLimitTokens = 250000`, limit
   push on at 90 % with the pace and reset pushes, `pollSlowWhenIdle` on,
+  `apiPrices` on,
   `accountPool = after` while the `account-pool` plugin is disabled (one log
   warning per load).
 - Marketplace entry follows the git source with the range `^0.4.0`, so a
@@ -19,11 +20,18 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
   description is a copy of `PLUGIN_OVERVIEW.md` and is updated by a separate
   request to get-bb/marketplace (earlier #973, #977, #1080, #1147 merged).
   The open request is get-bb/marketplace#1153 (opened 2026-12-16, updated
-  2026-12-19 to the 0.4.50 description; band screenshots from 0.4.45),
+  2026-12-19 to the 0.4.51 description; band screenshots from 0.4.45),
   waiting for merge.
 
 ## Checked live
 
+- 2026-12-19, 0.4.51: the price table downloaded on the first booked turn
+  (log «price table downloaded: 5212 models», KV `prices:litellm` keeps only
+  the model seen); a Codex turn on `gpt-6.2-sol` was booked into
+  `tokens:costs` at about $0.25. The models in bb.db's
+  `client/turn/requested` events (`claude-opus-5-5`, `claude-fable-5-2`,
+  `claude-sonnet-5-5`, `claude-haiku-5-5`, `gpt-6.x-sol`/`astra`) are all in
+  LiteLLM's table by name; a booked Claude Code turn is not yet checked.
 - 2026-12-09, 0.4.28: a click changes the card style at once and saves
   `cardStyle`; on a save error it restores the previous style with a message.
 - 2026-12-09, 0.4.30: the open limits card keeps its height and the row with
