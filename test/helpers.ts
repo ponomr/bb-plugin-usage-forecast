@@ -25,6 +25,8 @@ export function settingsOf(over: Partial<PluginSettings> = {}): () => Promise<Pl
     providerLimitTokens: { "claude-code": 0, codex: 0 },
     limitNotifyEnabled: true,
     limitNotifyPercent: 90,
+    limitNotifyPace: true,
+    limitNotifyReset: true,
     language: "en",
     hiddenProviders: [],
     accountPool: "off",

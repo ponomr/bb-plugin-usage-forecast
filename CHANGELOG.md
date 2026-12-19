@@ -4,6 +4,20 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.47 — 2026-12-19
+
+### Added
+
+- Push «Claude Code: 5 Hour limit won't last»: once per window period, when
+  the window's pace (the state the band colours by) says it runs out at
+  least 15 minutes before its reset, with the time to the run-out and its
+  lead on the reset. A pace that calms and turns again stays quiet until the
+  next period. Setting «Push when a window won't last», on by default (UF-24).
+- Push «Claude Code: 5 Hour limit is back»: once, when a window that ran out
+  starts its new period, by its reset or a redeemed reset credit; nothing
+  when the host is polled over an hour after the reset. Setting «Push when a
+  limit is back», on by default (UF-24).
+
 ## 0.4.46 — 2026-12-19
 
 ### Added

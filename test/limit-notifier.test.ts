@@ -170,3 +170,102 @@ describe("hidden providers (UF-11)", () => {
     expect(sent.map((m) => m.title)).toEqual(["Codex: 5 Hour limit at 93%"]);
   });
 });
+
+describe("pace and reset pushes", () => {
+  /** A 5-hour window at `used` % with its held pace and a current run-out `runOutIn` ms from NOW. */
+  const paced = (used: number, pace: "calm" | "short" | "critical", runOutIn: number | null, resetsAt = NOW + 2 * HOUR_MS): StoredProvider => {
+    const p = session(used, resetsAt);
+    p.windows[0] = {
+      ...p.windows[0]!,
+      pace,
+      forecast: {
+        status: "running",
+        current: { projectedPercent: runOutIn === null ? 60 : 130, runOutAt: runOutIn === null ? null : NOW + runOutIn },
+        learned: null,
+        main: "current",
+        early: false,
+        warning: runOutIn !== null,
+      },
+    };
+    return p;
+  };
+
+  it("pushes once when the pace says the window will not last", async () => {
+    const { notifier, sent } = setup();
+    await notifier.check([paced(50, "short", HOUR_MS)], NOW);
+    await notifier.check([paced(55, "critical", HOUR_MS)], NOW + 60_000);
+    expect(sent).toEqual([{ title: "Claude Code: 5 Hour limit won't last", body: "At this pace it runs out in 1h, 1h before its reset." }]);
+  });
+
+  it("still pushes at the threshold after a pace push", async () => {
+    const { notifier, sent } = setup();
+    await notifier.check([paced(50, "short", HOUR_MS)], NOW);
+    await notifier.check([paced(91, "short", 10 * 60_000)], NOW);
+    expect(sent.map((m) => m.title)).toEqual(["Claude Code: 5 Hour limit won't last", "Claude Code: 5 Hour limit at 91%"]);
+  });
+
+  it("does not repeat a pace push when the pace calms and turns again in the same period", async () => {
+    const { notifier, sent } = setup();
+    await notifier.check([paced(50, "short", HOUR_MS)], NOW);
+    await notifier.check([paced(52, "calm", null)], NOW + 30 * 60_000);
+    await notifier.check([paced(60, "short", HOUR_MS)], NOW + 40 * 60_000);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("stays quiet for a run-out less than 15 minutes before the reset, a calm pace or the setting off", async () => {
+    const quiet = setup();
+    await quiet.notifier.check([paced(50, "short", 2 * HOUR_MS - 10 * 60_000)], NOW);
+    await quiet.notifier.check([paced(50, "calm", null)], NOW);
+    expect(quiet.sent).toEqual([]);
+    const off = setup({ limitNotifyPace: false });
+    await off.notifier.check([paced(50, "short", HOUR_MS)], NOW);
+    expect(off.sent).toEqual([]);
+  });
+
+  it("pushes once when a window that ran out starts its next period", async () => {
+    const { notifier, sent } = setup();
+    await notifier.check([session(100)], NOW);
+    // The reset at NOW + 2h passed; the next period starts at a low reading.
+    await notifier.check([session(3, NOW + 7 * HOUR_MS)], NOW + 2 * HOUR_MS + 60_000);
+    await notifier.check([session(5, NOW + 7 * HOUR_MS)], NOW + 2 * HOUR_MS + 120_000);
+    expect(sent.map((m) => m.title)).toEqual(["Claude Code: 5 Hour limit reached", "Claude Code: 5 Hour limit is back"]);
+    expect(sent[1]!.body).toBe("The window has reset.");
+  });
+
+  it("pushes the reset after a redeemed credit, before the planned reset", async () => {
+    const { notifier, sent } = setup();
+    await notifier.check([session(100)], NOW);
+    await notifier.check([session(0, NOW + 5 * HOUR_MS)], NOW + 60_000);
+    expect(sent.map((m) => m.title).at(-1)).toBe("Claude Code: 5 Hour limit is back");
+  });
+
+  it("skips the reset push for a window that only reached the threshold, a late poll or the setting off", async () => {
+    const threshold = setup();
+    await threshold.notifier.check([session(95)], NOW);
+    await threshold.notifier.check([session(3, NOW + 7 * HOUR_MS)], NOW + 2 * HOUR_MS + 60_000);
+    expect(threshold.sent).toHaveLength(1);
+
+    const late = setup();
+    await late.notifier.check([session(100)], NOW);
+    await late.notifier.check([session(3, NOW + 9 * HOUR_MS)], NOW + 4 * HOUR_MS);
+    expect(late.sent).toHaveLength(1);
+
+    const off = setup({ limitNotifyReset: false });
+    await off.notifier.check([session(100)], NOW);
+    await off.notifier.check([session(3, NOW + 7 * HOUR_MS)], NOW + 2 * HOUR_MS + 60_000);
+    expect(off.sent).toHaveLength(1);
+  });
+
+  it("writes the Russian texts", async () => {
+    const { notifier, sent } = setup({ language: "ru" });
+    await notifier.check([paced(50, "short", HOUR_MS)], NOW);
+    await notifier.check([session(100)], NOW);
+    await notifier.check([session(1, NOW + 7 * HOUR_MS)], NOW + 2 * HOUR_MS + 60_000);
+    expect(sent.map((m) => m.title)).toEqual([
+      "Claude Code: лимит «5 часов» не дотянет до сброса",
+      "Claude Code: лимит «5 часов» исчерпан",
+      "Claude Code: лимит «5 часов» снова доступен",
+    ]);
+    expect(sent[0]!.body).toBe("При таком темпе кончится через 1ч, за 1ч до сброса.");
+  });
+});

@@ -209,6 +209,16 @@ right edge and the two rings in the sidebar footer.
   window and percents, no account data, and opens bb on tap. Without the
   `push-notifications` plugin, or with no device registered, the plugin only
   logs that the push was not delivered.
+- **Push when a window won't last** (on by default). Earlier than the
+  threshold, once per window period: when the window's pace says it runs out
+  at least 15 minutes before its reset («Claude Code: 5 Hour limit won't
+  last», «At this pace it runs out in 1h, 1h before its reset.»). It follows
+  the pace state the band colours by, so a pace that calms and turns again in
+  the same period stays quiet.
+- **Push when a limit is back** (on by default). Once, when a window that ran
+  out starts its new period, by its reset or a redeemed Codex credit
+  («Claude Code: 5 Hour limit is back»). A host polled over an hour after the
+  reset sends nothing.
 - **Token totals.** The server counts the tokens of every BB thread from
   bb's own token-usage events: per thread, and per provider for the local day
   and month. The expanded band has one line below the limit windows,
@@ -309,6 +319,8 @@ in the styles chosen above.
 | Limits card style | Rows | Rows, Big numbers | The card the sidebar icon and the header limits open; its style switch sets this too. Rows: one line per window with bar, percent and the time to reset. Big numbers: each window's percent in large type over its label; host tabs, provider names and the refresh and settings buttons stay |
 | LIMITS · Push notifications | on | — | Push through the `push-notifications` plugin when a limit window reaches the threshold below, and again when it runs out |
 | Push at, % used | 90 | 50–100 | Share of a limit window used that sends the push, in either percent mode |
+| Push when a window won't last | on | — | An earlier push, once per window, when at the current pace the limit runs out at least 15 minutes before its reset |
+| Push when a limit is back | on | — | One push when a window that ran out resets or a reset credit clears it |
 | Check every, min | 2 | 1–10 | How often the server asks bb for limits |
 | Hidden providers | empty | provider ids, separated by commas or spaces | Providers left out of the band's other providers, the sidebar ring and card, the header, the floating widget, limit pushes and `headroom`; a thread's own provider stays. Case does not matter; an unknown id is ignored. `bb usage-forecast status` prints the ids |
 | Account Pooler | Off | Off, First tab, After machines | Limits of the accounts in bb's Account Pooler. First tab: the card opens on the Pool tab and the band, header, ring and floating widget show each provider's freest pool account. After machines: the Pool tab comes after the machines' tabs. Needs the built-in `account-pool` plugin |

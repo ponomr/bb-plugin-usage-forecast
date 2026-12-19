@@ -234,6 +234,10 @@ export const en: Strings = {
   pushTitle: (provider, window, percent, left) => left ? `${provider}: ${window} limit, ${percent} left` : `${provider}: ${window} limit at ${percent}`,
   pushReachedTitle: (provider, window) => `${provider}: ${window} limit reached`,
   pushOnHosts: (title, hosts) => `${title} on ${hosts}`,
+  pushPaceTitle: (provider, window) => `${provider}: ${window} limit won't last`,
+  pushPaceBody: (runOutIn, beforeReset) => `At this pace it runs out in ${runOutIn}, ${beforeReset} before its reset.`,
+  pushResetTitle: (provider, window) => `${provider}: ${window} limit is back`,
+  pushResetBody: "The window has reset.",
   pushBody: (resetIn) => (resetIn === null ? "Usage limit is close." : `The limit ${resetIn}.`),
 };
 
@@ -464,6 +468,10 @@ export const ru: Strings = {
   pushTitle: (provider, window, percent, left) => left ? `${provider}: лимит «${window}» — осталось ${percent}` : `${provider}: лимит «${window}» — ${percent}`,
   pushReachedTitle: (provider, window) => `${provider}: лимит «${window}» исчерпан`,
   pushOnHosts: (title, hosts) => `${title} на ${hosts}`,
+  pushPaceTitle: (provider, window) => `${provider}: лимит «${window}» не дотянет до сброса`,
+  pushPaceBody: (runOutIn, beforeReset) => `При таком темпе кончится через ${runOutIn}, за ${beforeReset} до сброса.`,
+  pushResetTitle: (provider, window) => `${provider}: лимит «${window}» снова доступен`,
+  pushResetBody: "Окно лимита сбросилось.",
   pushBody: (resetIn) => (resetIn === null ? "Лимит почти исчерпан." : `Лимит: ${resetIn}.`),
 };
 
@@ -507,6 +515,8 @@ export const FORM: Record<Lang, FormStrings> = {
     },
     limitNotifyEnabled: { label: "LIMITS · Push notifications", description: "A push when a window reaches the threshold and when it runs out; once per window until its reset.", },
     limitNotifyPercent: { label: "Push at, % used", description: (min, max) => `${min}–${max}. Counted as used in both percent modes.` },
+    limitNotifyPace: { label: "Push when a window won't last", description: "Earlier, once per window: at the current pace the limit runs out at least 15 min before its reset." },
+    limitNotifyReset: { label: "Push when a limit is back", description: "Once, when a window that ran out resets or a reset credit clears it." },
     pollIntervalMinutes: { label: "Check every, min", description: (min, max) => `${min}–${max}.` },
     hiddenProviders: { label: "Hidden providers", description: "Ids to hide everywhere, pushes included, e.g. acp-opencode. A thread's own provider stays. Ids: bb usage-forecast status.", },
     accountPool: { label: "Account Pooler",
@@ -557,6 +567,8 @@ export const FORM: Record<Lang, FormStrings> = {
     },
     limitNotifyEnabled: { label: "ЛИМИТЫ · Push-уведомления", description: "Уведомление, когда окно доходит до порога и когда лимит исчерпан; одно на окно до его сброса.", },
     limitNotifyPercent: { label: "Уведомлять при, % израсходовано", description: (min, max) => `${min}–${max}. Считается по израсходованному при любом виде процентов.`, },
+    limitNotifyPace: { label: "Уведомлять, если не дотянет", description: "Раньше, одно на окно: при текущем темпе лимит кончится хотя бы за 15 мин до сброса." },
+    limitNotifyReset: { label: "Уведомлять, когда лимит вернулся", description: "Одно, когда исчерпанное окно сбросилось или его сбросил кредит." },
     pollIntervalMinutes: { label: "Проверять каждые, мин", description: (min, max) => `${min}–${max}.` },
     hiddenProviders: { label: "Скрытые провайдеры", description: "Id, которые скрыть везде, в уведомлениях тоже, например acp-opencode. Провайдер самого треда остаётся. Id: bb usage-forecast status.", },
     accountPool: { label: "Пул аккаунтов",

@@ -61,7 +61,8 @@ const MAX_NOTIFIED = 200;
 /** The last push sent for one limit window: its period and how far it went. */
 export interface Notified {
   resetsAt: number | null;
-  level: "threshold" | "reached";
+  /** `pace`: the window was going to run out before its reset. */
+  level: "pace" | "threshold" | "reached";
   at: number;
 }
 

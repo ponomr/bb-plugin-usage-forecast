@@ -127,9 +127,12 @@ its section «How it looks» draws every widget in the chosen styles.
 | `codexContextLimitTokens` | 0 (auto) | 0, 10 000–2 000 000 (bb reports no compaction point for Codex; auto uses the global limit) |
 | `autoCompactEnabled` | `false` | — |
 | `autoCompactThresholdPercent` | 80 | 50–95 |
+| `autoCompactTiming` | `idle` | `idle`, `cache` (compact 3 minutes before the prompt cache expires) |
 | `summaryClearEnabled` | `false` | — (summary and clear for providers that cannot compact) |
 | `limitNotifyEnabled` | `true` | — (push through the `push-notifications` plugin) |
 | `limitNotifyPercent` | 90 | 50–100 |
+| `limitNotifyPace` | `true` | — (an earlier push when a window will not last to its reset) |
+| `limitNotifyReset` | `true` | — (a push when a window that ran out starts its new period) |
 | `pollIntervalMinutes` | 2 | 1–10 |
 | `language` | `en` | `en`, `ru` (UI language) |
 | `percentMode` | `left` | `left`, `used` (what the UI's limit rings, bars, percents, notes and pushes show; the CLI and its JSON always give the share used) |
