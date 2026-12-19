@@ -31,7 +31,8 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
   `tokens:costs` at about $0.25. The models in bb.db's
   `client/turn/requested` events (`claude-opus-5-5`, `claude-fable-5-2`,
   `claude-sonnet-5-5`, `claude-haiku-5-5`, `gpt-6.x-sol`/`astra`) are all in
-  LiteLLM's table by name; a booked Claude Code turn is not yet checked.
+  LiteLLM's table by name. Within the first hour Claude Code turns were
+  booked too (about $3.7 over four threads, Codex about $1.2).
 - 2026-12-09, 0.4.28: a click changes the card style at once and saves
   `cardStyle`; on a save error it restores the previous style with a message.
 - 2026-12-09, 0.4.30: the open limits card keeps its height and the row with
