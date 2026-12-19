@@ -4,6 +4,13 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.56 — 2027-01-10
+
+### Fixed
+
+- Keep the Tokens widget within the available width on phones. The provider
+  table shows the selected period, cache share and plan in narrow cards.
+
 ## 0.4.55 — 2027-01-10
 
 ### Changed
