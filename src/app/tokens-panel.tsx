@@ -21,6 +21,7 @@ import {
   useNow,
   useSnapshot,
   useStrings,
+  useSubscriptionPrices,
   useTokenDays,
   useTokenMarks,
   useTokenProjects,
@@ -35,6 +36,7 @@ import {
   DEFAULT_TOKEN_PERIOD,
   HEAT_WEEKS,
   perPercent,
+  payback,
   periodCost,
   periodFrom,
   plansByProvider,
@@ -51,6 +53,7 @@ import {
 import type { LimitsSnapshot } from "../shared/contract";
 import { DAY_MS, HOUR_MS } from "../shared/windows";
 import { formatUsd } from "../shared/costs";
+import { MONTH_MS } from "../shared/subscription-prices";
 import { Button } from "../../components/ui/button";
 import { CONTROL_HOVER, SMALL_BUTTON, tabClass, Toned } from "./ui";
 
@@ -646,6 +649,7 @@ export function TokensPanel() {
   const s = useStrings();
   const dark = useDark();
   const hidden = useHiddenProviders();
+  const prices = useSubscriptionPrices();
   const period = useSyncExternalStore(periodStore.subscribe, periodStore.get, periodStore.get);
   const collapsed = useSyncExternalStore(collapsedStore.subscribe, collapsedStore.get, collapsedStore.get);
   const { query, bounds } = useTokenDays();
@@ -672,6 +676,7 @@ export function TokensPanel() {
   // No cost before the first priced turn: nothing to show yet.
   const priced = periodCost(data, bounds, period, hidden);
   const cost = priced === null || priced.since === null ? null : priced;
+  const paybacks = payback(data, bounds, period, prices, now, hidden);
   const outNote = !model.inOutKnown && data.outSince !== null && data.outSince > 0 ? s.tokensOutFrom(dayText(s, data.outSince, true)) : null;
   const extraLegend = model.legend.filter((id) => !model.rows.some((r) => r.providerId === id));
   return (
@@ -696,6 +701,18 @@ export function TokensPanel() {
               {s.tokensCost(formatUsd(cost.usd), cost.partial && cost.since !== null ? dayText(s, cost.since, true) : null)}
             </span>
           )}
+          {cost === null
+            ? null
+            : paybacks.map((r) => (
+                <span
+                  key={r.providerId}
+                  className="text-muted-foreground tabular-nums"
+                  title={s.tokensPaybackTitle(formatUsd(r.planUsd), ((r.planUsd / r.price) * MONTH_MS) / DAY_MS)}
+                  data-testid="token-payback"
+                >
+                  {s.tokensPayback(nameOf(r.providerId), formatUsd(r.usd), r.ratio, formatUsd(r.price))}
+                </span>
+              ))}
         </div>
         {plans.length > 0 ? <span className="text-muted-foreground">{s.tokensPlans(plans.join(", "))}</span> : null}
       </div>

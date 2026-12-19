@@ -218,6 +218,10 @@ export interface Strings {
   /** «≈ $12 at API prices»; `from` names the day costs start when the period began earlier. */
   tokensCost(usd: string, from: string | null): string;
   tokensCostTitle: string;
+  /** A provider's payback line: «Claude Code: $420 · 2.1× of $200/mo». */
+  tokensPayback(name: string, usd: string, ratio: number, price: string): string;
+  /** Its hover text: the subscription's price for the compared time. */
+  tokensPaybackTitle(planUsd: string, days: number): string;
   /** The tab's note on where the numbers come from. */
   tokensSource: string;
   /** Heading of the weekly-limit lines. */
@@ -370,6 +374,7 @@ export interface FormStrings {
   homeTokens: string;
   showHomeTokens: FieldText;
   apiPrices: FieldText;
+  subscriptionPrices: FieldText;
   previewSection: FieldText;
   /** The sidebar footer item. */
   footerItem: string;

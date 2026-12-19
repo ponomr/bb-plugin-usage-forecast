@@ -296,7 +296,13 @@ right edge and the two rings in the sidebar footer.
   prices» turns the download and the line off. The estimate prices each
   thread's growth at the model of its latest turn, cache writes at the input
   price, and counts only from the upgrade to 0.4.51 («from <day>» until the
-  period lies wholly after it). Models missing from the table add nothing. «Collapse» at the top right folds the
+  period lies wholly after it). Models missing from the table add nothing.
+  With «Subscription prices» set (USD a month per provider, for example
+  `claude-code=200, codex=20`), a line per priced provider compares that
+  cost with the subscription for the same time: «Claude Code: $640 · 3.2×
+  of $200/mo». The subscription is prorated from the later of the period's
+  start and the first priced turn; above 1× it pays off. The plugin does not
+  know plan prices, so only the setting counts. «Collapse» at the top right folds the
   widget to the period switch and the total; the browser remembers it. The
   setting «Tokens on the home page» turns the home widget off.
 - **Live context.** The server listens to the thread's context events
@@ -350,6 +356,7 @@ in the styles chosen above.
 | Floating widget | off | on, off | A panel at the right edge of the window; a press folds it into a round badge with two rings; drag it up or down. The place and the fold are kept per device |
 | Tokens on the home page | on | on, off | The wide Tokens widget under the new-thread composer. Off removes the section with its heading |
 | Cost at API prices | on | — | An estimate of threads' cost at the models' API prices, from LiteLLM's public price table downloaded from GitHub at most once a day. Off: no download and no costs |
+| Subscription prices | empty | `id=USD`, comma-separated | Monthly price per provider for the payback line under the cost, e.g. `claude-code=200, codex=20`; ids as in `bb usage-forecast status` |
 | Floating widget style | Big numbers | Big numbers, Lines | Big numbers: per provider a small name over the two percents in large type. Lines: one line per provider with its 5-hour and weekly percents |
 | Limits card style | Rows | Rows, Big numbers | The card the sidebar icon and the header limits open; its style switch sets this too. Rows: one line per window with bar, percent and the time to reset. Big numbers: each window's percent in large type over its label; host tabs, provider names and the refresh and settings buttons stay |
 | LIMITS · Push notifications | on | — | Push through the `push-notifications` plugin when a limit window reaches the threshold below, and again when it runs out |
