@@ -4,6 +4,15 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.49 — 2026-12-19
+
+### Added
+
+- A thread's host is polled 15 s after each of its turns ends, so the
+  limits include that turn without waiting for the interval. Turns on one
+  host within those 15 s share one poll; a host polled in the last minute,
+  backing off after failures or being polled now is skipped (UF-28).
+
 ## 0.4.48 — 2026-12-19
 
 ### Added

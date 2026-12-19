@@ -97,7 +97,11 @@ right edge and the two rings in the sidebar footer.
   thread, in the context card. When the threshold is already passed, turning
   the switch on asks whether to compact now or after the next reply. On the phone the context panel is in the expanded band.
 - **Server-side work.** Limits are polled on the server, so history and
-  auto-compact work with every client closed.
+  auto-compact work with every client closed. Besides the interval, a
+  thread's host is polled 15 s after each of its turns ends, so the numbers
+  include that turn; turns on one host within those 15 s share the poll, and
+  a host polled in the last minute, backing off or polled right now is
+  skipped.
 - **Every bb host.** Each connected host (the server and, for example, a Mac
   enrolled in the same bb) is polled on its own, with its own history and
   forecast, and a slow or failing host does not hold up the others. A thread

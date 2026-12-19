@@ -30,7 +30,8 @@ auto-compact without open clients.
   and the host-entry contract with the parsers of Codex's reset-credit
   answers (`codex-resets.ts`), and the `accountPool` setting's values
   (`account-pool.ts`).
-- `src/server/` — poller, KV storage, auto-compact, limit push notifications
+- `src/server/` — poller (with `pollHost` for one host) and the poll of a
+  thread's host after its turn (`turn-poll.ts`), KV storage, auto-compact, limit push notifications
   (through the `push-notifications` plugin), the token counter with its first
   collection and the `tokenThreads` (titles from `threads.get`, cached),
   `tokenProjects` (projects from `threads.list` and `projects.list`, cached) and
@@ -377,6 +378,17 @@ the server, a two-host install):
   `bb.hosts.experimental_client({contract}).call(method, input, {hostId,
   timeoutMs})`. It reached both hosts. `bb plugin build` warns that bb ships
   a newer SDK (0.6.216) than the pinned 0.6.132; the build still works.
+
+Usage from other plugins (checked 2026-12-19 in their code and with `bb
+plugin rpc list`, none installed here):
+
+- `kimi-usage` and `gemini-quota` add their providers to bb's usage view by
+  publishing `provider-usage.v1.listResources` / `getResource` (the Account
+  Pooler's interface below); they are not in `usageLimits`.
+  `grok-build-usage` itself reads `usageLimits` for the `grok` provider, so
+  Grok's windows reach `usageLimits` where its provider reports usage
+  (unchecked live). In bb 0.52 `provider-claude-code`, `provider-codex` and
+  `provider-acp` publish that interface too. Reading every publisher is UF-30.
 
 Account Pooler (checked 2026-12-13, bb 0.52.0, `account-pool@0.1.0`
 builtin, with `bb plugin rpc list|inspect|call account-pool`):
