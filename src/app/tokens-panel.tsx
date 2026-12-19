@@ -242,7 +242,7 @@ function Heatmap({
           {label}
         </span>
       </div>
-      <div ref={ref} className="w-full">
+      <div ref={ref} className="w-full overflow-hidden">
         {/* A picture of the table below: the pointer picks a day for the label above; the label is its text. */}
         <div
           role="img"
@@ -293,34 +293,35 @@ function AgentTable({
   dark: boolean;
   nameOf: (id: string) => string;
 }) {
-  // Every period as a column, the chosen one in bold.
+  // A narrow card follows the period switch. Wider cards can compare periods side by side.
   const columns: readonly TokenPeriod[] = ["today", "d7", "d30", "all"];
-  const cell = "whitespace-nowrap py-0.5 pl-3 text-right tabular-nums";
+  const cell = "wrap-anywhere py-0.5 pl-2 text-right tabular-nums @[36rem]:pl-3";
+  const otherPeriod = "hidden @[36rem]:table-cell";
   return (
-    <table className="w-full border-collapse" data-testid="token-table">
+    <table className="w-full table-fixed border-collapse text-xs @[36rem]:table-auto @[36rem]:text-sm" data-testid="token-table">
       <thead>
         <tr className="text-muted-foreground">
-          <th className="py-0.5 text-left font-normal">{s.tokensColumns.agent}</th>
+          <th scope="col" className="py-0.5 text-left font-normal">{s.tokensColumns.agent}</th>
           {columns.map((c) => (
-            <th key={c} className={cn(cell, "font-normal", c === period && "text-foreground")}>
+            <th key={c} scope="col" className={cn(cell, "font-normal", c === period ? "w-[23%] text-foreground @[36rem]:w-auto" : otherPeriod)}>
               {s.tokenPeriod[c]}
             </th>
           ))}
-          <th className={cn(cell, "font-normal")}>{s.tokensColumns.cache}</th>
-          <th className={cn(cell, "font-normal")}>{s.tokensColumns.plan}</th>
+          <th scope="col" className={cn(cell, "w-[17%] font-normal @[36rem]:w-auto")}>{s.tokensColumns.cache}</th>
+          <th scope="col" className={cn(cell, "w-[24%] font-normal @[36rem]:w-auto")}>{s.tokensColumns.plan}</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
           <tr key={row.providerId} data-provider={row.providerId}>
             <td className="py-0.5">
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex max-w-full items-baseline gap-1.5">
                 <Dot color={colors.get(row.providerId)} dark={dark} />
-                <span className="truncate">{nameOf(row.providerId)}</span>
+                <span className="min-w-0 wrap-anywhere">{nameOf(row.providerId)}</span>
               </span>
             </td>
             {columns.map((c) => (
-              <td key={c} className={cn(cell, c === period && "font-semibold")}>
+              <td key={c} className={cn(cell, c === period ? "font-semibold" : otherPeriod)}>
                 {fmt(s, row.periods[c].all)}
               </td>
             ))}
@@ -686,10 +687,10 @@ export function TokensPanel() {
     : null;
   const extraLegend = model.legend.filter((id) => !model.rows.some((r) => r.providerId === id));
   return (
-    <div className="flex flex-col gap-3 text-sm" data-testid="tokens-panel">
+    <div className="@container flex w-full min-w-0 flex-col gap-3 text-sm" data-testid="tokens-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <PeriodSwitch s={s} period={period} />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {data.since !== null ? <span className="text-muted-foreground">{s.tokensSince(dayText(s, data.since, true))}</span> : null}
           <WidgetToggle open={!collapsed} label={s.tokensWidgetToggle(!collapsed)} onClick={() => setCollapsed(!collapsed)} />
         </div>

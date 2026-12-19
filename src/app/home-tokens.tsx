@@ -13,7 +13,7 @@ import { TokensPanel } from "./tokens-panel";
 /** The id prefix bb gives each plugin home section: `plugin-homepage:<pluginId>:<sectionId>`. */
 const HOME_SECTION = 'section[id^="plugin-homepage:"]';
 
-const BOX = "rounded-xl border border-border bg-card p-4 text-card-foreground";
+const BOX = "w-full min-w-0 rounded-xl border border-border bg-card p-4 text-card-foreground";
 
 export function HomeTokens(_props: PluginHomepageSectionProps) {
   const shown = useHomeTokensShown();

@@ -64,7 +64,16 @@ describe("home Tokens widget", () => {
     await waitFor(() => expect(screen.getByTestId("token-total").textContent).toContain("4M"));
     expect(screen.getByTestId("token-breakdown").textContent).toBe("");
     expect(screen.getByTestId("token-cache").textContent).toBe("89% cached");
+    const table = within(screen.getByTestId("token-table"));
+    const today = table.getByRole("columnheader", { name: "Today" });
+    const month = table.getByRole("columnheader", { name: "30d" });
+    expect(today.classList.contains("hidden")).toBe(true);
+    expect(month.classList.contains("hidden")).toBe(false);
     fireEvent.click(screen.getByRole("radio", { name: "Today" }));
+    expect(today.classList.contains("hidden")).toBe(false);
+    expect(month.classList.contains("hidden")).toBe(true);
+    expect(table.getAllByRole("row")[1]!.children[1]!.classList.contains("hidden")).toBe(false);
+    expect(table.getAllByRole("row")[1]!.children[3]!.classList.contains("hidden")).toBe(true);
     expect(screen.getByTestId("token-total").textContent).toContain("3M");
     expect(screen.getByTestId("token-breakdown").textContent).toBe("2.98M in · 25k out");
     expect(screen.getByTestId("token-cache").textContent).toBe("87% cached");
