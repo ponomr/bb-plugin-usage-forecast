@@ -6,14 +6,14 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Installed
 
-- 0.4.53 is installed on the owner's server host from the git source `^0.4.0`
+- 0.4.54 is installed on the owner's server host from the git source `^0.4.0`
   (checked 2026-12-19 with `bb plugin list`; settings kept, only new keys
   added). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-19): auto-compact off globally (`autoCompactTiming`
   idle), `summaryClearEnabled` on, `codexContextLimitTokens = 250000`, limit
   push on at 90 % with the pace and reset pushes, `pollSlowWhenIdle` on,
-  `apiPrices` on, `subscriptionPrices` empty (the payback line waits for the
-  owner's plan prices),
+  `apiPrices` on, `subscriptionPrices` empty (the payback line uses the plans' list prices:
+  Claude Max $100, Codex Plus $20),
   `accountPool = after` while the `account-pool` plugin is disabled (one log
   warning per load).
 - Marketplace entry follows the git source with the range `^0.4.0`, so a
