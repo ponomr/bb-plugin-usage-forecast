@@ -4,6 +4,14 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.55 — 2027-01-10
+
+### Changed
+
+- The Tokens widget shows the cached share next to the total and groups the
+  API cost estimate and provider-by-provider subscription comparisons in a
+  separate panel with emphasized amounts and ratios.
+
 ## 0.4.54 — 2026-12-19
 
 ### Added
