@@ -54,7 +54,11 @@ export function createService(deps: ServiceDeps): Service {
   };
   return {
     snapshot,
-    thread: (threadId) => readThreadState(deps, threadId),
+    async thread(threadId) {
+      const state = await readThreadState(deps, threadId);
+      const plannedAt = deps.compactor.plannedAt(threadId);
+      return plannedAt === null ? state : { ...state, autoCompact: { ...state.autoCompact, plannedAt } };
+    },
     async refresh() {
       await Promise.all([deps.poller.poll(), deps.pool?.poll(true)]);
       // The user asked for fresh numbers: re-read the credits too, without

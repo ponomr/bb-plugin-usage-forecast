@@ -35,6 +35,7 @@ import { LimitNotifier } from "./src/server/limit-notifier";
 import { Poller, TICK_CRON } from "./src/server/poller";
 import { ACCOUNT_POOL_PLUGIN_ID, PoolPoller } from "./src/server/pool";
 import { ACCOUNT_POOL, DEFAULT_ACCOUNT_POOL } from "./src/shared/account-pool";
+import { COMPACT_TIMINGS, DEFAULT_COMPACT_TIMING } from "./src/shared/compact-timing";
 import { createService, hideProvider, setCardStyle } from "./src/server/rpc";
 import { Storage } from "./src/server/storage";
 import { TokenCounter } from "./src/server/token-counter";
@@ -186,6 +187,14 @@ export default async function plugin(bb: BbPluginApi) {
       description: f.autoCompactThresholdPercent.description(THRESHOLD_MIN_PERCENT, THRESHOLD_MAX_PERCENT),
       default: THRESHOLD_DEFAULT_PERCENT,
       experimental_schema: thresholdSchema,
+    },
+    autoCompactTiming: {
+      type: "select",
+      label: f.autoCompactTiming.label,
+      description: f.autoCompactTiming.description,
+      options: [...COMPACT_TIMINGS],
+      experimental_optionLabels: f.autoCompactTiming.options,
+      default: DEFAULT_COMPACT_TIMING,
     },
     summaryClearEnabled: {
       type: "boolean",

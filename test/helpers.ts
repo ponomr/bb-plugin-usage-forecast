@@ -19,6 +19,7 @@ export function settingsOf(over: Partial<PluginSettings> = {}): () => Promise<Pl
     summaryClearEnabled: false,
     percentMode: "used",
     autoCompactThresholdPercent: 80,
+    autoCompactTiming: "idle",
     pollIntervalMinutes: 2,
     contextLimitTokens: 150_000,
     providerLimitTokens: { "claude-code": 0, codex: 0 },
@@ -198,10 +199,10 @@ export class FakeThreads implements ThreadsSdk {
   eventErrors = new Set<string>();
 
   /** Adds a token-usage event row to a thread; `seq` grows by one per call. */
-  tokenEvent(threadId: string, createdAt: number, total: Record<string, number>): this {
+  tokenEvent(threadId: string, createdAt: number, total: Record<string, number>, promptCacheTtlMs?: number): this {
     const rows = this.tokenRows.get(threadId) ?? [];
     const seq = rows.length === 0 ? 100 : ((rows.at(-1) as { seq: number }).seq + 1);
-    rows.push({ id: `evt_${seq}`, threadId, seq, createdAt, type: "thread/tokenUsage/updated", data: { tokenUsage: { total, last: total } } });
+    rows.push({ id: `evt_${seq}`, threadId, seq, createdAt, type: "thread/tokenUsage/updated", data: { tokenUsage: { total, last: total, ...(promptCacheTtlMs === undefined ? {} : { promptCacheTtlMs }) } } });
     this.tokenRows.set(threadId, rows);
     return this;
   }

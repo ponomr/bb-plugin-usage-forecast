@@ -317,6 +317,7 @@ in the styles chosen above.
 | Codex context limit | 0 (auto) | 0, 10 000–2 000 000 | Working limit for Codex threads; bb reports no compaction point for Codex, so auto uses the global limit. Set it to your `model_auto_compact_token_limit` to measure against where Codex compacts |
 | Auto-compact | off | — | Compact a thread when it goes idle with its context at or above the threshold |
 | Auto-compact at, % | 80 | 50–95 | Fill of the context limit that triggers it |
+| Auto-compact when | Idle | Idle, Before cache | Idle: as soon as the thread stops. Before cache: a few minutes before the prompt cache expires, so a thread you return to within the cache lifetime keeps its full context |
 | Summary and clear | off | — | For a provider without compaction (custom ACP agents such as Hermes), Compact and auto-compact ask the agent for a summary, clear the context and send the summary back |
 
 Language switches everything the plugin shows: the header limits and their
@@ -337,6 +338,14 @@ The CLI output and the skill stay English: they are written for agents.
 Auto-compact rules:
 
 - It runs only between turns, on `thread.idle`.
+- «Auto-compact when: Before cache» plans the compact for 3 minutes before
+  the thread's prompt cache expires instead of running it on idle. The cache
+  lifetime comes from the thread's last token usage event: Claude Code
+  reports one hour. A new turn drops the plan; a plan that fires after the
+  expiry (the machine slept) skips the compact, which would re-read the whole
+  context uncached. Codex reports no cache lifetime and compacts on idle as
+  before. Plans live in the server's memory: a plugin reload drops them, and
+  the thread's next idle plans again.
 - With the limit at the provider's own compaction point, every threshold
   (at most 95 %) lands below that point. When a thread or provider limit lies
   above the point where the provider compacts on its own, the plugin acts
