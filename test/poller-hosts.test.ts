@@ -4,7 +4,7 @@
 
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it } from "vitest";
-import { Poller, readHosts, toSnapshot, type HostInfo, type HostRecord } from "../src/server/poller";
+import { AFTER_TURN_MIN_GAP_MS, Poller, readHosts, toSnapshot, type HostInfo, type HostRecord } from "../src/server/poller";
 import { keys, Storage } from "../src/server/storage";
 import { HOUR_MS, windowKey } from "../src/shared/windows";
 import { claudeLimits, Clock, iso, MIN, NOW } from "./helpers";
@@ -187,6 +187,37 @@ describe("poll every host", () => {
     await t.poller.tick();
     expect(t.calls.sort()).toEqual([MAC, SERVER]);
     expect(t.poller.consecutiveFailures).toBe(0);
+  });
+
+  it("pollHost polls only that host, and skips it when just polled, while it backs off or while another poll runs (UF-28)", async () => {
+    let macFails = false;
+    const t = setup({
+      hosts: twoHosts,
+      answers: {
+        [SERVER]: () => codex("acct-a", 18, 57),
+        [MAC]: () => {
+          if (macFails) throw new Error("mac down");
+          return codex("acct-b", 2, 5);
+        },
+      },
+    });
+    expect(await t.poller.pollHost(MAC)).toBe(true);
+    expect(t.calls).toEqual([MAC]);
+    expect((await t.storage.hostIndex())!.hosts.map((h) => [h.hostId, h.polledAt])).toEqual([
+      [SERVER, null],
+      [MAC, NOW],
+    ]);
+    t.clock.advance(AFTER_TURN_MIN_GAP_MS - 1);
+    expect(await t.poller.pollHost(MAC)).toBe(false);
+    t.clock.advance(1);
+    macFails = true;
+    expect(await t.poller.pollHost(MAC)).toBe(true);
+    t.clock.advance(10 * MIN);
+    expect(await t.poller.pollHost(MAC)).toBe(false);
+    expect(t.calls).toEqual([MAC, MAC]);
+    const running = t.poller.poll();
+    expect(await t.poller.pollHost(SERVER)).toBe(false);
+    await running;
   });
 
   it("fails the tick while no connected host answers", async () => {

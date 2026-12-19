@@ -48,6 +48,7 @@ import { DEFAULT_HEADER_SHOW, HEADER_SHOW } from "./src/shared/header-show";
 import { DEFAULT_SIDEBAR_SHOW, SIDEBAR_SHOW } from "./src/shared/sidebar-show";
 import { DEFAULT_FLOAT_STYLE, FLOAT_STYLE } from "./src/shared/float-style";
 import { CARD_STYLE, DEFAULT_CARD_STYLE } from "./src/shared/card-style";
+import { TurnPoll } from "./src/server/turn-poll";
 
 export const POLL_SCHEDULE = "poll-limits";
 
@@ -367,6 +368,17 @@ export default async function plugin(bb: BbPluginApi) {
   // A separate listener, so a failing count never touches auto-compact.
   bb.events.on("thread.idle", ({ thread }) => {
     void counter.onIdle(thread.id);
+  });
+  // Fresh limits shortly after a turn, from the thread's host only.
+  const turnPoll = new TurnPoll({
+    thread: (threadId) => threads.get({ threadId }),
+    environment: (environmentId) => threads.environment({ environmentId }),
+    pollHost: (hostId) => poller.pollHost(hostId),
+    log: bb.log,
+  });
+  bb.onDispose(() => turnPoll.dispose());
+  bb.events.on("thread.idle", ({ thread }) => {
+    void turnPoll.onIdle(thread.id);
   });
 
   bb.rpc.register(usageForecastContract, {

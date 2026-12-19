@@ -27,6 +27,8 @@ export { applyAnswer };
 
 export const TICK_CRON = "* * * * *";
 const BACKOFF_MINUTES = [5, 15] as const;
+/** A host polled this recently is not polled again after a turn. */
+export const AFTER_TURN_MIN_GAP_MS = 60_000;
 /** Ticks fire on minute boundaries; a poll that ran a little late still counts as on time. */
 const TICK_SLACK_MS = 5_000;
 /** A host that has not answered by then counts as failed, so it cannot hold up the others. */
@@ -172,8 +174,21 @@ export class Poller {
     return this.share(null);
   }
 
-  private share(interval: number | null): Promise<RunResult> {
-    this.inFlight ??= this.run(interval).finally(() => {
+  /**
+   * Polls one host after a turn ended there. Skipped while the host backs
+   * off, when it was polled within `AFTER_TURN_MIN_GAP_MS`, and while another
+   * poll runs (that one is as fresh). Never throws; true when it polled.
+   */
+  async pollHost(hostId: string): Promise<boolean> {
+    const b = this.backoff.get(hostId);
+    if (b !== undefined && (b.failures > 0 || this.now() - b.lastAttemptAt < AFTER_TURN_MIN_GAP_MS)) return false;
+    if (this.inFlight !== null) return false;
+    await this.share(null, hostId);
+    return true;
+  }
+
+  private share(interval: number | null, only?: string): Promise<RunResult> {
+    this.inFlight ??= this.run(interval, only).finally(() => {
       this.inFlight = null;
     });
     return this.inFlight;
@@ -223,7 +238,8 @@ export class Poller {
     return primary === null && listed.length === 1 ? listed[0]!.id : null;
   }
 
-  private async run(interval: number | null): Promise<RunResult> {
+  /** `only`: poll just that host, and nothing while the hosts are unknown. */
+  private async run(interval: number | null, only?: string): Promise<RunResult> {
     const now = this.now();
     let index: HostIndex | null;
     try {
@@ -237,8 +253,11 @@ export class Poller {
     }
     const listed = await this.listHosts();
     const owner = index?.legacyOwner ?? (listed === null ? null : await this.findOwner(listed));
-    if (owner === null || listed === null) return this.runSingle(index, owner, interval, now);
-    return this.runHosts(index, owner, listed, interval, now);
+    if (owner === null || listed === null) {
+      if (only !== undefined) return { latest: EMPTY_LATEST, error: null, hosts: [], paused: null, healthy: true };
+      return this.runSingle(index, owner, interval, now);
+    }
+    return this.runHosts(index, owner, listed, interval, now, only);
   }
 
   /** The call without a host: while the hosts are unknown, or when `hosts.list` failed. */
@@ -278,6 +297,7 @@ export class Poller {
     listed: readonly HostInfo[],
     interval: number | null,
     now: number,
+    only?: string,
   ): Promise<RunResult> {
     const { storage } = this.deps;
     const live = listed.filter((h) => h.lifecycle.phase !== "destroyed");
@@ -288,7 +308,7 @@ export class Poller {
     for (const key of [...this.backoff.keys()]) if (!liveIds.has(key)) this.backoff.delete(key);
     const healthy = () => live.some((h) => connected(h) && this.backoff.get(h.id)?.failures === 0);
 
-    const targets = live.filter((h) => connected(h) && this.due(h.id, interval, now));
+    const targets = live.filter((h) => connected(h) && (only === undefined ? this.due(h.id, interval, now) : h.id === only));
     const paused =
       interval === null
         ? null
