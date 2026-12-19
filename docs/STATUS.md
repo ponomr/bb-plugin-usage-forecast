@@ -6,20 +6,21 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Installed
 
-- 0.4.33 is installed on the owner's server host from the git source `^0.4.0`
-  (checked 2026-12-09 with `bb plugin list`; settings did not change after the
-  update). The laptop host is not updated yet (pending). Update with `bb plugin update usage-forecast --yes`.
-- Settings there: auto-compact off globally, `summaryClearEnabled` on,
-  `codexContextLimitTokens = 250000`, Claude limit auto, limit push on at 90 %.
+- 0.4.50 is installed on the owner's server host from the git source `^0.4.0`
+  (checked 2026-12-19 with `bb plugin list`; settings kept, only new keys
+  added). Update with `bb plugin update usage-forecast --yes`.
+- Settings there (2026-12-19): auto-compact off globally (`autoCompactTiming`
+  idle), `summaryClearEnabled` on, `codexContextLimitTokens = 250000`, limit
+  push on at 90 % with the pace and reset pushes, `pollSlowWhenIdle` on,
+  `accountPool = after` while the `account-pool` plugin is disabled (one log
+  warning per load).
 - Marketplace entry follows the git source with the range `^0.4.0`, so a
   compatible release arrives without a new request. The marketplace
   description is a copy of `PLUGIN_OVERVIEW.md` and is updated by a separate
-  request to get-bb/marketplace (earlier #973, #977, #1080 merged). For 0.4.29
-  the request is get-bb/marketplace#1147 (opened 2026-12-09, waiting for merge;
-  checked 2026-12-09 that the description and screenshots are still right for
-  0.4.32, so no new request is needed): the description and all six screenshots
-  retaken on 0.4.28–0.4.29 (hosts shown as Server and Laptop, thread titles
-  hidden). The same screenshots are in the README: PRs #62 and #64.
+  request to get-bb/marketplace (earlier #973, #977, #1080, #1147 merged).
+  The open request is get-bb/marketplace#1153 (opened 2026-12-16, updated
+  2026-12-19 to the 0.4.50 description; band screenshots from 0.4.45),
+  waiting for merge.
 
 ## Checked live
 
