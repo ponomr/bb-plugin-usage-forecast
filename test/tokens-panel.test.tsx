@@ -94,16 +94,31 @@ describe("home Tokens widget", () => {
     const b = backend({ snapshot: limits, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: since }) });
     render(HostSection, {}, b, { settings: { subscriptionPrices: "claude-code=200" } });
     fireEvent.click(await screen.findByRole("radio", { name: "7d" }));
-    await waitFor(() => expect(screen.getAllByTestId("token-payback")).toHaveLength(1));
-    const line = screen.getByTestId("token-payback");
+    // Codex has no price in the setting: its Plus plan's list price fills in.
+    await waitFor(() => expect(screen.getAllByTestId("token-payback")).toHaveLength(2));
+    const line = screen.getAllByTestId("token-payback")[0]!;
+    expect(screen.getAllByTestId("token-payback")[1]!.textContent).toContain("of Plus $20/mo");
     // $40 against $200 a month for 2 days (≈ $13): about 3×.
     expect(line.textContent).toBe("Claude Code: $40 · 3.0× of $200/mo");
     expect(line.getAttribute("title")).toContain("same 2 days ($13)");
   });
 
-  it("shows no payback without subscription prices", async () => {
+  it("prices a provider by its plan when the setting names none", async () => {
+    const costs = (input: TokenDaysInput) => {
+      const n = input.bounds.length - 1;
+      return [{ providerId: "codex", sums: Array.from({ length: n }, (_, i) => (i === n - 1 ? 4 : 0)), before: 0 }];
+    };
+    const since = Date.now() - 2 * DAY_MS;
+    render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: since }) }));
+    fireEvent.click(await screen.findByRole("radio", { name: "7d" }));
+    await waitFor(() => expect(screen.getByTestId("token-payback").textContent).toBe("Codex: $4.00 · 3.0× of Plus $20/mo"));
+    expect(screen.getByTestId("token-payback").getAttribute("title")).toContain("public monthly price");
+  });
+
+  it("shows no payback without a price from the setting or the plan", async () => {
     const costs = (input: TokenDaysInput) => [{ providerId: "codex", sums: Array.from({ length: input.bounds.length - 1 }, () => 1), before: 0 }];
-    render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: input.bounds[0]! }) }));
+    const unpriced = snapshot([], { hosts: [host("server", [provider("codex", [], { planLabel: "Business" })])] });
+    render(HostSection, {}, backend({ snapshot: unpriced, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: input.bounds[0]! }) }));
     await waitFor(() => expect(screen.getByTestId("token-cost")).toBeTruthy());
     expect(screen.queryByTestId("token-payback")).toBeNull();
   });

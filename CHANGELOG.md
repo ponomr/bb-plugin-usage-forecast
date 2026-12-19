@@ -4,6 +4,18 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.54 — 2026-12-19
+
+### Added
+
+- Plan prices for the payback line: a provider that «Subscription prices»
+  does not name is compared with its plan's public monthly price, read from
+  the pricing pages of Claude (Pro 20, Max 100, Ultra 200), ChatGPT (Go 8,
+  Plus 20, Pro 100/200/500), Google AI (Plus 4.99, Pro 19.99, Ultra 5x
+  99.99, Ultra 20x 199.99) and Kimi (Plus 19, Pro 39, Max 99, Ultra 199) on
+  2026-12-19; one price per account. Names that fit several prices give
+  none. The line names the plan, «of Max $100/mo».
+
 ## 0.4.53 — 2026-12-19
 
 ### Added

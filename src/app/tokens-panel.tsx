@@ -37,7 +37,9 @@ import {
   HEAT_WEEKS,
   perPercent,
   payback,
+  type PaybackRow,
   periodCost,
+  subscriptionPrices,
   periodFrom,
   plansByProvider,
   TOKEN_PERIODS,
@@ -676,7 +678,12 @@ export function TokensPanel() {
   // No cost before the first priced turn: nothing to show yet.
   const priced = periodCost(data, bounds, period, hidden);
   const cost = priced === null || priced.since === null ? null : priced;
-  const paybacks = payback(data, bounds, period, prices, now, hidden);
+  const subs = subscriptionPrices(prices, snapshot);
+  const paybacks = payback(data, bounds, period, subs.prices, now, hidden);
+  const priceText = (r: PaybackRow) => {
+    const plan = subs.plans[r.providerId.toLowerCase()];
+    return plan === undefined ? formatUsd(r.price) : `${plan} ${formatUsd(r.price)}`;
+  };
   const outNote = !model.inOutKnown && data.outSince !== null && data.outSince > 0 ? s.tokensOutFrom(dayText(s, data.outSince, true)) : null;
   const extraLegend = model.legend.filter((id) => !model.rows.some((r) => r.providerId === id));
   return (
@@ -707,10 +714,10 @@ export function TokensPanel() {
                 <span
                   key={r.providerId}
                   className="text-muted-foreground tabular-nums"
-                  title={s.tokensPaybackTitle(formatUsd(r.planUsd), ((r.planUsd / r.price) * MONTH_MS) / DAY_MS)}
+                  title={s.tokensPaybackTitle(formatUsd(r.planUsd), ((r.planUsd / r.price) * MONTH_MS) / DAY_MS, r.providerId.toLowerCase() in subs.plans)}
                   data-testid="token-payback"
                 >
-                  {s.tokensPayback(nameOf(r.providerId), formatUsd(r.usd), r.ratio, formatUsd(r.price))}
+                  {s.tokensPayback(nameOf(r.providerId), formatUsd(r.usd), r.ratio, priceText(r))}
                 </span>
               ))}
         </div>

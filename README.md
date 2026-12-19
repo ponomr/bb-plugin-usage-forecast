@@ -301,8 +301,21 @@ right edge and the two rings in the sidebar footer.
   `claude-code=200, codex=20`), a line per priced provider compares that
   cost with the subscription for the same time: «Claude Code: $640 · 3.2×
   of $200/mo». The subscription is prorated from the later of the period's
-  start and the first priced turn; above 1× it pays off. The plugin does not
-  know plan prices, so only the setting counts. «Collapse» at the top right folds the
+  start and the first priced turn; above 1× it pays off. A provider the
+  setting does not name is compared with its plan's public monthly price
+  when bb's plan name tells it (one per account, hosts that share an account
+  count once), read from the providers' pricing pages on 2026-12-19:
+
+  | Provider | Plans (USD a month) |
+  | --- | --- |
+  | Claude ([pricing](https://claude.com/pricing)) | Pro 20, Max 100, Ultra 200 |
+  | ChatGPT / Codex ([pricing](https://chatgpt.com/pricing)) | Go 8, Plus 20, Pro 100 / 200 / 500 (only when the plan name has the number) |
+  | Google AI ([plans](https://gemini.google/subscriptions/)) | AI Plus 4.99, AI Pro 19.99, AI Ultra 5x 99.99, AI Ultra 20x 199.99 |
+  | Kimi ([pricing](https://www.kimi.com/membership/pricing)) | Plus 19, Pro 39, Max 99, Ultra 199 (also the older Moderato, Allegretto, Allegro, Vivace) |
+
+  Monthly billing; yearly plans cost less, team seats are not covered. A
+  name that fits several prices («Pro» at ChatGPT, «Ultra» at Google) gives
+  none; set it in the setting. The line names the plan, «of Max $100/mo». «Collapse» at the top right folds the
   widget to the period switch and the total; the browser remembers it. The
   setting «Tokens on the home page» turns the home widget off.
 - **Live context.** The server listens to the thread's context events
@@ -356,7 +369,7 @@ in the styles chosen above.
 | Floating widget | off | on, off | A panel at the right edge of the window; a press folds it into a round badge with two rings; drag it up or down. The place and the fold are kept per device |
 | Tokens on the home page | on | on, off | The wide Tokens widget under the new-thread composer. Off removes the section with its heading |
 | Cost at API prices | on | — | An estimate of threads' cost at the models' API prices, from LiteLLM's public price table downloaded from GitHub at most once a day. Off: no download and no costs |
-| Subscription prices | empty | `id=USD`, comma-separated | Monthly price per provider for the payback line under the cost, e.g. `claude-code=200, codex=20`; ids as in `bb usage-forecast status` |
+| Subscription prices | empty | `id=USD`, comma-separated | Monthly price per provider for the payback line under the cost, e.g. `claude-code=200, codex=20`; ids as in `bb usage-forecast status`. A provider not named here is compared with its plan's public price where known (see Tokens view) |
 | Floating widget style | Big numbers | Big numbers, Lines | Big numbers: per provider a small name over the two percents in large type. Lines: one line per provider with its 5-hour and weekly percents |
 | Limits card style | Rows | Rows, Big numbers | The card the sidebar icon and the header limits open; its style switch sets this too. Rows: one line per window with bar, percent and the time to reset. Big numbers: each window's percent in large type over its label; host tabs, provider names and the refresh and settings buttons stay |
 | LIMITS · Push notifications | on | — | Push through the `push-notifications` plugin when a limit window reaches the threshold below, and again when it runs out |
