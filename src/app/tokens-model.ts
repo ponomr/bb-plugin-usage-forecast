@@ -6,6 +6,7 @@ import { accountGroups } from "../shared/accounts";
 import type { LimitsSnapshot, ProviderLimits, TokenDays, TokenMarks } from "../shared/contract";
 import { planText } from "../shared/plan";
 import type { TokenSums } from "../shared/tokens";
+import { planPrice } from "../shared/plan-prices";
 import { MONTH_MS, subscriptionPrice } from "../shared/subscription-prices";
 import { DAY_MS, HOUR_MS } from "../shared/windows";
 
@@ -191,6 +192,43 @@ export function periodCost(data: TokenDays, bounds: readonly number[], period: T
   }
   const since = data.costSince ?? null;
   return { usd, partial: since === null || since > periodStart(data, bounds, period), since };
+}
+
+/** The monthly price each provider is compared with, and where it came from. */
+export interface SubscriptionPrices {
+  prices: Record<string, number>;
+  /** Providers priced by their plan, not the setting: the plan names, joined. */
+  plans: Record<string, string>;
+}
+
+/**
+ * The setting's prices, then, for a provider it does not name, the public
+ * price of its plan (`plan-prices.ts`) summed over its accounts (hosts that
+ * share an account count once). A provider with an account whose plan has no
+ * known price gets none.
+ */
+export function subscriptionPrices(setting: Readonly<Record<string, number>>, snapshot: LimitsSnapshot | undefined): SubscriptionPrices {
+  const prices: Record<string, number> = { ...setting };
+  const plans: Record<string, string> = {};
+  const hosts = snapshot?.hosts ?? [];
+  const found = new Map<string, { sum: number; names: string[] } | null>();
+  for (const { providerId, members } of accountGroups(hosts)) {
+    if (subscriptionPrice(setting, providerId) !== null || found.get(providerId) === null) continue;
+    const p = members.map((i) => hosts[i]!.providers.find((x) => x.providerId === providerId)).find((x) => x?.planLabel);
+    const price = planPrice(providerId, p?.planLabel);
+    if (price === null) {
+      found.set(providerId, null);
+      continue;
+    }
+    const held = found.get(providerId) ?? { sum: 0, names: [] };
+    found.set(providerId, { sum: held.sum + price, names: [...held.names, p!.planLabel!] });
+  }
+  for (const [providerId, v] of found) {
+    if (v === null) continue;
+    prices[providerId.toLowerCase()] = v.sum;
+    plans[providerId.toLowerCase()] = [...new Set(v.names)].join(" + ");
+  }
+  return { prices, plans };
 }
 
 /** One provider's payback: the period's cost at API prices against its subscription for the same time. */

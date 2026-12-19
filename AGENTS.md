@@ -31,7 +31,9 @@ auto-compact without open clients.
   answers (`codex-resets.ts`), the `accountPool` setting's values
   (`account-pool.ts`), and the cost at API prices: the cost ledger by hour,
   day and thread, model-name matching and USD format (`costs.ts`), and the
-  `subscriptionPrices` setting's parser (`subscription-prices.ts`).
+  `subscriptionPrices` setting's parser (`subscription-prices.ts`) with the
+  plans' public monthly prices behind its default (`plan-prices.ts`; sources
+  and the date read are in its header, update them together).
 - `src/server/` — poller (with `pollHost` for one host, `pollMinutes` for
   the idle slowdown) and the poll of a
   thread's host after its turn (`turn-poll.ts`), KV storage, auto-compact, limit push notifications

@@ -178,8 +178,10 @@ export const en: Strings = {
   tokensCost: (usd, from) => (from === null ? `≈ ${usd} at API prices` : `≈ ${usd} at API prices from ${from}`),
   tokensCostTitle: "An estimate at the models' API prices (LiteLLM's table), not a bill: a subscription is not charged per token. Cache writes count at the input price.",
   tokensPayback: (name, usd, ratio, price) => `${name}: ${usd} · ${ratioText(ratio, ".")}× of ${price}/mo`,
-  tokensPaybackTitle: (planUsd, days) =>
-    `The cost at API prices against the subscription for the same ${daysText(days, "en")} (${planUsd}); above 1× the subscription pays off. Set prices in «Subscription prices».`,
+  tokensPaybackTitle: (planUsd, days, fromPlan) =>
+    `The cost at API prices against the subscription for the same ${daysText(days, "en")} (${planUsd}); above 1× the subscription pays off. ${
+      fromPlan ? "The plan's public monthly price; «Subscription prices» overrides it." : "Price from «Subscription prices»."
+    }`,
   tokensSource: "BB threads only, cache reads included. A thread from before the plugin counts on the day of its last turn.",
   tokensPerPercentHeading: "Weekly limit",
   tokensPerPercent: (perPercent, left, leftTokens) => `1% ≈ ${perPercent} · ${left}% left ≈ ${leftTokens}`,
@@ -431,8 +433,10 @@ export const ru: Strings = {
   tokensCost: (usd, from) => (from === null ? `≈ ${usd} по ценам API` : `≈ ${usd} по ценам API с ${from}`),
   tokensCostTitle: "Оценка по ценам моделей в API (таблица LiteLLM), а не счёт: подписка не платит за токены. Запись в кэш считается по цене входа.",
   tokensPayback: (name, usd, ratio, price) => `${name}: ${usd} · ${ratioText(ratio, ",")}× от ${price}/мес`,
-  tokensPaybackTitle: (planUsd, days) =>
-    `Стоимость по ценам API против подписки за те же ${daysText(days, "ru")} (${planUsd}); больше 1× — подписка окупается. Цены — в настройке «Цены подписок».`,
+  tokensPaybackTitle: (planUsd, days, fromPlan) =>
+    `Стоимость по ценам API против подписки за те же ${daysText(days, "ru")} (${planUsd}); больше 1× — подписка окупается. ${
+      fromPlan ? "Цена тарифа — публичная месячная; настройка «Цены подписок» её заменяет." : "Цена из настройки «Цены подписок»."
+    }`,
   tokensSource: "Только треды BB, с чтением кэша. Тред, начатый до плагина, засчитан в день его последнего хода.",
   tokensPerPercentHeading: "Недельный лимит",
   tokensPerPercent: (perPercent, left, leftTokens) => `1% ≈ ${perPercent} · осталось ${left}% ≈ ${leftTokens}`,
@@ -592,7 +596,7 @@ export const FORM: Record<Lang, FormStrings> = {
     homeTokens: "Tokens",
     showHomeTokens: { label: "Tokens on the home page", description: "The Tokens widget under the new-thread composer." },
     apiPrices: { label: "Cost at API prices", description: "An estimate of threads' cost from LiteLLM's public price table, downloaded once a day from GitHub. Off: no download, no costs." },
-    subscriptionPrices: { label: "Subscription prices", description: "USD per month per provider, e.g. claude-code=200, codex=20. The Tokens widget then compares the cost at API prices with it. Ids: bb usage-forecast status." },
+    subscriptionPrices: { label: "Subscription prices", description: "USD a month per provider, e.g. claude-code=200, codex=20. A provider not named: its plan's public price, if known. Ids: bb usage-forecast status." },
     previewSection: { label: "How it looks", description: "Header, sidebar icon, band, floating widget and limits card, live." },
     footerItem: en.indicatorLabel,
   },
@@ -647,7 +651,7 @@ export const FORM: Record<Lang, FormStrings> = {
     homeTokens: "Токены",
     showHomeTokens: { label: "Токены на главной", description: "Виджет «Токены» под полем нового треда." },
     apiPrices: { label: "Стоимость по ценам API", description: "Оценка стоимости тредов по публичной таблице цен LiteLLM, раз в сутки с GitHub. Выключено: ни загрузки, ни стоимости." },
-    subscriptionPrices: { label: "Цены подписок", description: "Долларов в месяц по провайдерам, например claude-code=200, codex=20. Виджет токенов сравнит с ними стоимость по ценам API. Id: bb usage-forecast status." },
+    subscriptionPrices: { label: "Цены подписок", description: "Долларов в месяц по провайдерам, например claude-code=200, codex=20. Не указан — публичная цена тарифа, если известна. Id: bb usage-forecast status." },
     previewSection: { label: "Как это выглядит", description: "Шапка, значок в сайдбаре, полоса, плавающий виджет и карточка лимитов вживую." },
     footerItem: ru.indicatorLabel,
   },

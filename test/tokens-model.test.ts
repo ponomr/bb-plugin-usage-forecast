@@ -9,6 +9,7 @@ import {
   periodFrom,
   periodSums,
   plansByProvider,
+  subscriptionPrices,
   tokensModel,
   weeklyWindows,
 } from "../src/app/tokens-model";
@@ -200,5 +201,24 @@ describe("payback", () => {
     expect(payback(data({ costs, costSince: NOW - 30 * 60_000 }), bounds, "d7", prices, NOW)).toEqual([]);
     expect(payback(data({ costs, costSince: null }), bounds, "d7", prices, NOW)).toEqual([]);
     expect(payback(data(), bounds, "d7", prices, NOW)).toEqual([]);
+  });
+});
+
+describe("subscriptionPrices", () => {
+  it("fills providers the setting does not name with their plan's price, once per account", () => {
+    const shared = snapshot([], {
+      hosts: [
+        host("server", [provider("claude-code", [], { planLabel: "Max", sharedWith: ["mac"] }), provider("codex", [], { planLabel: "Plus" })]),
+        host("mac", [provider("claude-code", [], { planLabel: "Max", sharedWith: ["server"] }), provider("codex", [], { planLabel: "Plus" })]),
+      ],
+    });
+    // Codex is two accounts here (no sharedWith): two Plus subscriptions.
+    expect(subscriptionPrices({}, shared)).toEqual({ prices: { "claude-code": 100, codex: 40 }, plans: { "claude-code": "Max", codex: "Plus" } });
+    expect(subscriptionPrices({ codex: 25 }, shared)).toEqual({ prices: { codex: 25, "claude-code": 100 }, plans: { "claude-code": "Max" } });
+  });
+
+  it("gives a provider none when one of its accounts has no known price", () => {
+    const mixed = snapshot([], { hosts: [host("server", [provider("codex", [], { planLabel: "Plus" })]), host("mac", [provider("codex", [], { planLabel: "Pro" })])] });
+    expect(subscriptionPrices({}, mixed)).toEqual({ prices: {}, plans: {} });
   });
 });
