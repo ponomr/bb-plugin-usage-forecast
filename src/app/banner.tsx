@@ -11,7 +11,8 @@ import type { ProviderLimits, ThreadState } from "../shared/contract";
 import { planText } from "../shared/plan";
 import { formatPercent } from "../shared/thresholds";
 import { CompactButton, ContextPanel } from "./context-row";
-import { contextPercent, formatClock, formatTokens, providerName, shortWindowLabel, statusText } from "./format";
+import { contextPercent, formatClock, formatSpan, formatTokens, providerName, shortWindowLabel, statusText } from "./format";
+import { autoCompactNext } from "./auto-compact-next";
 import { useCompact, useComposerThreadId, useExpanded, useHiddenProviders, useHideProvider, useNow, useSetOverride, useSnapshot, useThreadState, useTokens, type CompactState, useBandShown, useStrings } from "./hooks";
 import { bannerView, bandAlert, contextView, headline, threadHost, windowView, type BannerView } from "./model";
 import { formatTokenCount, type TokenPair } from "../shared/tokens";
@@ -75,11 +76,13 @@ function Status({ view, now }: { view: BannerView; now: number }) {
 function AutoCompactControls({
   state,
   compact,
+  now,
   onArm,
   onDisarm,
 }: {
   state: ThreadState;
   compact: CompactState;
+  now: number;
   onArm: (threshold: number) => void;
   onDisarm: () => void;
 }) {
@@ -111,9 +114,31 @@ function AutoCompactControls({
         <span className="text-muted-foreground" data-testid="auto-compact-at">
           {s.autoCompactAt(formatPercent(state.autoCompact.effectiveThresholdPercent))}
         </span>
+        <NextText state={state} enabled={enabled} now={now} />
       </span>
       <CompactButton state={state} compact={compact} />
       {error === null ? null : <Toned tone="red">{error}</Toned>}
+    </span>
+  );
+}
+
+/** Why auto-compact has not run yet, or when it will; nothing while it is off. */
+function NextText({ state, enabled, now }: { state: ThreadState; enabled: boolean; now: number }) {
+  const s = useStrings();
+  const next = autoCompactNext(state, enabled, now);
+  if (next === null || next.kind === "unknown") return null;
+  const t = s.autoCompactNext;
+  const text =
+    next.kind === "planned"
+      ? t.planned(formatSpan(s, next.at - now))
+      : next.kind === "cooldown"
+        ? t.cooldown(formatClock(s, next.until, now))
+        : next.kind === "below"
+          ? t.below(formatPercent(next.percent))
+          : t[next.kind];
+  return (
+    <span className="text-muted-foreground" data-testid="auto-compact-next" data-next={next.kind}>
+      · {text}
     </span>
   );
 }
@@ -343,7 +368,7 @@ function Band() {
             className={`order-3 w-full @2xl:order-2 @2xl:block @2xl:w-auto ${expanded || alert ? "" : "hidden"}`}
             data-testid="controls"
           >
-            <AutoCompactControls state={state} compact={compact} onArm={setAskAt} onDisarm={() => setAskAt(null)} />
+            <AutoCompactControls state={state} compact={compact} now={now} onArm={setAskAt} onDisarm={() => setAskAt(null)} />
           </div>
         )}
         {toggle}

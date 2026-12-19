@@ -30,7 +30,8 @@ auto-compact without open clients.
   and the host-entry contract with the parsers of Codex's reset-credit
   answers (`codex-resets.ts`), and the `accountPool` setting's values
   (`account-pool.ts`).
-- `src/server/` — poller (with `pollHost` for one host) and the poll of a
+- `src/server/` — poller (with `pollHost` for one host, `pollMinutes` for
+  the idle slowdown) and the poll of a
   thread's host after its turn (`turn-poll.ts`), KV storage, auto-compact, limit push notifications
   (through the `push-notifications` plugin), the token counter with its first
   collection and the `tokenThreads` (titles from `threads.get`, cached),
@@ -38,7 +39,8 @@ auto-compact without open clients.
   `tokenMarks` answers (`token-counter.ts`), the per-host Codex reset credits cache and
   redeem (`codex-resets.ts`), the Account Pooler reader (`pool.ts`: each
   pool account stored like a host under `pool~<hash>`), CLI.
-- `src/app/` — composer band (design after `claude-code-usage-quota-mod`),
+- `src/app/` — composer band (design after `claude-code-usage-quota-mod`;
+  `auto-compact-next.ts`: what auto-compact does next),
   context card section, settings section with its live preview (`preview-section.tsx`), the sidebar-footer ring
   (`indicator.ts` model, `ring-icon.tsx`, `indicator-store.ts` with its
   overlay feeder, the `store.ts` helper behind the module stores,

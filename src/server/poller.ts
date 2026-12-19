@@ -27,6 +27,16 @@ export { applyAnswer };
 
 export const TICK_CRON = "* * * * *";
 const BACKOFF_MINUTES = [5, 15] as const;
+/** No thread active or ending for this long slows the polls (`pollSlowWhenIdle`). */
+export const IDLE_AFTER_MS = 30 * 60_000;
+/** The interval while idle, unless the setting is longer. */
+export const IDLE_POLL_MINUTES = 10;
+
+/** The poll interval: `minutes`, or at least `IDLE_POLL_MINUTES` once bb has been idle for `IDLE_AFTER_MS`. */
+export function pollMinutes(minutes: number, slowWhenIdle: boolean, lastActivityAt: number, now: number): number {
+  return slowWhenIdle && now - lastActivityAt >= IDLE_AFTER_MS ? Math.max(minutes, IDLE_POLL_MINUTES) : minutes;
+}
+
 /** A host polled this recently is not polled again after a turn. */
 export const AFTER_TURN_MIN_GAP_MS = 60_000;
 /** Ticks fire on minute boundaries; a poll that ran a little late still counts as on time. */

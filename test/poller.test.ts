@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanMessage } from "../src/server/messages";
-import { backoffMinutes, Poller, toSnapshot } from "../src/server/poller";
+import { backoffMinutes, IDLE_AFTER_MS, Poller, pollMinutes, toSnapshot } from "../src/server/poller";
 import { MAX_CLOSED_WINDOWS } from "../src/server/storage";
 import { HOUR_MS, windowKey } from "../src/shared/windows";
 import { LimitNotifier, type PushMessage } from "../src/server/limit-notifier";
@@ -26,6 +26,16 @@ function setup(answer: () => unknown | Promise<unknown>, interval = 2) {
   });
   return { clock, storage, poller, calls: () => calls, invalidations: () => invalidations };
 }
+
+describe("pollMinutes", () => {
+  it("slows to 10 minutes after 30 idle ones, keeps a longer interval, and not at all with the setting off (UF-29)", () => {
+    const at = 1_000_000_000;
+    expect(pollMinutes(2, true, at, at + IDLE_AFTER_MS - 1)).toBe(2);
+    expect(pollMinutes(2, true, at, at + IDLE_AFTER_MS)).toBe(10);
+    expect(pollMinutes(10, true, at, at + IDLE_AFTER_MS)).toBe(10);
+    expect(pollMinutes(2, false, at, at + 10 * IDLE_AFTER_MS)).toBe(2);
+  });
+});
 
 describe("backoff", () => {
   it("uses the interval, then 5 and 15 minutes", () => {
