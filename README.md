@@ -9,7 +9,8 @@ compact a thread before it overflows.
 > [!NOTE]
 > Version 0.4.22, tested with bb 0.50.1 (works from 0.49.0) and Plugin SDK
 > 0.6.132. Limits appear only for providers that report them to bb (Claude
-> Code and Codex today). Until 0.4.22 the plugin was called Usage Forecast;
+> Code and Codex today) or to bb's usage view through another plugin (for
+> example Kimi or Gemini, from 0.4.52). Until 0.4.22 the plugin was called Usage Forecast;
 > its id, the `bb usage-forecast` CLI, the settings and the history stay the
 > same.
 
@@ -206,6 +207,17 @@ right edge and the two rings in the sidebar footer.
   key or pool resource id. The pool is read on the same schedule as the
   hosts, through the Account Pooler's `provider-usage.v1` RPC; Refresh asks
   it for fresh numbers.
+- **Limits from other plugins.** Plugins such as `kimi-usage` and
+  `gemini-quota` add their providers to bb's usage view over the
+  `provider-usage.v1` RPC, not to the limits bb reports to plugins. The
+  server finds every plugin that publishes it (bb's own provider plugins and
+  the Account Pooler excepted) and, at each host's poll, adds their providers
+  to that host: a resource bound to a host goes to it, a shared one to the
+  primary host. They get the same widgets, forecast, pace and pushes; a
+  provider the host already reports is never replaced. The sources are asked
+  for their own latest reading, not a forced refresh (they refresh
+  themselves); a newly installed one is found within 10 minutes. Hide one
+  with «Hidden providers».
 - **Push before a limit runs out.** After each poll the server checks every
   limit window. When one reaches the threshold (90 % by default) it sends one
   push through bb's `push-notifications` plugin («Claude Code: 5 Hour limit at
@@ -494,7 +506,9 @@ The plugin never calls a provider API and never reads provider credentials.
 The one exception is Codex's reset credits, which bb does not report: the
 plugin's host part asks the host's own `codex app-server` for them (the
 same local program bb runs Codex threads with), and Codex uses its own
-sign-in. The account id in that answer is dropped at once.
+sign-in. The account id in that answer is dropped at once. Limits of
+other plugins (Kimi, Gemini…) are read over their `provider-usage.v1` RPC;
+those plugins collect them.
 Account e-mail and account keys are dropped before anything is stored, and
 e-mail addresses in error texts are masked.
 

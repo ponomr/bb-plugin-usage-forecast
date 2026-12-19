@@ -41,7 +41,7 @@ For a provider that cannot compact (custom ACP agents), an optional setting asks
 
 ## Requirements
 
-Limits appear only for providers that report them to bb: today Claude Code and Codex. Codex reports only the context total.
+Limits come from bb (Claude Code, Codex) and plugins that add providers (Kimi, Gemini). Codex reports only the context total.
 
 ## Privacy
 

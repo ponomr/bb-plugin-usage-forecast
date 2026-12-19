@@ -34,6 +34,7 @@ import { createCli } from "./src/server/cli";
 import { LimitNotifier } from "./src/server/limit-notifier";
 import { Poller, pollMinutes, TICK_CRON } from "./src/server/poller";
 import { ACCOUNT_POOL_PLUGIN_ID, PoolPoller } from "./src/server/pool";
+import { ExtraSources } from "./src/server/extra-sources";
 import { ACCOUNT_POOL, DEFAULT_ACCOUNT_POOL } from "./src/shared/account-pool";
 import { COMPACT_TIMINGS, DEFAULT_COMPACT_TIMING } from "./src/shared/compact-timing";
 import { createService, hideProvider, setCardStyle } from "./src/server/rpc";
@@ -271,8 +272,15 @@ export default async function plugin(bb: BbPluginApi) {
     const s = await settings();
     return pollMinutes(s.pollIntervalMinutes, s.pollSlowWhenIdle, lastActivityAt, Date.now());
   };
+  // Providers that other plugins publish over `provider-usage.v1` (Kimi, Gemini…), added to each host's answer.
+  const extraSources = new ExtraSources({
+    discover: (method) => bb.sdk.plugins.experimental_discoverRpc({ method }),
+    rpc: (pluginId, method, input, outputSchema) => bb.sdk.plugins.callRpc({ pluginId, method, input, outputSchema }),
+    primaryHostId: async () => (await bb.sdk.system.config()).primaryHostId,
+    log: bb.log,
+  });
   const poller = new Poller({
-    usageLimits: (args) => bb.sdk.system.usageLimits(args),
+    usageLimits: async (args) => extraSources.merge(await bb.sdk.system.usageLimits(args), args.hostId),
     hosts: () => bb.sdk.hosts.list(),
     primaryHostId: async () => (await bb.sdk.system.config()).primaryHostId,
     storage,
