@@ -180,7 +180,7 @@ const WEEK_MS = 7 * DAY_MS;
 /** Below this used share a whole-percent reading is too coarse for tokens per percent. */
 const MIN_USED_PERCENT = 3;
 
-/** A provider's current weekly window, when one account holds it. */
+/** A provider's current weekly (or 5-hour) window, when one account holds it. */
 export interface WeeklyWindow {
   providerId: string;
   /** When the window began: its reset minus a week. */
@@ -195,15 +195,20 @@ export interface WeeklyWindow {
  * them. Hidden providers are left out.
  */
 export function weeklyWindows(snapshot: LimitsSnapshot | undefined, hidden: readonly string[], now: number): WeeklyWindow[] {
+  return currentWindows(snapshot, hidden, now, WEEK_MS);
+}
+
+/** As `weeklyWindows`, for the windows of `durationMs` (the 5-hour window: `5 * HOUR_MS`). */
+export function currentWindows(snapshot: LimitsSnapshot | undefined, hidden: readonly string[], now: number, durationMs: number): WeeklyWindow[] {
   const hosts = snapshot?.hosts ?? [];
   const weekly = (p: ProviderLimits) =>
-    p.status === "ok" ? p.windows.find((w) => w.durationMs === WEEK_MS && w.model === null && w.resetsAt !== null && w.resetsAt > now) : undefined;
+    p.status === "ok" ? p.windows.find((w) => w.durationMs === durationMs && w.model === null && w.resetsAt !== null && w.resetsAt > now) : undefined;
   const found = new Map<string, WeeklyWindow[]>();
   for (const { providerId, members } of accountGroups(hosts)) {
     if (hidden.includes(providerId)) continue;
     const w = members.map((i) => hosts[i]!.providers.find((p) => p.providerId === providerId)).map((p) => (p === undefined ? undefined : weekly(p))).find((x) => x !== undefined);
     if (w === undefined) continue;
-    found.set(providerId, [...(found.get(providerId) ?? []), { providerId, start: w.resetsAt! - WEEK_MS, usedPercent: w.usedPercent }]);
+    found.set(providerId, [...(found.get(providerId) ?? []), { providerId, start: w.resetsAt! - durationMs, usedPercent: w.usedPercent }]);
   }
   return [...found.values()].filter((list) => list.length === 1).map((list) => list[0]!);
 }

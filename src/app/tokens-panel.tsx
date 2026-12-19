@@ -45,7 +45,10 @@ import {
   type PerPercent,
   type TokenRow,
   weeklyWindows,
+  currentWindows,
 } from "./tokens-model";
+import type { LimitsSnapshot } from "../shared/contract";
+import { DAY_MS, HOUR_MS } from "../shared/windows";
 import { Button } from "../../components/ui/button";
 import { CONTROL_HOVER, SMALL_BUTTON, tabClass, Toned } from "./ui";
 
@@ -70,6 +73,20 @@ const topViewStore = createStore<TopView>(readStored(TOP_VIEW_KEY) === "projects
 function setTopView(view: TopView) {
   writeStored(TOP_VIEW_KEY, view);
   topViewStore.set(view);
+}
+
+/** What the top list counts: the panel's period, or each provider's current 5-hour or weekly limit window. */
+type TopScope = "period" | "five" | "week";
+const TOP_SCOPES: readonly TopScope[] = ["period", "five", "week"];
+const SCOPE_MS: Record<Exclude<TopScope, "period">, number> = { five: 5 * HOUR_MS, week: 7 * DAY_MS };
+/** Per device: the top list's scope. */
+export const TOP_SCOPE_KEY = "usage-forecast:tokensTopScope";
+const storedScope = readStored(TOP_SCOPE_KEY);
+const topScopeStore = createStore<TopScope>(storedScope === "five" || storedScope === "week" ? storedScope : "period");
+
+function setTopScope(scope: TopScope) {
+  writeStored(TOP_SCOPE_KEY, scope);
+  topScopeStore.set(scope);
 }
 
 /** A muted text button with a chevron that turns when open. */
@@ -371,33 +388,55 @@ function shareText(all: number, total: number): string {
   return total > 0 ? `${Math.min(100, Math.round((all / total) * 100))}%` : "";
 }
 
-/** The top list: the period's threads or projects with the most tokens, switched in its heading. */
+/**
+ * The top list: the threads or projects with the most tokens, switched in its
+ * heading, over the panel's period or each provider's current limit window.
+ */
 function TopList({
   s,
   from,
-  total,
+  period,
+  total: periodTotal,
   hidden,
+  snapshot,
+  now,
   colors,
   dark,
 }: {
   s: Strings;
   from: number | null;
+  period: TokenPeriod;
   total: number;
   hidden: readonly string[];
+  snapshot: LimitsSnapshot | undefined;
+  now: number;
   colors: Map<string, ProviderColor>;
   dark: boolean;
 }) {
   const view = useSyncExternalStore(topViewStore.subscribe, topViewStore.get, topViewStore.get);
-  const threads = useTokenThreads(from, TOP_THREADS_ASKED).data;
-  const projects = useTokenProjects(from, view === "projects");
+  const scope = useSyncExternalStore(topScopeStore.subscribe, topScopeStore.get, topScopeStore.get);
+  // The RPC query is keyed by its input's value, so a new object with the same starts asks nothing new.
+  const starts = scope === "period" ? [] : currentWindows(snapshot, hidden, now, SCOPE_MS[scope]);
+  const windows = scope === "period" ? undefined : Object.fromEntries(starts.map((w) => [w.providerId, w.start]));
+  const threads = useTokenThreads(from, TOP_THREADS_ASKED, windows).data;
+  const projects = useTokenProjects(from, view === "projects", windows);
   const [open, setOpen] = useState(false);
   if (threads === undefined) return null;
   const threadRows = threads.threads.filter((t) => !hidden.includes(t.providerId)).slice(0, TOP_THREADS_OPEN);
-  // No counted thread at all: nothing to list in either view.
-  if (threadRows.length === 0) return null;
-  const partial = from !== null && threads.daysSince !== null && threads.daysSince > from;
+  // No counted thread in the period: nothing to list in either view. A window
+  // scope keeps its switch, so the user can go back.
+  if (threadRows.length === 0 && scope === "period") return null;
+  // Shares are of the period's total; a window has no such total here.
+  const total = scope === "period" ? periodTotal : 0;
+  const earliest = starts.length === 0 ? null : Math.min(...starts.map((w) => w.start));
+  const partial =
+    scope === "period"
+      ? from !== null && threads.daysSince !== null && threads.daysSince > from
+      : earliest !== null && threads.hoursSince != null && threads.hoursSince > earliest;
   const body =
-    view === "threads" ? (
+    threadRows.length === 0 ? (
+      <span className="text-muted-foreground">{starts.length === 0 ? s.tokensNoWindow : s.tokensWindowEmpty}</span>
+    ) : view === "threads" ? (
       <ThreadRows s={s} rows={threadRows} open={open} total={total} colors={colors} dark={dark} />
     ) : projects.error !== null ? (
       <Toned tone="red">{s.tokensProjectsError}</Toned>
@@ -418,13 +457,24 @@ function TopList({
           ))}
         </div>
       </div>
+      <div role="radiogroup" aria-label={s.tokensTopScopeLabel} className="flex flex-wrap gap-1" data-testid="top-scope">
+        {TOP_SCOPES.map((v) => (
+          <button key={v} type="button" role="radio" aria-checked={v === scope} data-scope={v} className={tabClass(v === scope)} onClick={() => setTopScope(v)}>
+            {v === "period" ? s.tokenPeriod[period] : s.tokensTopScope[v]}
+          </button>
+        ))}
+      </div>
       {body}
       {more > 0 ? (
         <div>
           <ToggleButton open={open} label={s.tokensThreadsToggle(open, more)} testId="top-threads-toggle" onClick={() => setOpen(!open)} className="-ml-1.5" />
         </div>
       ) : null}
-      {partial ? <span className="text-muted-foreground text-xs">{s.tokensThreadsFrom(dayText(s, threads.daysSince!, true))}</span> : null}
+      {partial ? (
+        <span className="text-muted-foreground text-xs">
+          {scope === "period" ? s.tokensThreadsFrom(dayText(s, threads.daysSince!, true)) : s.tokensWindowFrom(dayText(s, threads.hoursSince!, true))}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -453,6 +503,11 @@ function ThreadRows({
       <a href={threadPath(t.threadId)} className="min-w-0 flex-1 truncate hover:underline" onClick={routerClick(() => openThread(t.threadId))}>
         {t.title ?? s.tokensUntitled}
       </a>
+      {t.runs !== undefined ? (
+        <span className="shrink-0 text-muted-foreground" title={s.tokensRunsTitle(t.runs)}>
+          ×{t.runs}
+        </span>
+      ) : null}
       <span className="shrink-0" title={t.estimated ? s.tokensEstimated : undefined}>
         {t.estimated ? "≈" : ""}
         {fmt(s, t.all)}
@@ -647,7 +702,17 @@ export function TokensPanel() {
                 <AgentTable s={s} rows={model.rows} period={period} colors={colors} dark={dark} nameOf={nameOf} />
               </div>
               {perPercentRows.length > 0 ? <PerPercentLines s={s} rows={perPercentRows} colors={colors} dark={dark} nameOf={nameOf} /> : null}
-              <TopList s={s} from={periodFrom(bounds, period)} total={model.total.all} hidden={hidden} colors={colors} dark={dark} />
+              <TopList
+                s={s}
+                from={periodFrom(bounds, period)}
+                period={period}
+                total={model.total.all}
+                hidden={hidden}
+                snapshot={snapshot}
+                now={now}
+                colors={colors}
+                dark={dark}
+              />
             </>
           )}
           <span className="text-muted-foreground text-xs">{outNote === null ? s.tokensSource : `${s.tokensSource} ${outNote}`}</span>

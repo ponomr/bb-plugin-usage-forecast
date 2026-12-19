@@ -219,6 +219,12 @@ export interface Strings {
   /** The list's switch between threads and projects: its accessible name and the two choices. */
   tokensTopViewLabel: string;
   tokensTopView: { threads: string; projects: string };
+  tokensTopScopeLabel: string;
+  tokensTopScope: { five: string; week: string };
+  tokensNoWindow: string;
+  tokensWindowEmpty: string;
+  tokensWindowFrom(date: string): string;
+  tokensRunsTitle(runs: number): string;
   /** bb's personal project: the threads outside any project. */
   tokensNoProject: string;
   /** Threads bb no longer lists. */

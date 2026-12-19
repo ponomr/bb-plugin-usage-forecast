@@ -392,11 +392,24 @@ const tokenDaysSchema = z.object({
 });
 export type TokenDays = z.infer<typeof tokenDaysSchema>;
 
+/** At most this many providers in `windows`. */
+export const TOKEN_WINDOWS_MAX = 8;
+
+/**
+ * Per provider id, the start of its current limit window (epoch ms). With it,
+ * a thread counts from its provider's start, by the hour, and threads of
+ * other providers are left out; `from` is then ignored.
+ */
+const tokenWindowsSchema = z
+  .record(z.string().min(1).max(128), periodStartSchema)
+  .refine((w) => Object.keys(w).length <= TOKEN_WINDOWS_MAX, { message: `at most ${TOKEN_WINDOWS_MAX} providers` });
+
 const tokenThreadsInputSchema = z
   .object({
     /** Epoch ms of the period's start (a local midnight); null for everything the counter saw. */
     from: periodStartSchema.nullable(),
     limit: z.number().int().min(1).max(20),
+    windows: tokenWindowsSchema.optional(),
   })
   .strict();
 
@@ -411,10 +424,14 @@ const tokenThreadsSchema = z.object({
       updatedAt: z.number(),
       /** True when `all` holds the thread's growth from before `daysSince`: an estimate. */
       estimated: z.boolean(),
+      /** For the runs of one automation shown as one row: how many; `threadId` is the newest run. Absent for one thread. */
+      runs: z.number().int().optional(),
     }),
   ),
   /** Threads' per-day sums are complete from this time on; null before the counter decided. */
   daysSince: z.number().nullable(),
+  /** With `windows`: threads' per-hour sums are complete from this time on. */
+  hoursSince: z.number().nullable().optional(),
 });
 export type TokenThreads = z.infer<typeof tokenThreadsSchema>;
 
@@ -523,7 +540,7 @@ export const usageForecastContract = defineRpcContract({
   },
   /** The period's tokens by project, for the home widget's top list. */
   tokenProjects: {
-    input: z.object({ from: periodStartSchema.nullable() }).strict(),
+    input: z.object({ from: periodStartSchema.nullable(), windows: tokenWindowsSchema.optional() }).strict(),
     output: tokenProjectsSchema,
     tags: () => [TOKENS_TAG],
   },
