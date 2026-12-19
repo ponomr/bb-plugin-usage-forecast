@@ -262,7 +262,15 @@ right edge and the two rings in the sidebar footer.
   from the upgrade to 0.4.39. Until a period lies wholly after that, the
   list estimates: a thread counts in full if its last turn before then falls
   in the period, its tokens marked «≈» (an overestimate for long threads that started
-  earlier). «All» is exact. «Collapse» at the top right folds the
+  earlier). «All» is exact. A second switch under the heading counts the
+  list over the period or over each provider's current limit window, «5H
+  window» or «Week window» (remembered by the browser): each thread's tokens
+  since its provider's window began, without shares. Threads are counted by
+  hour from the upgrade to 0.4.48, so a window that began earlier marks the
+  note under the list. The runs of one automation (bb's automations, same
+  agent and title) show as one row with «×N», the newest run's link and the
+  runs' sum, among the leading 60 threads. There is no breakdown by model:
+  bb's token-usage events name no model. «Collapse» at the top right folds the
   widget to the period switch and the total; the browser remembers it. The
   setting «Tokens on the home page» turns the home widget off.
 - **Live context.** The server listens to the thread's context events

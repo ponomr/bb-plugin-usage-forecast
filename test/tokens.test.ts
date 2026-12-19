@@ -12,6 +12,8 @@ import {
   sumSince,
   threadsValue,
   THREAD_DAYS,
+  THREAD_HOURS_MS,
+  threadWindowSums,
   topThreads,
   TOKEN_RETENTION_MS,
   tokenEventFromRow,
@@ -315,6 +317,49 @@ describe("thread days and top threads", () => {
       [DAY + DAY_MS, 350],
     ]);
     expect(DAY + DAY_MS - (THREAD_DAYS - 1) * DAY_MS).toBeGreaterThan(old);
+  });
+
+  it("adds counted growth to the thread's UTC hour and keeps the last 8 days of hours", () => {
+    let state = applyEvents(emptyTokenState(), ref("thr_a", "claude-code", null), [ev(1, 100, at(1))], NOW).state;
+    state = applyEvents(state, ref("thr_a", "claude-code", null), [ev(2, 150, at(1, 30)), ev(3, 400, at(3))], NOW).state;
+    expect(state.threads.thr_a!.hours).toEqual([
+      [at(1), 150],
+      [at(3), 250],
+    ]);
+    const later = at(1) + THREAD_HOURS_MS + HOUR_MS;
+    const next = applyEvents(state, ref("thr_a", "claude-code", null), [ev(4, 500, later)], later).state;
+    expect(next.threads.thr_a!.hours).toEqual([
+      [at(3), 250],
+      [hourOf(later), 100],
+    ]);
+  });
+
+  it("threadWindowSums: each thread's hours from its provider's window start, estimated while the hours began later", () => {
+    const entry = (providerId: string, hours: Array<[number, number]>): ThreadEntry => ({
+      providerId,
+      work: 0,
+      all: 0,
+      out: 0,
+      sumWork: 0,
+      sumAll: 0,
+      updatedAt: at(12),
+      seq: 1,
+      days: [],
+      hours,
+    });
+    const threads = {
+      a: entry("claude-code", [[at(1), 100], [at(9), 50]]),
+      b: entry("codex", [[at(2), 70]]),
+      c: entry("claude-code", [[at(2), 10]]),
+      d: entry("grok", [[at(10), 5]]),
+    };
+    const rows = threadWindowSums({ threads, threadHoursSince: 0 }, { "claude-code": at(8, 30), codex: at(0) });
+    expect(rows.map((r) => [r.threadId, r.all, r.estimated])).toEqual([
+      ["a", 50, false],
+      ["b", 70, false],
+    ]);
+    expect(threadWindowSums({ threads, threadHoursSince: at(5) }, { codex: at(0) })[0]!.estimated).toBe(true);
+    expect(threadWindowSums({ threads, threadHoursSince: null }, { codex: at(6) })[0]).toBeUndefined();
   });
 
   it("a first event that is only a baseline adds no day, and neither does an unchanged total", () => {

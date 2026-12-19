@@ -507,7 +507,6 @@ export class TokenCounter {
     return { providers, since: countedFrom(state), backfillDone: state.backfill.done };
   }
 
-  /** A thread's title, from bb, kept for the plugin's lifetime (titles rarely change); null when the read fails. */
   /** The thread's title and the plugin that started it, cached; null fields when it could not be read. */
   private async info(threadId: string): Promise<ThreadInfo> {
     const cached = this.titles.get(threadId);

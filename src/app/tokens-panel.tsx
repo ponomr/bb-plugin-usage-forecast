@@ -418,11 +418,17 @@ function TopList({
   // The RPC query is keyed by its input's value, so a new object with the same starts asks nothing new.
   const starts = scope === "period" ? [] : currentWindows(snapshot, hidden, now, SCOPE_MS[scope]);
   const windows = scope === "period" ? undefined : Object.fromEntries(starts.map((w) => [w.providerId, w.start]));
-  const threads = useTokenThreads(from, TOP_THREADS_ASKED, windows).data;
+  // A new period or scope asks again; the last answer stays shown meanwhile, so the switch does not vanish.
+  const asked = useTokenThreads(from, TOP_THREADS_ASKED, windows).data;
+  const lastThreads = useRef(asked);
+  if (asked !== undefined) lastThreads.current = asked;
+  const threads = asked ?? lastThreads.current;
   const projects = useTokenProjects(from, view === "projects", windows);
   const [open, setOpen] = useState(false);
   if (threads === undefined) return null;
-  const threadRows = threads.threads.filter((t) => !hidden.includes(t.providerId)).slice(0, TOP_THREADS_OPEN);
+  // A window scope with no provider reporting that window lists nothing.
+  const noWindow = scope !== "period" && starts.length === 0;
+  const threadRows = noWindow ? [] : threads.threads.filter((t) => !hidden.includes(t.providerId)).slice(0, TOP_THREADS_OPEN);
   // No counted thread in the period: nothing to list in either view. A window
   // scope keeps its switch, so the user can go back.
   if (threadRows.length === 0 && scope === "period") return null;
@@ -435,7 +441,7 @@ function TopList({
       : earliest !== null && threads.hoursSince != null && threads.hoursSince > earliest;
   const body =
     threadRows.length === 0 ? (
-      <span className="text-muted-foreground">{starts.length === 0 ? s.tokensNoWindow : s.tokensWindowEmpty}</span>
+      <span className="text-muted-foreground">{noWindow ? s.tokensNoWindow : s.tokensWindowEmpty}</span>
     ) : view === "threads" ? (
       <ThreadRows s={s} rows={threadRows} open={open} total={total} colors={colors} dark={dark} />
     ) : projects.error !== null ? (
