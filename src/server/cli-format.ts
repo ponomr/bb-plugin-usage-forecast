@@ -1,6 +1,6 @@
 // Text output for usage status and reset credits.
 
-import type { CodexResetResult, CompactLogEntry, HostLimits, LimitsSnapshot, LimitWindow, PoolAccount, PoolLimits, ProviderLimits } from "../shared/contract";
+import type { CodexResetResult, CompactLogEntry, LimitsSnapshot, LimitWindow, PoolAccount, PoolLimits, ProviderLimits } from "../shared/contract";
 import { lastingBudget, mainProjection, type LastingBudget } from "../shared/forecast";
 import { forecastWarns, formatPercent } from "../shared/thresholds";
 import { showsModelTag } from "../shared/windows";

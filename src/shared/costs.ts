@@ -11,8 +11,8 @@
 // input price, an underestimate), cache reads as `all - work`, output as `out`.
 
 import type { TokenSums } from "./tokens";
-import { intervalOf, TOKEN_RETENTION_MS } from "./tokens";
-import { DAY_MS, HOUR_MS } from "./windows";
+import { addToBucket, dayStart, hourStart, intervalOf, TOKEN_RETENTION_MS } from "./tokens";
+import { DAY_MS } from "./windows";
 
 /** USD per token. */
 export interface Price {
@@ -67,17 +67,6 @@ export function costOf(g: TokenSums, p: Price): number {
   return input * p.input + cacheRead * p.cacheRead + g.out * p.output;
 }
 
-const hourStart = (ms: number) => Math.floor(ms / HOUR_MS) * HOUR_MS;
-const dayStart = (ms: number) => Math.floor(ms / DAY_MS) * DAY_MS;
-
-function addTo(list: readonly CostEntry[], start: number, usd: number): CostEntry[] {
-  const index = list.findIndex((e) => e[0] === start);
-  if (index === -1) return [...list, [start, usd] as CostEntry].sort((a, b) => a[0] - b[0]);
-  const next = [...list];
-  next[index] = [start, next[index]![1] + usd];
-  return next;
-}
-
 /**
  * Books `usd` for a thread's growth at `at`. Hours past the token retention
  * fold into UTC days; threads not in `liveThreads` (the token table) drop.
@@ -92,12 +81,12 @@ export function addCost(
   const cutoff = now - TOKEN_RETENTION_MS;
   const hours: Record<string, CostEntry[]> = {};
   const days: Record<string, CostEntry[]> = { ...state.days };
-  const withNew = { ...state.hours, [providerId]: addTo(state.hours[providerId] ?? [], hourStart(at), usd) };
+  const withNew = { ...state.hours, [providerId]: addToBucket(state.hours[providerId] ?? [], hourStart(at), usd) };
   for (const [id, list] of Object.entries(withNew)) {
     const kept: CostEntry[] = [];
     for (const e of list) {
       if (e[0] >= cutoff) kept.push(e);
-      else days[id] = addTo(days[id] ?? [], dayStart(e[0]), e[1]);
+      else days[id] = addToBucket(days[id] ?? [], dayStart(e[0]), e[1]);
     }
     if (kept.length > 0) hours[id] = kept;
   }
