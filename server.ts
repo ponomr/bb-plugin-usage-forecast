@@ -43,6 +43,7 @@ import { parseSettings, type ThreadsSdk } from "./src/server/threads";
 import { FORM } from "./src/app/i18n";
 import { formRelabeler } from "./src/server/form-language";
 import { TurnPoll } from "./src/server/turn-poll";
+import { cleanMessage } from "./src/server/messages";
 import { downloadText, Prices } from "./src/server/prices";
 
 export const POLL_SCHEDULE = "poll-limits";
@@ -330,7 +331,7 @@ export default async function plugin(bb: BbPluginApi) {
     const dropped = await storage.dropEarlyClosedWindows(Date.now());
     if (dropped > 0) bb.log.info(`dropped ${dropped} closed windows that ended early`);
   } catch (err) {
-    bb.log.warn(`closed windows check failed: ${err instanceof Error ? err.message : String(err)}`);
+    bb.log.warn(`closed windows check failed: ${cleanMessage(err)}`);
   }
   bb.background.schedule(POLL_SCHEDULE, TICK_CRON, async () => {
     // The pool never throws; the hosts' tick may, to mark the schedule failed.
