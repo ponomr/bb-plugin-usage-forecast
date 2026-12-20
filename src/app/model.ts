@@ -27,20 +27,17 @@ function windowScore(window: LimitWindow): number {
   return projected === null ? window.usedPercent : Math.max(window.usedPercent, projected);
 }
 
-/** A window without a pace state ranks as the state of its threshold colour. */
-const TONE_STATE: Record<Tone, PaceState> = { muted: "calm", normal: "calm", amber: "tight", red: "critical" };
-
 /**
- * The provider of the worst window: the worst shown pace state, then the
- * highest score, and on a tie the window that resets later, since it stays a
- * problem longer.
+ * The provider of the worst window: the worst shown pace state (a window
+ * without one is muted and ranks as calm), then the highest score, and on a
+ * tie the window that resets later, since it stays a problem longer.
  */
 export function worstProvider(providers: readonly ProviderLimits[], now: number): ProviderLimits | null {
   let worst: { provider: ProviderLimits; rank: number; score: number; resetsAt: number } | null = null;
   for (const provider of providers) {
     for (const window of provider.windows) {
       const view = windowView(window, now);
-      const rank = paceRank(view.pace ?? TONE_STATE[view.tone]);
+      const rank = paceRank(view.pace ?? "calm");
       const score = windowScore(window);
       const resetsAt = window.resetsAt ?? -Infinity;
       const worse =
