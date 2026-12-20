@@ -158,7 +158,9 @@ function formatPool(pool: PoolLimits, now: number, hidden: readonly string[]): s
   if (pool.polledAt !== null && pool.accounts.length === 0 && !pool.pollError) lines.push("  No accounts in the pool.");
   for (const a of pool.accounts) {
     formatProvider(lines, a, now, "", hidden, poolAccountLabel(a));
-    if (a.status === "ok" && a.measuredAt !== null && now - a.measuredAt > STALE_AFTER_MS) {
+    if (a.picked === true) lines.push("    given to new chats by the pool");
+    // Kept windows of a failed read, or the pool's own last readings, carry their time.
+    if (a.windows.length > 0 && a.measuredAt !== null && (a.status !== "ok" || now - a.measuredAt > STALE_AFTER_MS)) {
       lines.push(`    data from ${formatTime(a.measuredAt)}`);
     }
   }

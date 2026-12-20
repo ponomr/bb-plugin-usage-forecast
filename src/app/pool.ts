@@ -1,7 +1,7 @@
 // bb's Account Pooler in the app: the pool's card tab and, with the
-// `accountPool` setting on `first`, the compact widgets' source. The pool
-// does not report which account is active, so each provider is drawn from
-// its freest pool account (`poolReps`).
+// `accountPool` setting on `first`, the compact widgets' source. Each
+// provider is drawn from the account the pool gives new chats (`picked`) or,
+// when it names none or several, the freest of them (`poolReps`).
 //
 // Pure: no SDK, no React.
 
@@ -28,10 +28,10 @@ function usedNow(account: PoolAccount, now: number): number {
 }
 
 /**
- * Per provider, the pool account with the most headroom: current numbers
- * before old ones, then the lowest used percent of its tightest window, then
- * the newest reading. Only accounts that answered `ok` with windows count.
- * In pool order of the providers.
+ * Per provider, the account the widgets show: one the pool gives new chats
+ * before the others, then current numbers before old ones, then the lowest
+ * used percent of its tightest window, then the newest reading. Only accounts
+ * that answered `ok` with windows count. In pool order of the providers.
  */
 export function poolReps(pool: PoolLimits | null | undefined, now: number): PoolAccount[] {
   const best = new Map<string, PoolAccount>();
@@ -42,9 +42,13 @@ export function poolReps(pool: PoolLimits | null | undefined, now: number): Pool
       best.set(a.providerId, a);
       continue;
     }
+    const picked = (x: PoolAccount) => (x.picked === true ? 0 : 1);
     const fresh = (x: PoolAccount) => (poolStaleAt(x, now) === null ? 0 : 1);
     const order =
-      fresh(a) - fresh(held) || usedNow(a, now) - usedNow(held, now) || (held.measuredAt ?? -Infinity) - (a.measuredAt ?? -Infinity);
+      picked(a) - picked(held) ||
+      fresh(a) - fresh(held) ||
+      usedNow(a, now) - usedNow(held, now) ||
+      (held.measuredAt ?? -Infinity) - (a.measuredAt ?? -Infinity);
     if (order < 0) best.set(a.providerId, a);
   }
   return [...best.values()];

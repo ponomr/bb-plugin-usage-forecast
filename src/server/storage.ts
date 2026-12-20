@@ -5,7 +5,7 @@ import type { PluginKvStorage } from "@get-bb/plugin-sdk";
 import { fullWindows, type ClosedWindow } from "../shared/forecast";
 import type { HeldPace } from "../shared/pace";
 import type { CompactLogEntry, ProviderLimits } from "../shared/contract";
-import { LANGUAGE, type Lang } from "../shared/setting-enums";
+import { LANG, type Lang } from "../shared/setting-enums";
 import { emptyCostState, type CostState, type Price } from "../shared/costs";
 import { emptyTokenState, type DayEntry, type HourEntry, type ThreadEntry, type TokenState, threadsValue } from "../shared/tokens";
 
@@ -49,7 +49,14 @@ export const keys = {
   tokenCosts: "tokens:costs",
   prices: "prices:litellm",
   formLanguage: "settings:form-language",
+  clientLanguage: "settings:client-language",
 } as const;
+
+/** A browser language an app reported and when it was stored. */
+export interface ClientLanguage {
+  lang: Lang;
+  at: number;
+}
 
 /** The last compaction point bb reported for one provider and window size. */
 interface CompactPoint {
@@ -123,10 +130,51 @@ export const MAX_POOL_ACCOUNTS = 20;
  */
 export const poolScope = (accountId: string): string => `pool~${accountId}`;
 
+/** The pool's own last readings of an account's windows (`status.get`); numbers only. */
+export interface ObservedWindows {
+  /** Epoch ms of the oldest reading. */
+  at: number;
+  windows: { label: string; model: string | null; usedPercent: number; resetsAt: number | null; durationMs: number }[];
+}
+
 /** One pool account: a hash of the pool's resource id and its provider. No account field. */
 export interface PoolEntry {
   accountId: string;
   providerId: string;
+  /** Whether the pool gave it to new chats at the last poll; absent when unknown. */
+  picked?: boolean;
+  /** The pool's last readings, for an account without windows of its own. */
+  observed?: ObservedWindows;
+}
+
+/** Stored observed readings, or undefined for anything in another shape. */
+function parseObserved(v: unknown): ObservedWindows | undefined {
+  if (typeof v !== "object" || v === null) return undefined;
+  const { at, windows } = v as { at?: unknown; windows?: unknown };
+  if (!isNum(at) || !Array.isArray(windows)) return undefined;
+  const ok = windows.filter(
+    (w): w is ObservedWindows["windows"][number] =>
+      typeof w === "object" &&
+      w !== null &&
+      typeof w.label === "string" &&
+      (w.model === null || typeof w.model === "string") &&
+      isNum(w.usedPercent) &&
+      (w.resetsAt === null || isNum(w.resetsAt)) &&
+      isNum(w.durationMs),
+  );
+  return ok.length === 0 ? undefined : { at, windows: ok.map(({ label, model, usedPercent, resetsAt, durationMs }) => ({ label, model, usedPercent, resetsAt, durationMs })) };
+}
+
+/** A stored pool entry with only the fields it may have, or null for another shape. */
+function parsePoolEntry(v: unknown): PoolEntry | null {
+  if (typeof v !== "object" || v === null) return null;
+  const { accountId, providerId, picked, observed } = v as Record<string, unknown>;
+  if (typeof accountId !== "string" || typeof providerId !== "string") return null;
+  const entry: PoolEntry = { accountId, providerId };
+  if (typeof picked === "boolean") entry.picked = picked;
+  const readings = parseObserved(observed);
+  if (readings !== undefined) entry.observed = readings;
+  return entry;
 }
 
 export interface PoolIndex {
@@ -252,11 +300,22 @@ export class Storage {
 
   /** The language the settings form was last defined in (see `src/server/form-language.ts`). */
   async formLanguage(): Promise<Lang> {
-    return LANGUAGE.parse(await this.kv.get<unknown>(keys.formLanguage));
+    return LANG.parse(await this.kv.get<unknown>(keys.formLanguage));
   }
 
   async setFormLanguage(lang: Lang): Promise<void> {
     await this.kv.set(keys.formLanguage, lang);
+  }
+
+  /** The browser language an open app reported last, for the `auto` language; null before any report. */
+  async clientLanguage(): Promise<ClientLanguage | null> {
+    const v = await this.kv.get<{ lang?: unknown; at?: unknown }>(keys.clientLanguage);
+    if (typeof v !== "object" || v === null || (v.lang !== "en" && v.lang !== "ru")) return null;
+    return { lang: v.lang, at: isNum(v.at) ? v.at : 0 };
+  }
+
+  async setClientLanguage(value: ClientLanguage): Promise<void> {
+    await this.kv.set(keys.clientLanguage, value);
   }
 
   async latest(scope: HostScope = null): Promise<StoredLatest> {
@@ -351,9 +410,7 @@ export class Storage {
     return {
       polledAt: isNum(v.polledAt) ? v.polledAt : null,
       pollError: typeof v.pollError === "string" ? v.pollError : null,
-      accounts: v.accounts.filter(
-        (a): a is PoolEntry => typeof a === "object" && a !== null && typeof a.accountId === "string" && typeof a.providerId === "string",
-      ),
+      accounts: v.accounts.map(parsePoolEntry).filter((a): a is PoolEntry => a !== null),
     };
   }
 

@@ -23,7 +23,7 @@ Each connected host is polled on its own, with its own forecast; a thread shows 
 
 ## Account pool
 
-Off by default. With bb's Account Pooler, the limits card gets a Pool tab with each pooled account's windows. As the first tab, it also feeds the header, band, icon and widget with each provider's freest account.
+Off by default. With bb's Account Pooler, the limits card gets a Pool tab with each pooled account's windows; the one new chats get is marked. As the first tab, it also feeds the header, band, icon and widget.
 
 ## Push notifications
 

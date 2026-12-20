@@ -35,13 +35,13 @@ import { LimitNotifier } from "./src/server/limit-notifier";
 import { Poller, pollMinutes, TICK_CRON } from "./src/server/poller";
 import { ACCOUNT_POOL_PLUGIN_ID, PoolPoller } from "./src/server/pool";
 import { ExtraSources } from "./src/server/extra-sources";
-import { ACCOUNT_POOL, CARD_STYLE, COMPACT_TIMING, FLOAT_STYLE, HEADER_SHOW, LANGUAGE, PERCENT_MODE, SIDEBAR_SHOW } from "./src/shared/setting-enums";
+import { ACCOUNT_POOL, CARD_STYLE, COMPACT_TIMING, FLOAT_STYLE, HEADER_SHOW, LANGUAGE, PERCENT_MODE, resolveLang, SIDEBAR_SHOW } from "./src/shared/setting-enums";
 import { createService, hideProvider, setCardStyle } from "./src/server/rpc";
 import { Storage } from "./src/server/storage";
 import { TokenCounter } from "./src/server/token-counter";
 import { parseSettings, type ThreadsSdk } from "./src/server/threads";
 import { FORM } from "./src/app/i18n";
-import { formRelabeler } from "./src/server/form-language";
+import { formRelabeler, takesClientLanguage } from "./src/server/form-language";
 import { TurnPoll } from "./src/server/turn-poll";
 import { cleanMessage } from "./src/server/messages";
 import { downloadText, Prices } from "./src/server/prices";
@@ -81,7 +81,7 @@ export default async function plugin(bb: BbPluginApi) {
       label: f.language.label,
       description: f.language.description,
       options: [...LANGUAGE.values],
-      experimental_optionLabels: { en: "English", ru: "Русский" },
+      experimental_optionLabels: f.language.options,
       default: LANGUAGE.default,
     },
     percentMode: {
@@ -205,7 +205,8 @@ export default async function plugin(bb: BbPluginApi) {
       default: false,
     },
   });
-  const settings = async () => parseSettings(await settingsHandle.get());
+  const clientLang = async () => (await storage.clientLanguage())?.lang ?? null;
+  const settings = async () => parseSettings(await settingsHandle.get(), await clientLang());
 
   const invalidateLimits = () => bb.rpc.experimental_invalidate([LIMITS_TAG]);
   const invalidateThread = (threadId: string) => bb.rpc.experimental_invalidate([LIMITS_TAG, threadTag(threadId)]);
@@ -217,7 +218,10 @@ export default async function plugin(bb: BbPluginApi) {
     reload: () => bb.sdk.plugins.reload({ pluginId: bb.pluginId }),
     log: bb.log,
   });
-  settingsHandle.onChange((next) => void relabel(LANGUAGE.parse(next.language)));
+  /** The form's language for these settings values: `auto` follows the client's language. */
+  const formLangOf = async (values: Record<string, unknown>) =>
+    resolveLang(LANGUAGE.parse(values.language), await clientLang());
+  settingsHandle.onChange((next) => void formLangOf(next).then(relabel));
 
   // `bb.sdk` is bind-gated, so it is read inside each call.
   const threads: ThreadsSdk = {
@@ -409,6 +413,12 @@ export default async function plugin(bb: BbPluginApi) {
     hideProvider: (input) =>
       hideProvider({ read: () => settingsHandle.get(), write: (values) => settingsHandle.experimental_set(values) }, input),
     setCardStyle: (input) => setCardStyle((values) => settingsHandle.experimental_set(values), input),
+    setClientLanguage: async ({ lang }) => {
+      const now = Date.now();
+      if (takesClientLanguage(await storage.clientLanguage(), lang, now)) await storage.setClientLanguage({ lang, at: now });
+      await relabel(await formLangOf(await settingsHandle.get()));
+      return null;
+    },
     tokens: ({ threadId, dayStart, monthStart }) => counter.view(threadId ?? null, dayStart, monthStart),
     tokenDays: ({ bounds }) => counter.days(bounds),
     tokenThreads: ({ from, limit, windows }) => counter.topThreads(from, limit, windows),
@@ -429,5 +439,5 @@ export default async function plugin(bb: BbPluginApi) {
   // The first load after an upgrade, or a change made while the plugin was
   // off: the form was defined in another language. Last, so the reload never
   // starts while this load is still registering.
-  void relabel(LANGUAGE.parse((await settingsHandle.get()).language));
+  void relabel(await formLangOf(await settingsHandle.get()));
 }

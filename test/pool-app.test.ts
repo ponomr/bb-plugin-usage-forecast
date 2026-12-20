@@ -54,6 +54,24 @@ describe("poolReps", () => {
     ]);
   });
 
+  it("shows the account the pool gives new chats before a freer or fresher one (UF-34)", () => {
+    const reps = poolReps(
+      pooled("first", [
+        account("codex", 1, 3, 5),
+        account("codex", 2, 3, 80, { picked: true, measuredAt: NOW - 40 * MIN_MS }),
+        account("codex", 3, 3, 10, { picked: false }),
+        account("claude-code", 1, 2, 60, { picked: true }),
+        account("claude-code", 2, 2, 30, { picked: true }),
+      ]),
+      NOW,
+    );
+    // Several picked (the pool spreads new chats): the freest of them.
+    expect(reps.map((r) => [r.providerId, r.number])).toEqual([
+      ["codex", 2],
+      ["claude-code", 2],
+    ]);
+  });
+
   it("marks old numbers as stale", () => {
     expect(poolStaleAt(account("codex", 1, 1, 10), NOW)).toBeNull();
     expect(poolStaleAt(account("codex", 1, 1, 10, { measuredAt: NOW - 40 * MIN_MS }), NOW)).toBe(NOW - 40 * MIN_MS);
@@ -162,6 +180,26 @@ describe("headroom and the CLI with the pool", () => {
     expect(first.indexOf("Account pool, polled")).toBeLessThan(first.indexOf("Limits, polled"));
     const off = (await cli(withPool(null))("status")).stdout;
     expect(off).not.toContain("Account pool");
+  });
+
+  it("says which account the pool gives new chats, and dates readings of a failed one", async () => {
+    const pool = s.pool!;
+    const marked = {
+      ...s,
+      pool: {
+        ...pool,
+        accounts: [
+          { ...pool.accounts[0]!, picked: true },
+          { ...pool.accounts[1]!, picked: false, status: "error" as const, message: "rate limited", measuredAt: NOW - 20 * MIN_MS },
+        ],
+      },
+    };
+    const run = cli(marked);
+    const out = (await run("status")).stdout;
+    expect(out.match(/given to new chats by the pool/g)).toHaveLength(1);
+    expect(out).toContain("    data from ");
+    const json = JSON.parse((await run("status", "--json")).stdout);
+    expect(json.pool.accounts.map((a: { picked?: boolean }) => a.picked)).toEqual([true, false]);
   });
 
   it("names pool accounts in the headroom list and the JSON", async () => {

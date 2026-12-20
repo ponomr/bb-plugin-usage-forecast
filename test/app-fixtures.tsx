@@ -209,6 +209,7 @@ export function render<P extends object>(
       tokenMarks: log("tokenMarks", (input: { marks: number[] }) => b.tokenMarks(input)),
       codexReset: log("codexReset", (input: { hostId: string }) => b.codexReset(input)),
       setCardStyle: log("setCardStyle", (input: { cardStyle: "rows" | "big" }) => b.setCardStyle(input)),
+      setClientLanguage: log("setClientLanguage", () => null),
       setThreadOverride: log("setThreadOverride", (input: { threadId: string; override: ThreadOverride }) => {
         b.overrides.push(input.override);
         const override = normalizeOverride(input.override);

@@ -36,9 +36,15 @@ interface Resource {
 class FakePool {
   resources: Resource[] = [];
   listFails: string | null = null;
-  calls: { method: string; input: Record<string, string | boolean> }[] = [];
+  /** The `status.get` answer; null answers like a pool without the method. */
+  status: unknown = { accepting: true, routing: { claude: true, codex: true }, accounts: [] };
+  calls: { method: string; input: Record<string, string | boolean> | null }[] = [];
   rpc: PoolRpc = async (method, input, output) => {
     this.calls.push({ method, input });
+    if (method === "status.get") {
+      if (this.status === null) throw new Error("unknown_method");
+      return output.parse(this.status);
+    }
     if (method === "provider-usage.v1.listResources") {
       if (this.listFails !== null) throw new Error(this.listFails);
       return output.parse({
@@ -46,7 +52,7 @@ class FakePool {
       });
     }
     expect(method).toBe("provider-usage.v1.getResource");
-    const r = this.resources.find((x) => x.id === input.resourceId);
+    const r = this.resources.find((x) => x.id === input?.resourceId);
     if (r === undefined) throw new Error("unknown resource");
     if (r.fail !== undefined) throw new Error(r.fail);
     return output.parse({ accountKey: KEY, observedAt: r.observedAt ?? null, usage: r.usage });
@@ -122,7 +128,7 @@ describe("PoolPoller", () => {
       { id: "res_3", providerId: "claude-code", usage: usage(5, 15) },
     ];
     await poller.tick();
-    expect(fake.calls.filter((c) => c.method === "provider-usage.v1.getResource").map((c) => c.input.refresh)).toEqual([false, false, false]);
+    expect(fake.calls.filter((c) => c.method === "provider-usage.v1.getResource").map((c) => c.input?.refresh)).toEqual([false, false, false]);
     expect(state.invalidations).toBe(1);
 
     const pool = (await readPool(storage, "after", NOW))!;
@@ -254,5 +260,174 @@ describe("PoolPoller", () => {
     await storage.setPoolIndex({ polledAt: NOW, pollError: null, accounts: [{ accountId: "abc123abc123", providerId: "codex" }] });
     const pool = (await readPool(storage, "first", NOW))!;
     expect(pool.accounts[0]).toMatchObject({ status: "error", message: "Not read yet", windows: [] });
+  });
+});
+
+/** A `status.get` account as bb 0.52 answers it, with the fields this plugin must not keep. */
+function statusAccount(id: string, provider: "claude" | "codex", over: Record<string, unknown> = {}) {
+  return {
+    id,
+    provider,
+    kind: "oauth",
+    label: EMAIL,
+    email: EMAIL,
+    enabled: true,
+    active: false,
+    status: "ready",
+    limitWindows: [],
+    familyWeekly: { fable: null, sonnet: null, opus: null, haiku: null, other: null },
+    ...over,
+  };
+}
+
+const reading = (utilization: number | null, resetAt: number | null, observedAt = NOW - 10 * MIN) => ({
+  utilization,
+  resetAt,
+  status: null,
+  observedAt,
+  source: "usage",
+});
+
+describe("PoolPoller and the pool's status", () => {
+  it("marks the accounts the pool gives new chats, and keeps no identifier", async () => {
+    const { fake, poller, storage } = setup();
+    fake.resources = [
+      { id: "res_1", providerId: "codex", usage: usage(10, 20) },
+      { id: "res_2", providerId: "codex", usage: usage(30, 40) },
+      { id: "res_3", providerId: "claude-code", usage: usage(5, 15) },
+    ];
+    fake.status = {
+      accepting: true,
+      routing: { claude: false, codex: true },
+      accounts: [
+        statusAccount("res_1", "codex", { active: true }),
+        statusAccount("res_2", "codex"),
+        statusAccount("res_3", "claude", { active: true }),
+      ],
+    };
+    await poller.poll();
+    const pool = (await readPool(storage, "first", NOW))!;
+    // Claude routing is off, so its active account is not given to chats.
+    expect(pool.accounts.map((a) => a.picked)).toEqual([true, false, false]);
+    const stored = await dump(storage, pool.accounts.map((a) => a.accountId));
+    for (const secret of [EMAIL, KEY, "res_1", "res_2", "res_3"]) expect(stored).not.toContain(secret);
+  });
+
+  it("marks nothing while the pool stops accepting or an account is disabled", async () => {
+    const { fake, poller, storage } = setup();
+    fake.resources = [
+      { id: "res_1", providerId: "codex", usage: usage(10, 20) },
+      { id: "res_2", providerId: "codex", usage: usage(30, 40) },
+    ];
+    fake.status = {
+      accepting: true,
+      routing: { claude: true, codex: true },
+      accounts: [statusAccount("res_1", "codex", { active: true, enabled: false }), statusAccount("res_2", "codex", { active: true })],
+    };
+    await poller.poll();
+    expect((await readPool(storage, "first", NOW))!.accounts.map((a) => a.picked)).toEqual([false, true]);
+    (fake.status as { accepting: boolean }).accepting = false;
+    await poller.poll();
+    expect((await readPool(storage, "first", NOW))!.accounts.map((a) => a.picked)).toEqual([false, false]);
+  });
+
+  it("leaves the choice unknown without status.get or its active field, and the limits poll goes on", async () => {
+    const { fake, poller, storage, state } = setup();
+    fake.resources = [{ id: "res_1", providerId: "codex", usage: usage(10, 20) }];
+    fake.status = null;
+    await poller.poll();
+    await poller.poll();
+    let pool = (await readPool(storage, "first", NOW))!;
+    expect(pool.pollError).toBeNull();
+    expect(pool.accounts[0]).toMatchObject({ status: "ok" });
+    expect(pool.accounts[0]!.picked).toBeUndefined();
+    expect(state.warnings).toEqual(["account pool status: unknown_method"]);
+
+    const { active: _active, ...older } = statusAccount("res_1", "codex");
+    fake.status = { accepting: true, routing: { claude: true, codex: true }, accounts: [older] };
+    await poller.poll();
+    pool = (await readPool(storage, "first", NOW))!;
+    expect(pool.accounts[0]!.picked).toBeUndefined();
+  });
+
+  it("shows the pool's last readings while an account has no windows of its own", async () => {
+    const { fake, poller, storage, clock } = setup();
+    fake.resources = [{ id: "res_1", providerId: "claude-code", usage: usage(0, 0), fail: "rate limited" }];
+    fake.status = {
+      accepting: true,
+      routing: { claude: true, codex: true },
+      accounts: [
+        statusAccount("res_1", "claude", {
+          limitWindows: [
+            { slot: "primary", windowMinutes: 300, ...reading(0.42, NOW + 2 * HOUR_MS, NOW - 20 * MIN) },
+            { slot: "secondary", windowMinutes: 10080, ...reading(0.2, NOW + 72 * HOUR_MS) },
+            { slot: "secondary", windowMinutes: 1440, ...reading(0.9, NOW + HOUR_MS) },
+          ],
+          familyWeekly: { fable: reading(0.5, NOW + 72 * HOUR_MS), sonnet: reading(null, null), opus: null, haiku: null, other: null },
+        }),
+      ],
+    };
+    await poller.poll();
+    let account = (await readPool(storage, "first", NOW))!.accounts[0]!;
+    expect(account).toMatchObject({ status: "error", message: "rate limited", measuredAt: NOW - 20 * MIN });
+    expect(account.windows.map((w) => [w.label, w.model, w.usedPercent, w.forecast, w.pace])).toEqual([
+      ["Current session", null, 42, null, null],
+      ["Weekly limit", null, 20, null, null],
+      ["Fable", "fable", 50, null, null],
+    ]);
+    // A window whose reset has passed drops out.
+    account = (await readPool(storage, "first", NOW + 3 * HOUR_MS))!.accounts[0]!;
+    expect(account.windows.map((w) => w.label)).toEqual(["Weekly limit", "Fable"]);
+
+    // The status read fails: the readings stay, they carry their own time.
+    fake.status = null;
+    clock.advance(MIN);
+    await poller.poll();
+    expect((await readPool(storage, "first", clock.value))!.accounts[0]!.windows).toHaveLength(3);
+
+    // The account's own reading replaces them and starts its history.
+    delete fake.resources[0]!.fail;
+    fake.resources[0]!.usage = usage(45, 21);
+    clock.advance(MIN);
+    await poller.poll();
+    account = (await readPool(storage, "first", clock.value))!.accounts[0]!;
+    expect(account.status).toBe("ok");
+    expect(account.windows.map((w) => [w.label, w.usedPercent])).toEqual([
+      ["Current session", 45],
+      ["Weekly limit", 21],
+    ]);
+  });
+
+  it("keeps the account's own last windows over the pool's readings", async () => {
+    const { fake, poller, storage, clock } = setup();
+    fake.resources = [{ id: "res_1", providerId: "codex", usage: usage(30, 40) }];
+    fake.status = {
+      accepting: true,
+      routing: { claude: true, codex: true },
+      accounts: [statusAccount("res_1", "codex", { limitWindows: [{ slot: "primary", windowMinutes: 300, ...reading(0.9, NOW + HOUR_MS) }] })],
+    };
+    await poller.poll();
+    fake.resources[0]!.fail = "timed out";
+    clock.advance(MIN);
+    await poller.poll();
+    const account = (await readPool(storage, "first", clock.value))!.accounts[0]!;
+    expect(account.windows.map((w) => w.usedPercent)).toEqual([30, 40]);
+  });
+
+  it("drops stored pool entries and readings in another shape", async () => {
+    const storage = makeStorage();
+    await storage.setPoolIndex({
+      polledAt: NOW,
+      pollError: null,
+      accounts: [
+        { accountId: "abc123abc123", providerId: "codex", picked: "yes", observed: { at: NOW, windows: [{ label: 1 }] } } as never,
+        { accountId: "def456def456", providerId: "codex", picked: true, observed: { at: NOW, windows: [{ label: "Weekly limit", model: null, usedPercent: 5, resetsAt: null, durationMs: 1 }] } },
+      ],
+    });
+    const index = (await storage.poolIndex())!;
+    expect(index.accounts).toEqual([
+      { accountId: "abc123abc123", providerId: "codex" },
+      { accountId: "def456def456", providerId: "codex", picked: true, observed: { at: NOW, windows: [{ label: "Weekly limit", model: null, usedPercent: 5, resetsAt: null, durationMs: 1 }] } },
+    ]);
   });
 });

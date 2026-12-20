@@ -92,12 +92,15 @@ an account). Detail: Layout above and `docs/`.
    a day for the cost estimate (`src/server/prices.ts`); it is not a provider
    API and the request carries no user data. The fourth: other plugins'
    `provider-usage.v1` limits (Kimi, Gemini…) are read over that RPC
-   (`extra-sources.ts`); those plugins collect them.
+   (`extra-sources.ts`); those plugins collect them. The Account Pooler's
+   `status.get` is read too, for its choice of accounts and its last
+   readings (see Host facts).
 2. **No account identifiers in logs or storage.** `usageLimits` returns
    `accountEmail` and an undocumented `accountKey`; drop both before logging
    or storing anything. The same holds for the Account Pooler's
-   `accountEmail`, `accountKey`, resource `label` and resource `id`: a pool
-   account is stored under a 12-character SHA-256 of its resource id.
+   `accountEmail`, `accountKey`, resource `label` and resource `id`, and for
+   `status.get`'s account `email`, `label` and `id`: a pool account is stored
+   under a 12-character SHA-256 of its resource id.
 3. **A window is identified by (`providerId`, `label`).** The host's
    undocumented `kind` is only a hint for the window duration (see Host facts).
 4. **Auto-compact is off by default.** Turning it on by default needs the
@@ -105,8 +108,9 @@ an account). Detail: Layout above and `docs/`.
    `bb--provider-usage` plugin.
 5. **One KV value stays under 256 KB.** Every list is a ring buffer trimmed
    before it is written.
-6. **UI text is English by default**, Russian through the `language`
-   setting. Every UI string, push texts included, lives in `src/app/i18n.ts`
+6. **UI text is English or Russian**: the `language` setting, `auto` by
+   default (the browser's language in the app, the language a browser
+   reported last on the server, English before any). Every UI string, push texts included, lives in `src/app/i18n.ts`
    in both languages; that file imports nothing from the app SDK so the
    server can use it. Code, comments and docs are English.
 
@@ -436,8 +440,18 @@ builtin, with `bb plugin rpc list|inspect|call account-pool`):
   usedPercent, resetsAt (ISO or null), model, cost}`. Labels differ from the
   host's («Five-hour limit»), so the plugin renames by `kind` and `model`.
   `refresh: false` may answer from a cache (2.7 min old in the check).
-- The pool does not report which account is in use; the widgets show each
-  provider's account with the most headroom.
+- `status.get` (input `null`; read in the bb 0.52.0 build 2026-12-20, not
+  called live: the pool is off here) → `{accepting, routing: {claude,
+  codex}, accounts: [{id, provider: claude|codex, email, label, enabled,
+  active, limitWindows: [{slot, windowMinutes, utilization (0–1), resetAt,
+  observedAt}], familyWeekly: {fable|sonnet|…: reading or null}, …}], …}`.
+  Account `id` equals the resource id of `listResources`. `active` is the
+  pool's set for new chats (one account, or every eligible one under its
+  «spread» selection), not a per-thread binding; the plugin marks an
+  account picked when `accepting && enabled && active && routing[provider]`.
+  Its readings feed an account that has no windows of its own.
+- The widgets show per provider the picked account, else the one with the
+  most headroom.
 
 ## Repository and release contract
 

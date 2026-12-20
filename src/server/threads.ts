@@ -3,7 +3,7 @@
 // override from plugin metadata, and the effective auto-compact policy.
 // Host answers are parsed here, at the boundary.
 
-import { ACCOUNT_POOL, COMPACT_TIMING, LANGUAGE, PERCENT_MODE, type AccountPool, type CompactTiming, type Lang, type PercentMode } from "../shared/setting-enums";
+import { ACCOUNT_POOL, COMPACT_TIMING, LANGUAGE, PERCENT_MODE, resolveLang, type AccountPool, type CompactTiming, type Lang, type PercentMode } from "../shared/setting-enums";
 import { z } from "zod";
 import {
   CONTEXT_LIMIT_DEFAULT_TOKENS,
@@ -56,6 +56,7 @@ export interface PluginSettings {
   limitNotifyPace: boolean;
   /** A push when a window that ran out starts its new period. */
   limitNotifyReset: boolean;
+  /** The texts' language: the setting, with `auto` resolved by the client's language. */
   language: Lang;
   /** What limit percents in push texts show. */
   percentMode: PercentMode;
@@ -82,8 +83,12 @@ function isLimitProvider(providerId: string | null): providerId is LimitProvider
   return providerId !== null && Object.hasOwn(PROVIDER_LIMIT_SETTINGS, providerId);
 }
 
-/** Settings values are untrusted: out-of-range numbers are clamped, wrong types fall back. */
-export function parseSettings(raw: Record<string, unknown> | null | undefined): PluginSettings {
+/**
+ * Settings values are untrusted: out-of-range numbers are clamped, wrong types
+ * fall back. `client` is the browser language an app reported last; it
+ * decides the `auto` language.
+ */
+export function parseSettings(raw: Record<string, unknown> | null | undefined, client: Lang | null = null): PluginSettings {
   return {
     autoCompactEnabled: raw?.autoCompactEnabled === true,
     summaryClearEnabled: raw?.summaryClearEnabled === true,
@@ -115,7 +120,7 @@ export function parseSettings(raw: Record<string, unknown> | null | undefined): 
     ),
     limitNotifyPace: raw?.limitNotifyPace !== false,
     limitNotifyReset: raw?.limitNotifyReset !== false,
-    language: LANGUAGE.parse(raw?.language),
+    language: resolveLang(LANGUAGE.parse(raw?.language), client),
     percentMode: PERCENT_MODE.parse(raw?.percentMode),
     hiddenProviders: parseHiddenProviders(raw?.hiddenProviders),
     accountPool: ACCOUNT_POOL.parse(raw?.accountPool),

@@ -4,6 +4,31 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.61 — 2026-12-20
+
+### Added
+
+- Account pool: the account bb's Account Pooler gives new chats is marked
+  «✓ new chats» in the limits card and `given to new chats by the pool` in
+  `bb usage-forecast status` (`picked` in `--json`), and with the pool as
+  the first tab the band, header, ring and floating widget show that
+  account instead of the freest one. Read from the pool's `status.get`
+  (bb 0.52+); without it nothing is marked (UF-34, closes the second part
+  of UF-22). The idea and the selection rule come from Quota Board by
+  somov-byte.
+- Account pool: an account the plugin has not read yet (a first poll that
+  failed) shows the pool's own last readings of its windows, dated and
+  without a forecast, instead of an empty row; they never enter its
+  history (UF-35).
+- Language «Auto», now the default: the app follows the browser's language;
+  pushes and the settings form use the language a browser reported last,
+  English before any. A language chosen before stays (UF-37).
+
+### Changed
+
+- A pool account whose read failed shows when its numbers are from next to
+  the error, in the card and the CLI.
+
 ## 0.4.60 — 2026-12-20
 
 ### Changed

@@ -11,9 +11,28 @@ function setting<const V extends readonly [string, ...string[]]>(values: V, fall
   };
 }
 
-/** Plugin UI language. bb gives plugins no locale, so it is a plugin setting. */
-export const LANGUAGE = setting(["en", "ru"], "en");
-export type Lang = (typeof LANGUAGE.values)[number];
+/**
+ * Plugin UI language. bb gives plugins no locale, so it is a plugin setting.
+ * `auto` follows the browser: Russian for a Russian browser language, else
+ * English. The server has no browser; it uses the language the app last
+ * reported (`setClientLanguage`), English before any report.
+ */
+export const LANGUAGE = setting(["auto", "en", "ru"], "auto");
+export type LanguageSetting = (typeof LANGUAGE.values)[number];
+
+/** A language the texts exist in. */
+export const LANG = setting(["en", "ru"], "en");
+export type Lang = (typeof LANG.values)[number];
+
+/** The language a browser's language tag (`navigator.language`) asks for. */
+export function browserLang(tag: unknown): Lang {
+  return typeof tag === "string" && /^ru(-|$)/i.test(tag) ? "ru" : "en";
+}
+
+/** The texts' language: the setting, or for `auto` the client's, else English. */
+export function resolveLang(value: LanguageSetting, client: Lang | null): Lang {
+  return value === "auto" ? (client ?? "en") : value;
+}
 
 /**
  * What the limit indicators show: the share of a window left or the share

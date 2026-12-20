@@ -200,13 +200,16 @@ right edge and the two rings in the sidebar footer.
   Pooler plugin. Each pool account keeps its own history, forecast and pace.
   **First tab**: the limits card opens on a Pool tab before the machines,
   and the band, the header, the sidebar ring and the floating widget show,
-  per provider, the pool account with the most headroom (the pool does not
-  say which account is in use). **After machines**: the Pool tab comes last
-  and the widgets keep the machines' own numbers. Accounts of one provider
-  are numbered («Codex 1», «Codex 2»); the plugin stores no e-mail, account
-  key or pool resource id. The pool is read on the same schedule as the
-  hosts, through the Account Pooler's `provider-usage.v1` RPC; Refresh asks
-  it for fresh numbers.
+  per provider, the account the pool gives new chats (the freest of them
+  when it names several or none). **After machines**: the Pool tab comes
+  last and the widgets keep the machines' own numbers. Accounts of one
+  provider are numbered («Codex 1», «Codex 2»); the one the pool gives new
+  chats carries «✓ new chats» (an open chat may still run on another). An
+  account the plugin could not read yet shows the pool's own last readings,
+  dated and without a forecast. The plugin stores no e-mail, account key or
+  pool resource id. The pool is read on the same schedule as the hosts,
+  through the Account Pooler's `provider-usage.v1` RPC and its `status.get`
+  (bb 0.52+); Refresh asks it for fresh numbers.
 - **Limits from other plugins.** Plugins such as `kimi-usage` and
   `gemini-quota` add their providers to bb's usage view over the
   `provider-usage.v1` RPC, not to the limits bb reports to plugins. The
@@ -361,7 +364,7 @@ in the styles chosen above.
 
 | Setting | Default | Range | Meaning |
 | --- | --- | --- | --- |
-| DISPLAY · Language | English | English, Русский | Language of the plugin UI |
+| DISPLAY · Language | Auto | Auto, English, Русский | Language of the plugin UI. Auto: Russian in a browser set to Russian, else English; pushes and the settings form use the language a browser reported last (English before any) |
 | Percents | Left | Left, Used | What every limit indicator shows: the share of the window left (rings and bars drain) or the share used. Percents, notes, tooltips and limit pushes follow it; the colours do not, so little left is red. Context fill, thresholds and the CLI always speak of the share used |
 | Header | Numbers | Numbers, Numbers and bars, Forecast first, All providers, Off | The limits at the top right of the page. Numbers: the 5-hour and weekly windows as coloured percents with the time to the 5-hour reset; with bars each window also gets a horizontal bar. Forecast first: a window that runs out before its reset goes first, with when. All providers: each provider's worst window by its icon. On a phone every mode but Off is a dot and the worst percent. Off removes them |
 | Sidebar icon | Two rings | Two rings, One ring | The limits button in the sidebar footer: the 5-hour (outside) and weekly (inside) windows of the worst window's provider, or one ring for the worst window with the even-pace tick. There is no Off: More → Customize footer → Remove Usage limits takes the button out of the footer |
@@ -379,7 +382,7 @@ in the styles chosen above.
 | Check every, min | 2 | 1–10 | How often the server asks bb for limits |
 | Check less when idle | on | — | After 30 minutes with no turn in any thread, at most every 10 minutes; the next turn restores the interval. Turn it off when you spend the same limits outside bb, so pushes stay timely |
 | Hidden providers | empty | provider ids, separated by commas or spaces | Providers left out of the band's other providers, the sidebar ring and card, the header, the floating widget, limit pushes and `headroom`; a thread's own provider stays. Case does not matter; an unknown id is ignored. `bb usage-forecast status` prints the ids |
-| Account Pooler | Off | Off, First tab, After machines | Limits of the accounts in bb's Account Pooler. First tab: the card opens on the Pool tab and the band, header, ring and floating widget show each provider's freest pool account. After machines: the Pool tab comes after the machines' tabs. Needs the built-in `account-pool` plugin |
+| Account Pooler | Off | Off, First tab, After machines | Limits of the accounts in bb's Account Pooler. First tab: the card opens on the Pool tab and the band, header, ring and floating widget show per provider the account the pool gives new chats, else the freest one. After machines: the Pool tab comes after the machines' tabs. Needs the built-in `account-pool` plugin |
 | CONTEXT · Limit, tokens | 150 000 | 10 000–2 000 000 | The global working limit: used when neither a provider limit nor the provider's own compaction point applies; a smaller model window caps it |
 | Claude Code context limit | 0 (auto) | 0, 10 000–2 000 000 | Working limit for Claude Code threads; auto uses the point where Claude Code compacts on its own, as bb reports it |
 | Codex context limit | 0 (auto) | 0, 10 000–2 000 000 | Working limit for Codex threads; bb reports no compaction point for Codex, so auto uses the global limit. Set it to your `model_auto_compact_token_limit` to measure against where Codex compacts |
@@ -399,7 +402,7 @@ when the plugin loads, so they follow the setting in their own way:
 - the titles of the «Status» and «How it looks» sections, the «Context & auto
   compact» section title in the thread's context card and «Usage limits», the
   sidebar footer button: from the next page load on that device. The first
-  load on a new device is English.
+  load on a new device follows the browser's language.
 
 The CLI output and the skill stay English: they are written for agents.
 
@@ -467,9 +470,11 @@ an even spend so far) and `resetsInMs`. Every provider has `planMultiplier`
 setting); the text marks a hidden provider `[hidden]` after its status.
 With the «Account Pooler» setting on, `status` prints an `Account pool`
 block before or after the machines, per the setting, with each account as
-`codex 2 (Plus): ok`; `--json` has it in `pool` (`position`, `polledAt`,
-`pollError`, `accounts` with `number`, `count`, `hidden` and window
-verdicts), `null` while the setting is off.
+`codex 2 (Plus): ok`, the account the pool gives new chats marked
+`given to new chats by the pool`; `--json` has it in `pool` (`position`,
+`polledAt`, `pollError`, `accounts` with `number`, `count`, `picked`
+(absent when the pool does not say), `hidden` and window verdicts), `null`
+while the setting is off.
 
 `headroom` ranks provider accounts from the most headroom to the tightest by
 their tightest window, for agents choosing where to send a job:
