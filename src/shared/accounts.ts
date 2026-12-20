@@ -7,6 +7,11 @@
 
 import type { HostLimits, ProviderLimits } from "./contract";
 
+/** A host's name, else its id, else `fallback`. */
+export function hostName(host: Pick<HostLimits, "name" | "hostId">, fallback = ""): string {
+  return host.name ?? host.hostId ?? fallback;
+}
+
 interface AccountBlock {
   /** The member whose answer is printed: the newest one, the primary host on a tie. */
   provider: ProviderLimits;
