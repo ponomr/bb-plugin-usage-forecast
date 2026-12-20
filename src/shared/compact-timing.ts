@@ -1,4 +1,5 @@
-// When auto-compact runs once a thread at its threshold goes idle.
+// When auto-compact runs once a thread at its threshold goes idle (the
+// `autoCompactTiming` setting, `COMPACT_TIMING` in `setting-enums.ts`).
 //
 // `idle` compacts at once. `cache` waits until shortly before the provider's
 // prompt cache expires: a user who comes back within the cache lifetime keeps
@@ -8,14 +9,6 @@
 // from the thread's last `thread/tokenUsage/updated` event
 // (`tokenUsage.promptCacheTtlMs`, Claude Code: 3 600 000, checked 2026-12-19);
 // a provider that reports none (Codex) compacts at once, as with `idle`.
-
-import { oneOf } from "./language";
-
-export const COMPACT_TIMINGS = ["idle", "cache"] as const;
-export type CompactTiming = (typeof COMPACT_TIMINGS)[number];
-export const DEFAULT_COMPACT_TIMING: CompactTiming = "idle";
-
-export const parseCompactTiming = (value: unknown): CompactTiming => oneOf(COMPACT_TIMINGS, value, DEFAULT_COMPACT_TIMING);
 
 /** How long before the cache expires the planned compact runs; a compact turn takes seconds. */
 export const CACHE_LEAD_MS = 3 * 60_000;

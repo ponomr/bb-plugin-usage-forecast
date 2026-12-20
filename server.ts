@@ -35,20 +35,13 @@ import { LimitNotifier } from "./src/server/limit-notifier";
 import { Poller, pollMinutes, TICK_CRON } from "./src/server/poller";
 import { ACCOUNT_POOL_PLUGIN_ID, PoolPoller } from "./src/server/pool";
 import { ExtraSources } from "./src/server/extra-sources";
-import { ACCOUNT_POOL, DEFAULT_ACCOUNT_POOL } from "./src/shared/account-pool";
-import { COMPACT_TIMINGS, DEFAULT_COMPACT_TIMING } from "./src/shared/compact-timing";
+import { ACCOUNT_POOL, CARD_STYLE, COMPACT_TIMING, FLOAT_STYLE, HEADER_SHOW, LANGUAGE, PERCENT_MODE, SIDEBAR_SHOW } from "./src/shared/setting-enums";
 import { createService, hideProvider, setCardStyle } from "./src/server/rpc";
 import { Storage } from "./src/server/storage";
 import { TokenCounter } from "./src/server/token-counter";
 import { parseSettings, type ThreadsSdk } from "./src/server/threads";
-import { DEFAULT_LANGUAGE, LANGUAGES, parseLang } from "./src/shared/language";
 import { FORM } from "./src/app/i18n";
 import { formRelabeler } from "./src/server/form-language";
-import { DEFAULT_PERCENT_MODE, PERCENT_MODES } from "./src/shared/percent-mode";
-import { DEFAULT_HEADER_SHOW, HEADER_SHOW } from "./src/shared/header-show";
-import { DEFAULT_SIDEBAR_SHOW, SIDEBAR_SHOW } from "./src/shared/sidebar-show";
-import { DEFAULT_FLOAT_STYLE, FLOAT_STYLE } from "./src/shared/float-style";
-import { CARD_STYLE, DEFAULT_CARD_STYLE } from "./src/shared/card-style";
 import { TurnPoll } from "./src/server/turn-poll";
 import { downloadText, Prices } from "./src/server/prices";
 
@@ -86,33 +79,33 @@ export default async function plugin(bb: BbPluginApi) {
       type: "select",
       label: f.language.label,
       description: f.language.description,
-      options: [...LANGUAGES],
+      options: [...LANGUAGE.values],
       experimental_optionLabels: { en: "English", ru: "Русский" },
-      default: DEFAULT_LANGUAGE,
+      default: LANGUAGE.default,
     },
     percentMode: {
       type: "select",
       label: f.percentMode.label,
       description: f.percentMode.description,
-      options: [...PERCENT_MODES],
+      options: [...PERCENT_MODE.values],
       experimental_optionLabels: f.percentMode.options,
-      default: DEFAULT_PERCENT_MODE,
+      default: PERCENT_MODE.default,
     },
     headerShow: {
       type: "select",
       label: f.headerShow.label,
       description: f.headerShow.description,
-      options: [...HEADER_SHOW],
+      options: [...HEADER_SHOW.values],
       experimental_optionLabels: f.headerShow.options,
-      default: DEFAULT_HEADER_SHOW,
+      default: HEADER_SHOW.default,
     },
     sidebarShow: {
       type: "select",
       label: f.sidebarShow.label,
       description: f.sidebarShow.description,
-      options: [...SIDEBAR_SHOW],
+      options: [...SIDEBAR_SHOW.values],
       experimental_optionLabels: f.sidebarShow.options,
-      default: DEFAULT_SIDEBAR_SHOW,
+      default: SIDEBAR_SHOW.default,
     },
     showBand: { type: "boolean", label: f.showBand.label, description: f.showBand.description, default: true },
     showFloat: { type: "boolean", label: f.showFloat.label, description: f.showFloat.description, default: false },
@@ -123,17 +116,17 @@ export default async function plugin(bb: BbPluginApi) {
       type: "select",
       label: f.floatStyle.label,
       description: f.floatStyle.description,
-      options: [...FLOAT_STYLE],
+      options: [...FLOAT_STYLE.values],
       experimental_optionLabels: f.floatStyle.options,
-      default: DEFAULT_FLOAT_STYLE,
+      default: FLOAT_STYLE.default,
     },
     cardStyle: {
       type: "select",
       label: f.cardStyle.label,
       description: f.cardStyle.description,
-      options: [...CARD_STYLE],
+      options: [...CARD_STYLE.values],
       experimental_optionLabels: f.cardStyle.options,
-      default: DEFAULT_CARD_STYLE,
+      default: CARD_STYLE.default,
     },
     limitNotifyEnabled: {
       type: "boolean",
@@ -163,9 +156,9 @@ export default async function plugin(bb: BbPluginApi) {
       type: "select",
       label: f.accountPool.label,
       description: f.accountPool.description,
-      options: [...ACCOUNT_POOL],
+      options: [...ACCOUNT_POOL.values],
       experimental_optionLabels: f.accountPool.options,
-      default: DEFAULT_ACCOUNT_POOL,
+      default: ACCOUNT_POOL.default,
     },
     contextLimitTokens: {
       type: "number",
@@ -200,9 +193,9 @@ export default async function plugin(bb: BbPluginApi) {
       type: "select",
       label: f.autoCompactTiming.label,
       description: f.autoCompactTiming.description,
-      options: [...COMPACT_TIMINGS],
+      options: [...COMPACT_TIMING.values],
       experimental_optionLabels: f.autoCompactTiming.options,
-      default: DEFAULT_COMPACT_TIMING,
+      default: COMPACT_TIMING.default,
     },
     summaryClearEnabled: {
       type: "boolean",
@@ -223,7 +216,7 @@ export default async function plugin(bb: BbPluginApi) {
     reload: () => bb.sdk.plugins.reload({ pluginId: bb.pluginId }),
     log: bb.log,
   });
-  settingsHandle.onChange((next) => void relabel(parseLang(next.language)));
+  settingsHandle.onChange((next) => void relabel(LANGUAGE.parse(next.language)));
 
   // `bb.sdk` is bind-gated, so it is read inside each call.
   const threads: ThreadsSdk = {
@@ -435,5 +428,5 @@ export default async function plugin(bb: BbPluginApi) {
   // The first load after an upgrade, or a change made while the plugin was
   // off: the form was defined in another language. Last, so the reload never
   // starts while this load is still registering.
-  void relabel(parseLang((await settingsHandle.get()).language));
+  void relabel(LANGUAGE.parse((await settingsHandle.get()).language));
 }

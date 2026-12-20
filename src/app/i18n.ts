@@ -3,15 +3,8 @@
 // lives here; formatters take the table. No app imports, so the server can use it.
 
 import type { CodexResetResult, CompactLogEntry, ContextLimitSource, ProviderStatus, ThreadOverride } from "../shared/contract";
-import type { Lang } from "../shared/language";
+import type { AccountPool, CardStyle, CompactTiming, FloatStyle, HeaderShow, Lang, PercentMode, SidebarShow } from "../shared/setting-enums";
 import type { PaceState } from "../shared/pace";
-import type { CardStyle } from "../shared/card-style";
-import type { FloatStyle } from "../shared/float-style";
-import type { HeaderShow } from "../shared/header-show";
-import type { PercentMode } from "../shared/percent-mode";
-import type { SidebarShow } from "../shared/sidebar-show";
-import type { AccountPool } from "../shared/account-pool";
-import type { CompactTiming } from "../shared/compact-timing";
 import { SUMMARY_MARKER } from "../shared/summary";
 import type { TokenPeriod } from "./tokens-model";
 

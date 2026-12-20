@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PoolPoller, poolAccountId, poolUsage, poolWindowLabel, readPool, type PoolRpc } from "../src/server/pool";
 import { poolScope, type Storage } from "../src/server/storage";
-import type { AccountPool } from "../src/shared/account-pool";
+import type { AccountPool } from "../src/shared/setting-enums";
 import { HOUR_MS } from "../src/shared/windows";
 import { Clock, iso, makeStorage, MIN, NOW } from "./helpers";
 

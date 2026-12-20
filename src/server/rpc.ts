@@ -3,7 +3,7 @@
 
 import { isInheritOverride, normalizeOverride, type LimitsSnapshot, type ThreadOverride, type ThreadState, type CompactResult } from "../shared/contract";
 import type { CardStyleInput, HiddenProviders, HideProviderInput } from "../shared/contract";
-import { parseCardStyle, type CardStyle } from "../shared/card-style";
+import { CARD_STYLE, type CardStyle } from "../shared/setting-enums";
 import { joinHiddenProviders, parseHiddenProviders } from "../shared/hidden-providers";
 import type { CodexResetResult } from "../shared/contract";
 import type { AutoCompactor } from "./auto-compact";
@@ -136,5 +136,5 @@ export async function setCardStyle(
   input: CardStyleInput,
 ): Promise<CardStyleInput> {
   const next = await write({ cardStyle: input.cardStyle });
-  return { cardStyle: parseCardStyle(next.cardStyle) };
+  return { cardStyle: CARD_STYLE.parse(next.cardStyle) };
 }

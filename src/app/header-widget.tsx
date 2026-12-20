@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { experimental_ProviderIcon as ProviderIcon, experimental_usePluginId, experimental_useProviders } from "@get-bb/plugin-sdk/app";
 import type { LimitWindow, ProviderLimits } from "../shared/contract";
-import type { HeaderShow } from "../shared/header-show";
+import type { HeaderShow } from "../shared/setting-enums";
 import { formatPercent } from "../shared/thresholds";
 import { formatResetIn, formatRunOut, formatSpan, limitPercent, limitPercentText, providerName, shortWindowLabel, windowLabel } from "./format";
 import { headerProviders, headerView, worstWindowOf } from "./header-model";

@@ -5,7 +5,7 @@ import type { PluginKvStorage } from "@get-bb/plugin-sdk";
 import { fullWindows, type ClosedWindow } from "../shared/forecast";
 import type { HeldPace } from "../shared/pace";
 import type { CompactLogEntry, ProviderLimits } from "../shared/contract";
-import { parseLang, type Lang } from "../shared/language";
+import { LANGUAGE, type Lang } from "../shared/setting-enums";
 import { emptyCostState, type CostState, type Price } from "../shared/costs";
 import { emptyTokenState, type DayEntry, type HourEntry, type ThreadEntry, type TokenState, threadsValue } from "../shared/tokens";
 
@@ -253,7 +253,7 @@ export class Storage {
 
   /** The language the settings form was last defined in (see `src/server/form-language.ts`). */
   async formLanguage(): Promise<Lang> {
-    return parseLang(await this.kv.get<unknown>(keys.formLanguage));
+    return LANGUAGE.parse(await this.kv.get<unknown>(keys.formLanguage));
   }
 
   async setFormLanguage(lang: Lang): Promise<void> {

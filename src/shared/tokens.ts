@@ -12,7 +12,7 @@
 // history; days are trimmed only by size. Output tokens are counted since
 // 0.4.36: `outSince` marks the first hour whose buckets hold them in full.
 
-import type { Lang } from "./language";
+import type { Lang } from "./setting-enums";
 import { DAY_MS, HOUR_MS } from "./windows";
 
 /** Hourly buckets and thread entries older than this are dropped. */

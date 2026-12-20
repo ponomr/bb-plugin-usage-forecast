@@ -3,7 +3,7 @@
 // override from plugin metadata, and the effective auto-compact policy.
 // Host answers are parsed here, at the boundary.
 
-import { parseAccountPool, type AccountPool } from "../shared/account-pool";
+import { ACCOUNT_POOL, COMPACT_TIMING, LANGUAGE, PERCENT_MODE, type AccountPool, type CompactTiming, type Lang, type PercentMode } from "../shared/setting-enums";
 import { z } from "zod";
 import {
   CONTEXT_LIMIT_DEFAULT_TOKENS,
@@ -28,10 +28,7 @@ import {
   type ThreadOverride,
   type ThreadState,
 } from "../shared/contract";
-import { parseLang, type Lang } from "../shared/language";
-import { parsePercentMode, type PercentMode } from "../shared/percent-mode";
 import { parseHiddenProviders } from "../shared/hidden-providers";
-import { parseCompactTiming, type CompactTiming } from "../shared/compact-timing";
 import type { Storage } from "./storage";
 
 type LimitProvider = keyof typeof PROVIDER_LIMIT_SETTINGS;
@@ -96,7 +93,7 @@ export function parseSettings(raw: Record<string, unknown> | null | undefined): 
       THRESHOLD_MAX_PERCENT,
       THRESHOLD_DEFAULT_PERCENT,
     ),
-    autoCompactTiming: parseCompactTiming(raw?.autoCompactTiming),
+    autoCompactTiming: COMPACT_TIMING.parse(raw?.autoCompactTiming),
     pollIntervalMinutes: clampInt(raw?.pollIntervalMinutes, POLL_MIN_MINUTES, POLL_MAX_MINUTES, POLL_DEFAULT_MINUTES),
     pollSlowWhenIdle: raw?.pollSlowWhenIdle !== false,
     apiPrices: raw?.apiPrices !== false,
@@ -118,10 +115,10 @@ export function parseSettings(raw: Record<string, unknown> | null | undefined): 
     ),
     limitNotifyPace: raw?.limitNotifyPace !== false,
     limitNotifyReset: raw?.limitNotifyReset !== false,
-    language: parseLang(raw?.language),
-    percentMode: parsePercentMode(raw?.percentMode),
+    language: LANGUAGE.parse(raw?.language),
+    percentMode: PERCENT_MODE.parse(raw?.percentMode),
     hiddenProviders: parseHiddenProviders(raw?.hiddenProviders),
-    accountPool: parseAccountPool(raw?.accountPool),
+    accountPool: ACCOUNT_POOL.parse(raw?.accountPool),
   };
 }
 

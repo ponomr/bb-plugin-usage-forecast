@@ -7,7 +7,7 @@
 // `bb.sdk.plugins.reload({pluginId})` reloads only this plugin; the settings
 // schema showed the new labels within a second (checked 2026-12-09, bb 0.51.0).
 
-import type { Lang } from "../shared/language";
+import type { Lang } from "../shared/setting-enums";
 
 /** The reload runs after the settings write that changed the language has settled. */
 export const RELOAD_DELAY_MS = 100;
