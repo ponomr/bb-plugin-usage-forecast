@@ -441,28 +441,22 @@ builtin, with `bb plugin rpc list|inspect|call account-pool`):
 
 ## Repository and release contract
 
-- Repository: public `ponomr/bb-plugin-usage-forecast`, MIT. Submitted to the
-  BB Community marketplace as `usage-forecast` with a Git source that tracks
-  `^0.4.0` (get-bb/marketplace#928); a compatible release needs no new
-  marketplace PR, a contract change needs a PR that moves the range. The
-  marketplace's long description (`overview/usage-forecast.md` there) is a
-  copy of `PLUGIN_OVERVIEW.md`, at most 4000 characters; after changing it,
-  open a marketplace PR with the new copy (get-bb/marketplace#973 for
-  0.4.19). Its screenshots are copies of `docs/screenshots/` under the
-  names the entry lists (`overview`, `band`, `expanded`, `cards`,
-  `context-card`, `settings`); replace a file under its name, a new one needs
-  an entry change. 0.4.45 re-shot the band and the expanded band
-  (get-bb/marketplace#1153) and added the home Tokens section (`tokens.png`,
-  repository only, thread titles replaced by placeholders). 0.4.22 re-shot
-  overview, header card, sidebar card, floating widget and settings with host
-  names shown as Server and Laptop; the context card is from 0.4.20.
-  Its `displayName` and `description` are set in the marketplace entry, not
-  read from `package.json`. The entry (`entries/usage-forecast.json`) is a
-  frozen v1 entry: any change to it, tags included, fails the marketplace's
-  `validate` check unless its maintainers add the `v1-change` label
-  (get-bb/marketplace#1150); the overview file is not frozen. A local
-  `node scripts/build.mjs` in a marketplace clone needs full history
-  (`git fetch --unshallow`).
+- Repository: public `ponomr/bb-plugin-usage-forecast`, MIT, with the GitHub
+  topic `bb-plugin`. The BB marketplace lists it self-published (since
+  0.4.60): its crawler reads the newest `vX.Y.Z` tag, never `main`, so a
+  release updates the listing within a crawl (the schedule says 30 min,
+  GitHub runs it every 3-6 h). The listing's name and description are
+  `bb.name` and `bb.description`, its icon `bb.branding.icon`, its tags
+  `keywords` (at most 10; `bb-plugin` is dropped), its category and up to six
+  screenshots `bbMarketplace` (each a file in `docs/screenshots/`, at least
+  1200 px wide, at most 2 MB), its long description `PLUGIN_OVERVIEW.md` (at
+  most 4000 characters, else it is left out). Run `bb plugin publish --check`
+  before tagging; the crawl's verdict is under
+  `github:ponomr/bb-plugin-usage-forecast` in
+  <https://getbb.app/marketplace/index/v1/report.json>. It replaces the
+  legacy entry `entries/usage-forecast.json` in get-bb/marketplace (same
+  source); no marketplace PR is needed. Screenshots show host names as Server
+  and Laptop and placeholder thread titles.
 - Checks: the commands above; GitHub Actions (`.github/workflows/ci.yml`) runs
   it on every PR and on `main`, with the bb CLI from npm (`bb-app`).
 - Release: bump `version` in `package.json` and `package-lock.json` and add
