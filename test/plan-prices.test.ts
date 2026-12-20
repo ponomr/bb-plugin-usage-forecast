@@ -8,6 +8,7 @@ describe("planPrice", () => {
     expect(planPrice("claude-code", "Ultra")).toBe(200);
     expect(planPrice("codex", "Plus")).toBe(20);
     expect(planPrice("codex", "Go")).toBe(8);
+    expect(planPrice("codex", "K12")).toBe(20);
     expect(planPrice("codex", "Pro 200")).toBe(200);
     expect(planPrice("acp-antigravity", "Google AI Ultra (20x)")).toBe(199.99);
     expect(planPrice("Gemini", "Google AI Pro")).toBe(19.99);

@@ -309,7 +309,7 @@ right edge and the two rings in the sidebar footer.
   | Provider | Plans (USD a month) |
   | --- | --- |
   | Claude ([pricing](https://claude.com/pricing)) | Pro 20, Max 100, Ultra 200 |
-  | ChatGPT / Codex ([pricing](https://chatgpt.com/pricing)) | Go 8, Plus 20, Pro 100 / 200 / 500 (only when the plan name has the number) |
+  | ChatGPT / Codex ([pricing](https://chatgpt.com/pricing)) | Go 8, Plus 20, K12 20 (the education plan, not on the page), Pro 100 / 200 / 500 (only when the plan name has the number) |
   | Google AI ([plans](https://gemini.google/subscriptions/)) | AI Plus 4.99, AI Pro 19.99, AI Ultra 5x 99.99, AI Ultra 20x 199.99 |
   | Kimi ([pricing](https://www.kimi.com/membership/pricing)) | Plus 19, Pro 39, Max 99, Ultra 199 (also the older Moderato, Allegretto, Allegro, Vivace) |
 

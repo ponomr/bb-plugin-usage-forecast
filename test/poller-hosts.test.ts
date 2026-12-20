@@ -6,6 +6,7 @@ import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it } from "vitest";
 import { AFTER_TURN_MIN_GAP_MS, Poller, readHosts, toSnapshot, type HostInfo, type HostRecord } from "../src/server/poller";
 import { keys, Storage } from "../src/server/storage";
+import { accountGroups } from "../src/shared/accounts";
 import { HOUR_MS, windowKey } from "../src/shared/windows";
 import { claudeLimits, Clock, iso, MIN, NOW } from "./helpers";
 
@@ -137,6 +138,25 @@ describe("poll every host", () => {
         expect(text).not.toContain(secret);
       }
     }
+  });
+
+  it("keeps the link of a provider whose read failed, and drops it once signed out (UF-32)", async () => {
+    let mac: () => unknown = () => claudeLimits(24, 27);
+    const t = setup({ hosts: twoHosts, answers: { [SERVER]: () => claudeLimits(24, 27), [MAC]: () => mac() } });
+    await t.poller.poll();
+    mac = () => ({ "claude-code": { status: "error", message: "Provider usage could not be loaded." } });
+    t.clock.advance(5 * MIN);
+    await t.poller.poll();
+    const stored = (await t.storage.latest(MAC)).providers[0]!;
+    expect(stored).toMatchObject({ status: "error", planLabel: "Max", sharedWith: [SERVER] });
+    expect((await t.storage.latest(null)).providers[0]).not.toHaveProperty("sharedWith");
+    const snapshot = toSnapshot(await readHosts(t.storage), [], t.clock.now());
+    expect(accountGroups(snapshot.hosts).filter((g) => g.providerId === "claude-code")).toEqual([{ providerId: "claude-code", members: [0, 1] }]);
+
+    mac = () => ({ "claude-code": { status: "unauthenticated" } });
+    t.clock.advance(5 * MIN);
+    await t.poller.poll();
+    expect((await t.storage.latest(MAC)).providers[0]).not.toHaveProperty("sharedWith");
   });
 
   it("never groups providers without an accountKey", async () => {

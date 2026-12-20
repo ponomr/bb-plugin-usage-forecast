@@ -7,6 +7,8 @@
 //               AI Ultra 5x $99.99, AI Ultra 20x $199.99
 //   Kimi        https://www.kimi.com/membership/pricing  Plus $19, Pro $39, Max $99,
 //               Ultra $199 (earlier names Moderato, Allegretto, Allegro, Vivace)
+// ChatGPT «K12» (an education plan, not on the public page) is $20: the
+// owner's price, 2026-12-20.
 // A label that fits more than one price (ChatGPT «Pro», Google «Ultra»)
 // gives none: the setting has to name it. Team and business seats are left
 // out: their price depends on billing and seats.
@@ -15,7 +17,7 @@ type Family = "claude" | "openai" | "google" | "kimi";
 
 const PRICES: Record<Family, Record<string, number>> = {
   claude: { pro: 20, max: 100, "max 5x": 100, "max 20x": 200, ultra: 200 },
-  openai: { go: 8, plus: 20, "pro 100": 100, "pro 200": 200, "pro 500": 500 },
+  openai: { go: 8, plus: 20, k12: 20, "pro 100": 100, "pro 200": 200, "pro 500": 500 },
   google: { plus: 4.99, pro: 19.99, "ultra 5x": 99.99, "ultra 20x": 199.99 },
   kimi: {
     plus: 19,

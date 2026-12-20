@@ -68,6 +68,13 @@ describe("limit pushes across hosts", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("joins a link held by one side only: the host whose read failed keeps it (UF-32)", async () => {
+    const { notifier, sent } = setup();
+    const macFailed = { ...prov("claude-code", 91, "Max", [SERVER], NOW - 10 * MIN), status: "error" as const, message: "Provider usage could not be loaded." };
+    await notifier.checkHosts([notifyHost(SERVER, "server", [prov("claude-code", 91, "Max")]), notifyHost(MAC, "MacBook", [macFailed])], NOW);
+    expect(sent).toEqual([{ title: "Claude Code: Weekly limit at 91% on server, MacBook", body: "The limit resets in 3d." }]);
+  });
+
   it("different accounts on two hosts get a push each, naming their own host", async () => {
     const { notifier, sent } = setup();
     await notifier.checkHosts(

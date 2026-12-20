@@ -4,14 +4,25 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
-## 0.4.56 — 2027-01-10
+## 0.4.57 — 2026-12-20
+
+### Fixed
+
+- Hosts that share an account stay one account while one host's read
+  fails. A provider that answers «Provider usage could not be loaded» keeps
+  its account link, so the payback line counts a shared Claude Max once
+  ($100, not $200), and the limit pushes, which now group accounts the same
+  way as the cards, send one push for it. Signing out drops the link.
+- ChatGPT's «K12» plan is priced at $20 for the payback line.
+
+## 0.4.56 — 2026-12-20
 
 ### Fixed
 
 - Keep the Tokens widget within the available width on phones. The provider
   table shows the selected period, cache share and plan in narrow cards.
 
-## 0.4.55 — 2027-01-10
+## 0.4.55 — 2026-12-20
 
 ### Changed
 

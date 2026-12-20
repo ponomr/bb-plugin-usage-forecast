@@ -26,6 +26,7 @@
 // does not repeat the push. The legacy owner's key is the bare window key, as
 // before per-host polling, so pushes remembered then are not repeated.
 
+import { accountGroups } from "../shared/accounts";
 import { isNewWindow } from "../shared/forecast";
 import { isHidden } from "../shared/hidden-providers";
 import { formatPercent } from "../shared/thresholds";
@@ -81,27 +82,17 @@ interface Group {
   members: NotifyHost[];
 }
 
-/** Account groups of the answering hosts, primary host first. */
+/** Account groups of the answering hosts (`accountGroups`), primary host first. */
 function groupsOf(hosts: readonly NotifyHost[]): Group[] {
-  const answered = hosts.filter((h) => h.answered);
-  const byId = new Map(answered.map((h) => [h.hostId, h]));
-  const done = new Set<string>();
-  const groups: Group[] = [];
-  for (const host of [...answered].sort((a, b) => Number(b.primary) - Number(a.primary))) {
-    for (const provider of host.latest.providers) {
-      const seen = `${host.hostId ?? ""}\n${provider.providerId}`;
-      if (done.has(seen)) continue;
-      const members = [host, ...(provider.sharedWith ?? []).flatMap((id) => byId.get(id) ?? [])];
-      let best = { host, provider };
-      for (const member of members) {
-        done.add(`${member.hostId ?? ""}\n${provider.providerId}`);
-        const p = member.latest.providers.find((x) => x.providerId === provider.providerId);
-        if (p !== undefined && (p.measuredAt ?? -Infinity) > (best.provider.measuredAt ?? -Infinity)) best = { host: member, provider: p };
-      }
-      groups.push({ provider: best.provider, members });
-    }
-  }
-  return groups;
+  const answered = hosts.filter((h) => h.answered).sort((a, b) => Number(b.primary) - Number(a.primary));
+  const linked = accountGroups(answered.map((h) => ({ hostId: h.hostId, providers: h.latest.providers })));
+  return linked.map(({ providerId, members: indices }) => {
+    const members = indices.map((i) => answered[i]!);
+    const of = (h: NotifyHost) => h.latest.providers.find((p) => p.providerId === providerId)!;
+    // The newest answer, the first member on a tie.
+    const provider = members.map(of).reduce((a, b) => ((b.measuredAt ?? -Infinity) > (a.measuredAt ?? -Infinity) ? b : a));
+    return { provider, members };
+  });
 }
 
 type Window = StoredProvider["windows"][number];
