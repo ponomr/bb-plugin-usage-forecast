@@ -4,6 +4,16 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.60 — 2026-12-20
+
+### Changed
+
+- The BB marketplace listing is self-published from this repository: its
+  category, tags and screenshots come from `package.json` (`bbMarketplace`,
+  `keywords`) at the release tag, the overview from `PLUGIN_OVERVIEW.md`.
+  The home Tokens section replaces the marketplace-only cards picture among
+  the six screenshots. No code change.
+
 ## 0.4.59 — 2026-12-20
 
 ### Fixed

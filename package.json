@@ -1,7 +1,20 @@
 {
   "name": "bb-plugin-usage-forecast",
-  "version": "0.4.59",
+  "version": "0.4.60",
   "description": "Usage limits of every provider with a forecast to the reset: in the page header, the sidebar, above the composer and in a floating widget; the thread context fill, Compact and auto-compact.",
+  "keywords": [
+    "bb-plugin",
+    "limits",
+    "usage",
+    "forecast",
+    "context",
+    "compact",
+    "claude-code",
+    "codex",
+    "tokens",
+    "widgets",
+    "header"
+  ],
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -55,5 +68,16 @@
     "tailwind-merge": "^3.7.0",
     "typescript": "^5.7.0",
     "vitest": "^4.1.12"
+  },
+  "bbMarketplace": {
+    "category": "token-usage-and-limits",
+    "screenshots": [
+      "./docs/screenshots/overview.png",
+      "./docs/screenshots/band.png",
+      "./docs/screenshots/expanded.png",
+      "./docs/screenshots/tokens.png",
+      "./docs/screenshots/context-card.png",
+      "./docs/screenshots/settings.png"
+    ]
   }
 }
