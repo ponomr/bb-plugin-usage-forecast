@@ -6,9 +6,8 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Installed
 
-- 0.4.57 is installed on the owner's server host from the git source `^0.4.0`
-  (checked 2026-12-20 with `bb plugin list`; settings kept, only new keys
-  added). Update with `bb plugin update usage-forecast --yes`.
+- 0.4.58 is installed on the owner's server host from the git source `^0.4.0`
+  (checked 2026-12-20 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-19): auto-compact off globally (`autoCompactTiming`
   idle), `summaryClearEnabled` on, `codexContextLimitTokens = 250000`, limit
   push on at 90 % with the pace and reset pushes, `pollSlowWhenIdle` on,
@@ -27,6 +26,11 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Checked live
 
+- 2026-12-20, 0.4.58 (a refactor with no intended change in behaviour): after
+  `bb plugin update` the plugin runs, the log shows `loaded version 0.4.58`
+  and no error after it, and `bb usage-forecast status` and `tokens` answer.
+  `status` now lists Claude Code (Max) on Clovis and Sky Blue M4 as one
+  account, so the link lost under 0.4.57 has returned.
 - 2026-12-20, 0.4.57: after `bb plugin update` the plugin runs; the
   refreshed limits give Codex $40 («Plus + K12», two accounts) and Claude
   Code still $200. bb's `accountKey` for Claude Code is the same on Clovis
