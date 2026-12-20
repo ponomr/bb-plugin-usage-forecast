@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isHidden, joinHiddenProviders, parseHiddenProviders } from "../src/shared/hidden-providers";
+import { hideProvider } from "../src/server/rpc";
+import { isHidden, parseHiddenProviders } from "../src/shared/hidden-providers";
 
 describe("parseHiddenProviders", () => {
   it("is empty for an empty or missing value and for anything but a string", () => {
@@ -31,10 +32,15 @@ describe("isHidden", () => {
   });
 });
 
-describe("joinHiddenProviders", () => {
-  it("writes the ids the way the parser reads them", () => {
-    const ids = ["acp-opencode", "codex"];
-    expect(joinHiddenProviders(ids)).toBe("acp-opencode, codex");
-    expect(parseHiddenProviders(joinHiddenProviders(ids))).toEqual(ids);
+describe("hideProvider", () => {
+  it("writes the ids comma-separated, the way the parser reads them", async () => {
+    let written = "";
+    const write = async (values: { hiddenProviders: string }) => {
+      written = values.hiddenProviders;
+      return values;
+    };
+    await hideProvider({ read: async () => ({ hiddenProviders: "codex" }), write }, { providerId: "acp-opencode" });
+    expect(written).toBe("codex, acp-opencode");
+    expect(parseHiddenProviders(written)).toEqual(["codex", "acp-opencode"]);
   });
 });

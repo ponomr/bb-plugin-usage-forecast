@@ -4,7 +4,7 @@
 import { isInheritOverride, normalizeOverride, type LimitsSnapshot, type ThreadOverride, type ThreadState, type CompactResult } from "../shared/contract";
 import type { CardStyleInput, HiddenProviders, HideProviderInput } from "../shared/contract";
 import { CARD_STYLE, type CardStyle } from "../shared/setting-enums";
-import { joinHiddenProviders, parseHiddenProviders } from "../shared/hidden-providers";
+import { parseHiddenProviders } from "../shared/hidden-providers";
 import type { CodexResetResult } from "../shared/contract";
 import type { AutoCompactor } from "./auto-compact";
 import { CODEX_PROVIDER_ID, codexHosts, type CodexResets } from "./codex-resets";
@@ -122,7 +122,7 @@ export async function hideProvider(settings: HiddenWriter, input: HideProviderIn
   const [id] = parseHiddenProviders(input.providerId);
   const current = parseHiddenProviders((await settings.read()).hiddenProviders);
   if (id === undefined || current.includes(id)) return { hiddenProviders: current };
-  const next = await settings.write({ hiddenProviders: joinHiddenProviders([...current, id]) });
+  const next = await settings.write({ hiddenProviders: [...current, id].join(", ") });
   return { hiddenProviders: parseHiddenProviders(next.hiddenProviders) };
 }
 

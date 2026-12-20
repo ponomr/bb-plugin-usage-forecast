@@ -19,8 +19,3 @@ export function parseHiddenProviders(raw: unknown): string[] {
 export function isHidden(hidden: readonly string[], providerId: string): boolean {
   return hidden.length > 0 && hidden.includes(providerId.trim().toLowerCase());
 }
-
-/** The setting's text for a list of ids. */
-export function joinHiddenProviders(hidden: readonly string[]): string {
-  return hidden.join(", ");
-}
