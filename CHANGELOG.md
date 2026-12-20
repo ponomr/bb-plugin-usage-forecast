@@ -4,6 +4,22 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.58 — 2026-12-20
+
+### Changed
+
+- Smaller code, same behaviour: the text types are inferred from the
+  English tables instead of a second, hand-written copy; the eight
+  fixed-value settings share one table; the token and cost ledgers share
+  their bucket helpers; one host-name helper serves the cards, the CLI and
+  the pushes. 309 lines fewer in the code and tests.
+
+### Fixed
+
+- Three server warnings (the closed-windows check and the settings-form
+  relabel) mask e-mail addresses in error text and bound its length, as the
+  other logs already did.
+
 ## 0.4.57 — 2026-12-20
 
 ### Fixed
