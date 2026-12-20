@@ -113,6 +113,8 @@ function notOk(
     measuredAt: before?.measuredAt ?? null,
     windows: before?.windows ?? [],
     open: before?.open ?? {},
+    // A failed read says nothing about the account: keep its link (see groupAccounts).
+    ...(status === "error" && before?.sharedWith ? { sharedWith: before.sharedWith } : {}),
   };
 }
 
@@ -192,7 +194,9 @@ async function ok(
 /**
  * Sets `sharedWith` on the providers of the hosts that answered: the other
  * answering hosts with the same `accountKey` for that provider. A provider
- * without a key is never grouped.
+ * without a key is never grouped, except that one answering `error` keeps the
+ * link it had: its host's read failed, the account did not change, and
+ * `accountGroups` joins a link from either side.
  */
 export function groupAccounts(fetched: ReadonlyMap<string, Fetched>): void {
   const byAccount = new Map<string, string[]>();
@@ -207,6 +211,7 @@ export function groupAccounts(fetched: ReadonlyMap<string, Fetched>): void {
     if (!f.answered) continue;
     for (const provider of f.latest.providers) {
       const account = f.accounts.get(provider.providerId);
+      if (account === undefined && provider.status === "error") continue;
       const group = account === undefined ? [] : (byAccount.get(JSON.stringify([provider.providerId, account])) ?? []);
       const others = group.filter((id) => id !== hostId).sort();
       if (others.length > 0) provider.sharedWith = others;
