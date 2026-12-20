@@ -20,8 +20,8 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
   warnings). The live catalog (`https://getbb.app/marketplace/v2/marketplace.json`)
   has the `bb.description`, the 10 `keywords` tags, the category and the six
   `bbMarketplace` screenshots (each matched to its file by hash), the range
-  `>=0.3.0` and the author shown as `ponomr`. A host's own catalog cache
-  showed the old entry an hour later. get-bb/marketplace#1153 was closed as
+  `>=0.3.0` and the author shown as `ponomr`. `bb plugin search` on the
+  server still showed the old entry 25 minutes after the crawl. get-bb/marketplace#1153 was closed as
   superseded. Installed hosts keep their git source `^0.4.0`.
 
 ## Checked live
