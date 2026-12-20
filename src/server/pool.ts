@@ -14,19 +14,36 @@
 // `getResource` with `refresh: false` lets bb answer from its cache while it
 // is under 5 minutes old; a manual refresh passes `refresh: true`. Each
 // account is measured at the `observedAt` bb reports.
+//
+// The same poll reads the pool's `status.get` (bb 0.52+): which accounts the
+// pool gives new chats (`picked`), and the pool's own last readings of each
+// account's windows (`observed`), shown only while the account has no
+// windows of its own, never forecast and never written to its history. Its
+// failure leaves `picked` unknown and keeps the previous readings; the
+// limits poll goes on.
 
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { AccountPool } from "../shared/setting-enums";
-import { PROVIDER_STATUSES, type PoolAccount, type PoolLimits, type PoolPosition } from "../shared/contract";
+import { PROVIDER_STATUSES, type LimitWindow, type PoolAccount, type PoolLimits, type PoolPosition } from "../shared/contract";
+import { DAY_MS } from "../shared/windows";
 import { STALE_AFTER_MS } from "../shared/headroom";
 import { cleanMessage } from "./messages";
 import { applyAnswer, backoffMinutes, withTimeout } from "./poller";
-import { EMPTY_LATEST, MAX_POOL_ACCOUNTS, poolScope, type PoolEntry, type Storage, type StoredLatest } from "./storage";
+import {
+  EMPTY_LATEST,
+  MAX_POOL_ACCOUNTS,
+  poolScope,
+  type ObservedWindows,
+  type PoolEntry,
+  type Storage,
+  type StoredLatest,
+} from "./storage";
 
 export const ACCOUNT_POOL_PLUGIN_ID = "account-pool";
 const LIST_METHOD = "provider-usage.v1.listResources";
 const GET_METHOD = "provider-usage.v1.getResource";
+const STATUS_METHOD = "status.get";
 /** An account that has not answered by then counts as failed. */
 const ACCOUNT_TIMEOUT_MS = 30_000;
 const TICK_SLACK_MS = 5_000;
@@ -59,8 +76,39 @@ const usageInput = z.object({
     .optional(),
 });
 
+/** One reading the pool keeps of a window: `utilization` is a share, 0–1; times are epoch ms. */
+const quotaReading = z.object({
+  utilization: z.number().finite().nullable(),
+  resetAt: z.number().nullable(),
+  observedAt: z.number(),
+});
+
+/**
+ * The parts of `status.get` read here; zod drops the rest (e-mail, label,
+ * tokens). `active` arrived in bb 0.52: without it the choice is unknown.
+ * Malformed readings count as none.
+ */
+const statusOutput = z.object({
+  accepting: z.boolean(),
+  routing: z.record(z.string(), z.boolean()),
+  accounts: z.array(
+    z.object({
+      id: z.string().min(1),
+      provider: z.string(),
+      enabled: z.boolean(),
+      active: z.boolean().optional(),
+      limitWindows: z.array(quotaReading.extend({ windowMinutes: z.number().nullable() })).catch([]),
+      familyWeekly: z.record(z.string(), quotaReading.nullable()).catch({}),
+    }),
+  ),
+});
+type PoolStatusAccount = z.infer<typeof statusOutput>["accounts"][number];
+
+/** At most this many observed windows are kept per account. */
+const MAX_OBSERVED_WINDOWS = 8;
+
 /** What the pool poller calls; `server.ts` wraps `bb.sdk.plugins.callRpc`. */
-export type PoolRpc = <T>(method: string, input: { [key: string]: string | boolean }, output: z.ZodType<T>) => Promise<T>;
+export type PoolRpc = <T>(method: string, input: { [key: string]: string | boolean } | null, output: z.ZodType<T>) => Promise<T>;
 
 export interface PoolPollerDeps {
   rpc: PoolRpc;
@@ -102,11 +150,60 @@ export function poolUsage(usage: unknown): unknown {
   };
 }
 
+/**
+ * Whether the pool gives this account to new chats: it accepts requests,
+ * routes its provider, and the account is enabled and active. Undefined when
+ * the pool does not say (`active` absent).
+ */
+export function poolPicked(status: { accepting: boolean; routing: Record<string, boolean> }, a: PoolStatusAccount): boolean | undefined {
+  if (a.active === undefined) return undefined;
+  return status.accepting && a.enabled && a.active && status.routing[a.provider] === true;
+}
+
+/**
+ * The pool's own last readings of an account's 5-hour, weekly and per-model
+ * weekly windows, under the labels its `getResource` windows get here
+ * (`poolWindowLabel`); null without any. Measured at the oldest reading.
+ */
+export function observedWindows(a: PoolStatusAccount): ObservedWindows | null {
+  const windows: ObservedWindows["windows"] = [];
+  const at: number[] = [];
+  const add = (r: z.infer<typeof quotaReading>, kind: string, model: string | null, durationMs: number) => {
+    if (r.utilization === null) return;
+    windows.push({
+      label: poolWindowLabel({ label: kind, kind, model }),
+      model,
+      usedPercent: Math.max(0, Math.min(100, Math.round(r.utilization * 100))),
+      resetsAt: r.resetAt,
+      durationMs,
+    });
+    at.push(r.observedAt);
+  };
+  for (const w of a.limitWindows) {
+    if (w.windowMinutes === 300) add(w, "five-hour", null, 5 * 60 * 60_000);
+    else if (w.windowMinutes === 10080) add(w, "weekly", null, 7 * DAY_MS);
+  }
+  for (const [model, r] of Object.entries(a.familyWeekly)) if (r !== null) add(r, "weekly", model, 7 * DAY_MS);
+  if (windows.length === 0) return null;
+  return { at: Math.min(...at), windows: windows.slice(0, MAX_OBSERVED_WINDOWS) };
+}
+
+/**
+ * An account's observed windows that have not reset by `now`, as windows
+ * without forecast, pace or cost; null without any.
+ */
+export function observedLimitWindows(observed: ObservedWindows, now: number): LimitWindow[] | null {
+  const open = observed.windows.filter((w) => w.resetsAt === null || w.resetsAt > now);
+  if (open.length === 0) return null;
+  return open.map((w) => ({ ...w, cost: null, forecast: null, pace: null }));
+}
+
 export class PoolPoller {
   private failures = 0;
   private lastAttemptAt: number | null = null;
   private inFlight: Promise<void> | null = null;
   private warned: string | null = null;
+  private statusWarned: string | null = null;
   private readonly now: () => number;
 
   constructor(private readonly deps: PoolPollerDeps) {
@@ -171,8 +268,20 @@ export class PoolPoller {
         if (targets.size < MAX_POOL_ACCOUNTS && !targets.has(accountId)) targets.set(accountId, { resourceId: r.id, providerId: r.providerId, accountId });
       }
       const list = [...targets.values()];
-      const results = await Promise.all(list.map((t) => this.fetch(t, fresh, now)));
-      const accounts: PoolEntry[] = list.map(({ accountId, providerId }) => ({ accountId, providerId }));
+      const [results, status] = await Promise.all([
+        Promise.all(list.map((t) => this.fetch(t, fresh, now))),
+        list.length > 0 ? this.status() : null,
+      ]);
+      const before = new Map((previous?.accounts ?? []).map((a) => [a.accountId, a]));
+      const accounts: PoolEntry[] = list.map(({ accountId, providerId }) => {
+        const entry: PoolEntry = { accountId, providerId };
+        const known = status?.get(accountId);
+        if (known?.picked !== undefined) entry.picked = known.picked;
+        // A failed status read keeps the readings it had: they carry their own time.
+        const observed = status === null ? before.get(accountId)?.observed : known?.observed;
+        if (observed != null) entry.observed = observed;
+        return entry;
+      });
       // One account's failure stays on its own row; the poll fails only when every account failed.
       const failed = results.filter((r) => r !== null);
       error = list.length > 0 && failed.length === list.length ? failed[0]! : null;
@@ -187,6 +296,23 @@ export class PoolPoller {
       this.failures = error === null ? 0 : this.failures + 1;
       this.warn(error);
       this.deps.invalidate();
+    }
+  }
+
+  /**
+   * Per account id (hashed), the pool's choice and its last readings; null
+   * when `status.get` failed. Never throws.
+   */
+  private async status(): Promise<Map<string, { picked: boolean | undefined; observed: ObservedWindows | null }> | null> {
+    try {
+      const status = await withTimeout(this.deps.rpc(STATUS_METHOD, null, statusOutput), this.timeout);
+      this.statusWarned = null;
+      return new Map(status.accounts.map((a) => [poolAccountId(a.id), { picked: poolPicked(status, a), observed: observedWindows(a) }]));
+    } catch (cause) {
+      const text = cleanMessage(cause);
+      if (text !== this.statusWarned) this.deps.log?.warn(`account pool status: ${text}`);
+      this.statusWarned = text;
+      return null;
     }
   }
 
@@ -252,7 +378,11 @@ export async function readPool(storage: Storage, setting: AccountPool, now: numb
     const number = (numbers.get(a.providerId) ?? 0) + 1;
     numbers.set(a.providerId, number);
     const stored = latest.providers.find((p) => p.providerId === a.providerId);
-    const base = { accountId: a.accountId, number, count: counts.get(a.providerId) ?? 1 };
+    const base = { accountId: a.accountId, number, count: counts.get(a.providerId) ?? 1, ...(a.picked === undefined ? {} : { picked: a.picked }) };
+    // Without windows of its own (a first poll that failed), the pool's last readings, dated.
+    const lacking = stored === undefined || (stored.status !== "ok" && stored.windows.length === 0);
+    const observed = lacking && a.observed !== undefined ? observedLimitWindows(a.observed, now) : null;
+    const fallback = observed === null ? null : { windows: observed, measuredAt: a.observed!.at };
     if (stored === undefined) {
       accounts.push({
         ...base,
@@ -262,9 +392,14 @@ export async function readPool(storage: Storage, setting: AccountPool, now: numb
         planLabel: null,
         planMultiplier: null,
         checkedAt: latest.polledAt ?? index.polledAt ?? now,
-        measuredAt: null,
-        windows: [],
+        measuredAt: fallback?.measuredAt ?? null,
+        windows: fallback?.windows ?? [],
       });
+      continue;
+    }
+    if (fallback !== null) {
+      const { open: _open, sharedWith: _shared, ...provider } = stored;
+      accounts.push({ ...base, ...provider, planMultiplier: provider.planMultiplier ?? null, ...fallback });
       continue;
     }
     const { open: _open, sharedWith: _shared, ...provider } = stored;

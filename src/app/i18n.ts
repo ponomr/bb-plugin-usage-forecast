@@ -3,7 +3,7 @@
 // lives here; formatters take the table. No app imports, so the server can use it.
 
 import type { CodexResetResult, CompactLogEntry, ContextLimitSource, ProviderStatus, ThreadOverride } from "../shared/contract";
-import type { AccountPool, CardStyle, CompactTiming, FloatStyle, HeaderShow, Lang, PercentMode, SidebarShow } from "../shared/setting-enums";
+import type { AccountPool, CardStyle, CompactTiming, FloatStyle, HeaderShow, Lang, LanguageSetting, PercentMode, SidebarShow } from "../shared/setting-enums";
 import type { PaceState } from "../shared/pace";
 import { SUMMARY_MARKER } from "../shared/summary";
 import type { TokenPeriod } from "./tokens-model";
@@ -88,6 +88,9 @@ export const en = {
   poolTab: "Pool",
   /** A pool account whose numbers are old or whose last read failed. */
   poolStale: (clock: string) => `No fresh data, from ${clock}`,
+  /** A pool account the pool gives new chats: the mark by its name, and its tooltip. */
+  poolPick: "new chats",
+  poolPickHint: "Account Pooler gives this account to new chats. An open chat may run on another account.",
   /** In the sidebar card: hosts that cannot be read and have no data to show. */
   hostsUnavailable: (hosts: string) => `Unavailable: ${hosts}`,
   /** The thread's host could not be determined, or has no data yet. */
@@ -425,6 +428,8 @@ export const ru: Strings = {
   hostStale: (clock) => `Хост недоступен, данные от ${clock}`,
   poolTab: "Пул",
   poolStale: (clock) => `Нет свежих данных, от ${clock}`,
+  poolPick: "новые чаты",
+  poolPickHint: "Пул отдаёт этот аккаунт новым чатам. Открытый чат может работать через другой аккаунт.",
   hostsUnavailable: (hosts) => `Недоступны: ${hosts}`,
   hostUnknown: "Нет данных хоста",
   pollFailed: (m) => `Опрос не удался: ${m}`,
@@ -656,7 +661,10 @@ function ruPlural(n: number, one: string, few: string, many: string): string {
 // bb draws the form in definition order and has no groups or headings, so the
 // first label of each group names it: DISPLAY, LIMITS, CONTEXT.
 const FORM_EN = {
-  language: { label: "DISPLAY · Language", description: "Plugin text language." },
+  language: { label: "DISPLAY · Language",
+    description: "Plugin text language. Auto: the browser's; pushes use the language a browser reported last.",
+    options: { auto: "Auto", en: "English", ru: "Русский" } satisfies Record<LanguageSetting, string>,
+  },
   percentMode: { label: "Percents",
     description: "Limits as the share left or used. Colours stay; context and the CLI always show used.",
     options: { left: "Left", used: "Used" } satisfies Record<PercentMode, string>,
@@ -687,7 +695,7 @@ const FORM_EN = {
   pollSlowWhenIdle: { label: "Check less when idle", description: "After 30 min with no turn in any thread, every 10 min; the next turn restores the interval. Turn off if you spend these limits outside bb too." },
   hiddenProviders: { label: "Hidden providers", description: "Ids to hide everywhere, pushes included, e.g. acp-opencode. A thread's own provider stays. Ids: bb usage-forecast status.", },
   accountPool: { label: "Account Pooler",
-    description: "Limits of bb's account pool. First tab: the card opens on the pool and the band, header, ring and widget show its freest account. After machines: a last tab.",
+    description: "Limits of bb's account pool. First tab: the card opens on it; band, header, ring and widget show the account for new chats, else the freest. After machines: last tab.",
     options: { off: "Off", first: "First tab", after: "After machines" } satisfies Record<AccountPool, string>,
   },
   contextLimitTokens: { label: "CONTEXT · Limit, tokens", description: (min: string, max: string) => `Working size for the bar and auto-compact, ${min}–${max}, when no provider limit applies.`, },
@@ -727,7 +735,10 @@ export const FORM: Record<Lang, FormStrings> = {
   en: FORM_EN,
   ru: {
     // The setting's English name stays beside it for whoever cannot read the rest.
-    language: { label: "ВИД · Язык (Language)", description: "Язык текстов плагина." },
+    language: { label: "ВИД · Язык (Language)",
+      description: "Язык текстов плагина. Авто — как в браузере; уведомления — на языке, который браузер сообщил последним.",
+      options: { auto: "Авто (Auto)", en: "English", ru: "Русский" },
+    },
     percentMode: { label: "Проценты",
       description: "Лимиты как остаток или как израсходованное. Цвета не меняются; контекст и CLI всегда показывают израсходованное.",
       options: { left: "Остаток", used: "Израсходовано" },
@@ -758,7 +769,7 @@ export const FORM: Record<Lang, FormStrings> = {
     pollSlowWhenIdle: { label: "Реже в простое", description: "Через 30 мин без ходов в тредах — раз в 10 мин; следующий ход возвращает интервал. Выключите, если тратите эти лимиты и вне bb." },
     hiddenProviders: { label: "Скрытые провайдеры", description: "Id, которые скрыть везде, в уведомлениях тоже, например acp-opencode. Провайдер самого треда остаётся. Id: bb usage-forecast status.", },
     accountPool: { label: "Пул аккаунтов",
-      description: "Лимиты пула аккаунтов bb. Первой вкладкой: карточка открывается на пуле, а полоса, шапка, кольцо и виджет берут его самый свободный аккаунт. После машин: последняя вкладка.",
+      description: "Лимиты пула аккаунтов bb. Первой вкладкой: карточка на пуле; полоса, шапка, кольцо и виджет — аккаунт для новых чатов, иначе самый свободный. После машин: последней.",
       options: { off: "Выключено", first: "Первой вкладкой", after: "После машин" },
     },
     contextLimitTokens: { label: "КОНТЕКСТ · Лимит, токены", description: (min, max) => `Рабочий размер для полосы и авто-компакта, ${min}–${max}, когда лимита провайдера нет.`, },

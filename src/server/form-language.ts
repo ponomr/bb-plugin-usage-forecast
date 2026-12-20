@@ -10,6 +10,18 @@
 import type { Lang } from "../shared/setting-enums";
 import { cleanMessage } from "./messages";
 
+/**
+ * A reported browser language that differs from the stored one is taken only
+ * this long after the last change: two open browsers in different languages
+ * would otherwise reload the plugin in turn.
+ */
+export const CLIENT_LANGUAGE_HOLD_MS = 10 * 60_000;
+
+/** Whether a reported browser language replaces the stored one. */
+export function takesClientLanguage(stored: { lang: Lang; at: number } | null, lang: Lang, now: number): boolean {
+  return stored === null || (stored.lang !== lang && now - stored.at >= CLIENT_LANGUAGE_HOLD_MS);
+}
+
 /** The reload runs after the settings write that changed the language has settled. */
 export const RELOAD_DELAY_MS = 100;
 

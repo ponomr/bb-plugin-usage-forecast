@@ -30,9 +30,11 @@ identified by provider and label (`claude-code` / `Current session`).
   every provider has `planMultiplier` (number or `null`) and `hidden`, and
   every window gains a `verdict` object (below). With the `accountPool`
   setting on, an `Account pool` block lists bb's Account Pooler accounts
-  (`codex 2 (Plus): ok`), before the machines for `first`, after them for
-  `after`; `--json` has them in `pool.accounts` (`number`, `count`,
-  `hidden`, window verdicts); `pool` is `null` while the setting is off.
+  (`codex 2 (Plus): ok`, plus `given to new chats by the pool` under the
+  account Account Pooler routes new chats to), before the machines for
+  `first`, after them for `after`; `--json` has them in `pool.accounts`
+  (`number`, `count`, `picked`, `hidden`, window verdicts); `pool` is `null`
+  while the setting is off.
 - `bb usage-forecast headroom [--refresh] [--json] [--host <id or name> | --thread <threadId>]` —
   one line per provider account, from the most headroom to the tightest:
   `1. codex (Plus): headroom – Weekly limit 57%, on pace for 69% at reset in 1d 6h`.
@@ -134,7 +136,7 @@ its section «How it looks» draws every widget in the chosen styles.
 | `limitNotifyPace` | `true` | — (an earlier push when a window will not last to its reset) |
 | `limitNotifyReset` | `true` | — (a push when a window that ran out starts its new period) |
 | `pollIntervalMinutes` | 2 | 1–10 |
-| `language` | `en` | `en`, `ru` (UI language) |
+| `language` | `auto` | `auto`, `en`, `ru` (UI language; `auto` follows the browser, pushes the browser that reported last) |
 | `percentMode` | `left` | `left`, `used` (what the UI's limit rings, bars, percents, notes and pushes show; the CLI and its JSON always give the share used) |
 | `headerShow` | `numbers` | `numbers`, `bars`, `forecast`, `providers`, `off` (the limits at the top right of the page header: `numbers` the 5-hour and weekly windows as coloured percents with the 5-hour reset; `bars` adds horizontal bars; `forecast` puts a window that runs out before its reset first, with its run-out; `providers` each provider's worst window by its icon; on a phone every mode but `off` is a dot and the worst percent; a press opens the limits card) |
 | `sidebarShow` | `rings` | `rings`, `ring` (the sidebar footer icon: two rings for the 5-hour and weekly windows, or one ring for the worst window with the even-pace tick) |
@@ -142,7 +144,7 @@ its section «How it looks» draws every widget in the chosen styles.
 | `floatStyle` | `big` | `big`, `lines` (the floating widget: per provider its name over the 5-hour and weekly percents in large type, or one line per provider) |
 | `cardStyle` | `rows` | `rows`, `big` (the limits card opened from the sidebar icon and the header: one line per window with bar, percent and time to reset, or each window's percent in large type) |
 | `showBand` | `true` | — (the band above the composer; on is Auto: one row of bars while all is calm, the headline and Compact when a window runs out or the context passes 80%; off removes the band and its Compact button, everything else works as before) |
-| `accountPool` | `off` | `off`, `first`, `after` (bb's Account Pooler accounts: `first` puts a Pool tab first in the limits card and draws the band, header, ring and floating widget from each provider's freest pool account; `after` adds the Pool tab after the machines) |
+| `accountPool` | `off` | `off`, `first`, `after` (bb's Account Pooler accounts: `first` puts a Pool tab first in the limits card and draws the band, header, ring and floating widget from each provider's account for new chats, else its freest; `after` adds the Pool tab after the machines) |
 | `hiddenProviders` | empty | provider ids separated by commas or spaces; left out of the band's other providers, the sidebar icon and card, the header, the floating widget, limit pushes and `headroom` |
 
 The thread's working limit is, in order: the thread's own limit, the provider

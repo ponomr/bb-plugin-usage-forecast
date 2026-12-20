@@ -14,7 +14,20 @@ import {
 import { STRINGS, type Strings } from "./i18n";
 import { createStore } from "./store";
 import { threadIdOfPath } from "./header-model";
-import { CARD_STYLE, FLOAT_STYLE, HEADER_SHOW, LANGUAGE, PERCENT_MODE, type CardStyle, type FloatStyle, type HeaderShow, type Lang } from "../shared/setting-enums";
+import {
+  browserLang,
+  CARD_STYLE,
+  FLOAT_STYLE,
+  HEADER_SHOW,
+  LANG,
+  LANGUAGE,
+  PERCENT_MODE,
+  resolveLang,
+  type CardStyle,
+  type FloatStyle,
+  type HeaderShow,
+  type Lang,
+} from "../shared/setting-enums";
 import { parseSubscriptionPrices } from "../shared/subscription-prices";
 import { parseHiddenProviders } from "../shared/hidden-providers";
 import { localPeriodStarts } from "../shared/tokens";
@@ -41,10 +54,19 @@ export function errorText(error: unknown): string {
   return String(error);
 }
 
-/** The table for the `language` setting; English until the settings load. */
+/** This browser's language for the `auto` setting: Russian for a Russian `navigator.language`, else English. */
+export const deviceLang = (): Lang => browserLang(globalThis.navigator?.language);
+
+/** The `language` setting as this device resolves it; until the settings load, the language it saw last. */
+export function useLang(): Lang {
+  const value = useSettings().values?.language;
+  return value === undefined ? storedLanguage() : resolveLang(LANGUAGE.parse(value), deviceLang());
+}
+
+/** The table for the `language` setting. */
 export function useStrings(): Strings {
   const values = useSettings().values;
-  const lang = LANGUAGE.parse(values?.language);
+  const lang = useLang();
   const percentMode = PERCENT_MODE.parse(values?.percentMode);
   return useMemo(() => ({ ...STRINGS[lang], percentMode }), [lang, percentMode]);
 }
@@ -390,21 +412,39 @@ export function writeStored(key: string, value: string) {
 }
 
 /**
- * The `language` setting as this device saw it last. bb takes the titles of
- * the app's registrations (app.tsx) at setup, before any setting is readable;
- * setup reads this, so a new language reaches them on the next page load.
- * Setup has no plugin id hook, hence the fixed key.
+ * The language this device showed last (`auto` resolved). bb takes the titles
+ * of the app's registrations (app.tsx) at setup, before any setting is
+ * readable; setup reads this, so a new language reaches them on the next page
+ * load. Before anything is stored, the browser's language, as `auto` (the
+ * default) would pick. Setup has no plugin id hook, hence the fixed key.
  */
 export const STORED_LANGUAGE_KEY = "usage-forecast:language";
 
-export const storedLanguage = (): Lang => LANGUAGE.parse(readStored(STORED_LANGUAGE_KEY));
+export const storedLanguage = (): Lang => {
+  const stored = readStored(STORED_LANGUAGE_KEY);
+  return stored === null ? deviceLang() : LANG.parse(stored);
+};
 
-/** Keeps `STORED_LANGUAGE_KEY` up to date; settings not loaded yet leave it alone. */
+/**
+ * Keeps `STORED_LANGUAGE_KEY` up to date and, while the setting is `auto`,
+ * tells the server this browser's language for its own texts (pushes, the
+ * settings form); once per language a page shows. Settings not loaded yet
+ * leave both alone.
+ */
 export function useRememberLanguage() {
   const value = useSettings().values?.language;
+  const report = experimental_useRpcMutation({ contract: usageForecastContract, method: "setClientLanguage" });
+  const reported = useRef<Lang | null>(null);
   useEffect(() => {
-    if (value !== undefined) writeStored(STORED_LANGUAGE_KEY, LANGUAGE.parse(value));
-  }, [value]);
+    if (value === undefined) return;
+    const setting = LANGUAGE.parse(value);
+    const device = deviceLang();
+    writeStored(STORED_LANGUAGE_KEY, resolveLang(setting, device));
+    if (setting === "auto" && reported.current !== device) {
+      reported.current = device;
+      report.mutate({ lang: device });
+    }
+  }, [value, report]);
 }
 
 /** Banner expanded/collapsed, kept per device. Collapsed by default. */

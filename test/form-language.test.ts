@@ -5,8 +5,9 @@ import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it, vi } from "vitest";
 import plugin from "../server";
 import { FORM } from "../src/app/i18n";
-import { formRelabeler, RELOAD_DELAY_MS } from "../src/server/form-language";
-import { CARD_STYLE, FLOAT_STYLE, HEADER_SHOW, PERCENT_MODE, SIDEBAR_SHOW, type Lang } from "../src/shared/setting-enums";
+import { CLIENT_LANGUAGE_HOLD_MS, formRelabeler, RELOAD_DELAY_MS, takesClientLanguage } from "../src/server/form-language";
+import { parseSettings } from "../src/server/threads";
+import { CARD_STYLE, FLOAT_STYLE, HEADER_SHOW, LANGUAGE, PERCENT_MODE, SIDEBAR_SHOW, type Lang } from "../src/shared/setting-enums";
 
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
@@ -65,6 +66,22 @@ describe("formRelabeler", () => {
   });
 });
 
+describe("the client's language for auto (UF-37)", () => {
+  it("takes a first report and a change only after the hold", () => {
+    expect(takesClientLanguage(null, "ru", 0)).toBe(true);
+    expect(takesClientLanguage({ lang: "ru", at: 0 }, "ru", CLIENT_LANGUAGE_HOLD_MS * 2)).toBe(false);
+    expect(takesClientLanguage({ lang: "ru", at: 0 }, "en", CLIENT_LANGUAGE_HOLD_MS - 1)).toBe(false);
+    expect(takesClientLanguage({ lang: "ru", at: 0 }, "en", CLIENT_LANGUAGE_HOLD_MS)).toBe(true);
+  });
+
+  it("gives the server's texts the client's language under auto only", () => {
+    expect(parseSettings({}, "ru").language).toBe("ru");
+    expect(parseSettings({}, null).language).toBe("en");
+    expect(parseSettings({ language: "en" }, "ru").language).toBe("en");
+    expect(parseSettings({ language: "ru" }, null).language).toBe("ru");
+  });
+});
+
 describe("FORM", () => {
   it("names every option of every select in both languages", () => {
     for (const lang of ["en", "ru"] as const) {
@@ -74,6 +91,7 @@ describe("FORM", () => {
       expect(Object.keys(f.sidebarShow.options).sort()).toEqual([...SIDEBAR_SHOW.values].sort());
       expect(Object.keys(f.floatStyle.options).sort()).toEqual([...FLOAT_STYLE.values].sort());
       expect(Object.keys(f.cardStyle.options).sort()).toEqual([...CARD_STYLE.values].sort());
+      expect(Object.keys(f.language.options).sort()).toEqual([...LANGUAGE.values].sort());
     }
   });
 
@@ -135,5 +153,18 @@ describe("server.ts settings form", () => {
     await settle(RELOAD_DELAY_MS + 20);
     expect(reload).toHaveBeenCalledTimes(2);
     await next.lifecycle.dispose();
+  });
+
+  it("under auto, reloads into the language a browser reports", async () => {
+    const { bb, harness, reload } = host();
+    expect((await loadSpying((f) => f(bb))).headerShow).toBe("Header");
+    await harness.callRpc("setClientLanguage", { lang: "ru" });
+    await settle(RELOAD_DELAY_MS + 20);
+    expect(reload).toHaveBeenCalledTimes(1);
+    // The same report again changes nothing.
+    await harness.callRpc("setClientLanguage", { lang: "ru" });
+    await settle(RELOAD_DELAY_MS + 20);
+    expect(reload).toHaveBeenCalledTimes(1);
+    await harness.lifecycle.dispose();
   });
 });

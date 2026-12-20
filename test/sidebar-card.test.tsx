@@ -4,11 +4,12 @@
 
 import { loadPluginApp } from "@get-bb/plugin-sdk/testing/app";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { en } from "../src/app/i18n";
 import { windowNote, windowView } from "../src/app/model";
 import { SidebarCard } from "../src/app/sidebar-card";
 import { STORED_LANGUAGE_KEY } from "../src/app/hooks";
+import { IndicatorFeeder } from "../src/app/indicator-store";
 import { HOUR_MS } from "../src/shared/windows";
 import { backend, callsTo, host, provider, render, snapshot, win } from "./app-fixtures";
 
@@ -220,7 +221,7 @@ describe("SidebarCard, account pool", () => {
         polledAt: Date.now(),
         pollError: null,
         accounts: [
-          { ...provider("codex", [win("Current session", 10)]), accountId: "aaaaaaaaaaaa", number: 1, count: 2 },
+          { ...provider("codex", [win("Current session", 10)]), accountId: "aaaaaaaaaaaa", number: 1, count: 2, picked: true },
           { ...provider("codex", [], { status: "error", message: "timed out" }), accountId: "bbbbbbbbbbbb", number: 2, count: 2 },
         ],
       },
@@ -235,6 +236,27 @@ describe("SidebarCard, account pool", () => {
     expect(within(section).getByText("Codex 1")).toBeTruthy();
     expect(within(section).getByText("Codex 2")).toBeTruthy();
     expect(section.textContent).toContain("timed out");
+  });
+
+  it("marks the account the pool gives new chats (UF-34)", async () => {
+    render(SidebarCard, props, backend({ snapshot: pooled("first") }));
+    await waitFor(() => expect(screen.getAllByTestId("pool-pick")).toHaveLength(1));
+    const mark = screen.getByTestId("pool-pick");
+    expect(mark.textContent).toBe(`✓ ${en.poolPick}`);
+    expect(mark.title).toBe(en.poolPickHint);
+    expect(mark.closest("[data-provider]")!.textContent).toContain("Codex 1");
+  });
+
+  it("dates the pool's last readings of an account it could not read (UF-35)", async () => {
+    const s = pooled("first");
+    const measuredAt = Date.now() - 2 * HOUR_MS;
+    s.pool!.accounts[1] = { ...s.pool!.accounts[1]!, measuredAt, windows: [win("Weekly limit", 30)] };
+    render(SidebarCard, props, backend({ snapshot: s }));
+    await waitFor(() => expect(card().querySelector('[data-host="~pool"]')).not.toBeNull());
+    const second = card().querySelectorAll('[data-host="~pool"] [data-provider]')[1] as HTMLElement;
+    expect(second.textContent).toContain("timed out");
+    expect(second.textContent).toContain("No fresh data, from");
+    expect(second.querySelector('[data-window="Weekly limit"]')).not.toBeNull();
   });
 
   it("after: the pool is the last tab and the card opens on a machine", async () => {
@@ -269,5 +291,32 @@ describe("SidebarCard, tokens", () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(card().textContent).not.toContain("4.2M");
     expect(callsTo(b, "tokens")).toHaveLength(0);
+  });
+});
+
+describe("language auto (UF-37)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.removeItem(STORED_LANGUAGE_KEY);
+  });
+
+  it("follows the browser while the setting is auto and reports it to the server", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("ru-RU");
+    const b = backend();
+    render(IndicatorFeeder, {}, b, { settings: { language: "auto" } });
+    await waitFor(() => expect(callsTo(b, "setClientLanguage")).toEqual([{ method: "setClientLanguage", input: { lang: "ru" } }]));
+    expect(localStorage.getItem(STORED_LANGUAGE_KEY)).toBe("ru");
+    cleanup();
+    render(SidebarCard, props, backend(), { settings: { language: "auto" } });
+    await waitFor(() => expect(card().querySelector('[data-window="Current session"]')).not.toBeNull());
+    expect(card().querySelector('[data-window="Current session"]')!.textContent).toContain("5ч");
+  });
+
+  it("keeps a chosen language and reports nothing", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("ru-RU");
+    const b = backend();
+    render(IndicatorFeeder, {}, b, { settings: { language: "en" } });
+    await waitFor(() => expect(localStorage.getItem(STORED_LANGUAGE_KEY)).toBe("en"));
+    expect(callsTo(b, "setClientLanguage")).toEqual([]);
   });
 });

@@ -112,19 +112,28 @@ function ProviderSection({
   const name = account !== undefined && account.count > 1 ? `${providerName(s, provider.providerId)} ${account.number}` : providerName(s, provider.providerId);
   const pooled = isPoolAccount(provider);
   const status = pooled && provider.status !== "ok" ? statusText(s, provider.status, provider.message) : null;
-  const staleAt = pooled && status === null && provider.windows.length > 0 ? poolStaleAt(provider, now) : null;
+  // Windows kept after a failed read, or the pool's own last readings, carry their time.
+  const staleAt = pooled && provider.windows.length > 0 ? poolStaleAt(provider, now) : null;
+  const picked = pooled && provider.picked === true;
   const also = alsoOn.length === 0 ? undefined : s.alsoOn(alsoOn.join(", "));
   const extra = [plan, also].filter((x) => x != null).join(" · ") || undefined;
   const big = useCardStyle() === "big";
   return (
     <section className="flex flex-col gap-0.5" data-provider={provider.providerId}>
-      <span
-        className="self-start font-semibold"
-        data-testid="provider-name"
-        title={extra}
-        aria-label={extra === undefined ? undefined : `${name}, ${extra}`}
-      >
-        {name}
+      <span className="flex items-baseline gap-1.5">
+        <span
+          className="font-semibold"
+          data-testid="provider-name"
+          title={extra}
+          aria-label={extra === undefined ? undefined : `${name}, ${extra}`}
+        >
+          {name}
+        </span>
+        {picked ? (
+          <span className="rounded bg-muted px-1 text-[10px] leading-4 text-muted-foreground" data-testid="pool-pick" title={s.poolPickHint}>
+            ✓ {s.poolPick}
+          </span>
+        ) : null}
       </span>
       {status === null ? null : <Toned tone="amber">{status}</Toned>}
       {staleAt === null ? null : <Toned tone="amber">{s.poolStale(formatClock(s, staleAt, now))}</Toned>}

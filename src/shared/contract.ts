@@ -6,7 +6,7 @@ import { defineRpcContract } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { PACE_STATES } from "./pace";
 import { resetCreditsSummarySchema } from "./codex-resets";
-import { CARD_STYLE } from "./setting-enums";
+import { CARD_STYLE, LANG } from "./setting-enums";
 
 export const LIMITS_TAG = "limits";
 export const threadTag = (threadId: string) => `thread:${threadId}`;
@@ -156,6 +156,11 @@ const poolAccountSchema = providerLimitsSchema.extend({
   number: z.number().int(),
   /** How many pool accounts this provider has. */
   count: z.number().int(),
+  /**
+   * True when the pool gives this account to new chats (an open chat may run
+   * on another); false when not; absent when the pool does not say.
+   */
+  picked: z.boolean().optional(),
 });
 export type PoolAccount = z.infer<typeof poolAccountSchema>;
 
@@ -335,6 +340,8 @@ const hiddenProvidersSchema = z.object({ hiddenProviders: z.array(z.string()) })
 
 /** The style the limits card's style switch saves to the `cardStyle` setting, and the setting after the write. */
 const cardStyleSchema = z.object({ cardStyle: z.enum(CARD_STYLE.values) }).strict();
+/** The browser language an open app reports for the `auto` language. */
+const clientLanguageSchema = z.object({ lang: z.enum(LANG.values) }).strict();
 export type CardStyleInput = z.infer<typeof cardStyleSchema>;
 export type HiddenProviders = z.infer<typeof hiddenProvidersSchema>;
 
@@ -526,6 +533,14 @@ export const usageForecastContract = defineRpcContract({
   setCardStyle: {
     input: cardStyleSchema,
     output: cardStyleSchema,
+  },
+  /**
+   * The app's browser language, reported while the `language` setting is
+   * `auto`; the server's texts (pushes, the settings form) follow it.
+   */
+  setClientLanguage: {
+    input: clientLanguageSchema,
+    output: z.null(),
   },
   tokens: {
     input: tokensInputSchema,

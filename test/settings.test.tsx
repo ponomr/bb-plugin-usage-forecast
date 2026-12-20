@@ -15,7 +15,7 @@ import {
   shortWindowLabel,
   windowLabel,
 } from "../src/app/format";
-import { LANGUAGE } from "../src/shared/setting-enums";
+import { browserLang, LANG, LANGUAGE, resolveLang } from "../src/shared/setting-enums";
 import { HOUR_MS } from "../src/shared/windows";
 import { backend, callsTo, entry, provider, render, snapshot, win } from "./app-fixtures";
 
@@ -109,10 +109,25 @@ describe("formatters", () => {
     expect(shortWindowLabel(en, "Fable", "fable")).toBe("F");
   });
 
-  it("falls back to English for an unknown language", () => {
+  it("reads the language setting as auto unless it names a language (UF-37)", () => {
     expect(LANGUAGE.parse("ru")).toBe("ru");
-    expect(LANGUAGE.parse("de")).toBe("en");
-    expect(LANGUAGE.parse(undefined)).toBe("en");
+    expect(LANGUAGE.parse("en")).toBe("en");
+    expect(LANGUAGE.parse("de")).toBe("auto");
+    expect(LANGUAGE.parse(undefined)).toBe("auto");
+    expect(LANG.parse("auto")).toBe("en");
+  });
+
+  it("resolves auto by the browser language, English by default", () => {
+    expect(browserLang("ru-RU")).toBe("ru");
+    expect(browserLang("RU")).toBe("ru");
+    expect(browserLang("ru")).toBe("ru");
+    expect(browserLang("rus")).toBe("en");
+    expect(browserLang("en-US")).toBe("en");
+    expect(browserLang(undefined)).toBe("en");
+    expect(resolveLang("auto", "ru")).toBe("ru");
+    expect(resolveLang("auto", null)).toBe("en");
+    expect(resolveLang("en", "ru")).toBe("en");
+    expect(resolveLang("ru", null)).toBe("ru");
   });
 });
 
