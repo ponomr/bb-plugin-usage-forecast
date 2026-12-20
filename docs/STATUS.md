@@ -6,7 +6,7 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Installed
 
-- 0.4.56 is installed on the owner's server host from the git source `^0.4.0`
+- 0.4.57 is installed on the owner's server host from the git source `^0.4.0`
   (checked 2026-12-20 with `bb plugin list`; settings kept, only new keys
   added). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-19): auto-compact off globally (`autoCompactTiming`
@@ -27,6 +27,14 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Checked live
 
+- 2026-12-20, 0.4.57: after `bb plugin update` the plugin runs; the
+  refreshed limits give Codex $40 («Plus + K12», two accounts) and Claude
+  Code still $200. bb's `accountKey` for Claude Code is the same on Clovis
+  and Sky Blue M4 (compared by hash), so it is one account, but the link was
+  lost before the fix and returns only with the Mac's next successful read.
+  The Mac's fresh read fails in bb itself: `bb settings usage --refresh
+  --machine` answers «Provider usage could not be loaded.» for every
+  provider, while the cached read answers `ok`.
 - 2026-12-20, 0.4.56 (plan prices since 0.4.54): the stored limits
   (`bb usage-forecast status --json`) run through `subscriptionPrices` give
   Claude Code $200 and Codex no price. Clovis reports Codex «Plus» and
