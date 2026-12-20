@@ -10,7 +10,8 @@ import { providerCompactsAtPercent } from "./threads";
 import type { Service } from "./rpc";
 import { CODEX_PROVIDER_ID } from "./codex-resets";
 import type { TokenCounter, TokenThreadRow, TokenView } from "./token-counter";
-import { formatHeadroom, formatDuration, hostName, formatStatus, formatResetResult, formatCredits } from "./cli-format";
+import { DEFAULT_HOST, formatHeadroom, formatDuration, formatStatus, formatResetResult, formatCredits } from "./cli-format";
+import { hostName } from "../shared/accounts";
 
 export { poolAccountLabel, formatTime, formatDuration, formatStatus, formatResetResult, formatCredits } from "./cli-format";
 
@@ -27,7 +28,7 @@ function codexResetHost(s: LimitsSnapshot, host: string | undefined): HostLimits
   }
   if (withCodex.length === 1) return withCodex[0]!;
   if (withCodex.length === 0) throw new PluginCliError("No connected host has Codex signed in", { code: "not_found" });
-  throw new PluginCliError(`Codex runs on several hosts; give --host (${withCodex.map(hostName).join(", ")})`, { code: "invalid" });
+  throw new PluginCliError(`Codex runs on several hosts; give --host (${withCodex.map((h) => hostName(h, DEFAULT_HOST)).join(", ")})`, { code: "invalid" });
 }
 
 /**
@@ -91,7 +92,7 @@ function headroomHost(s: LimitsSnapshot, host: string | undefined): string | und
   const lower = host.toLowerCase();
   const found = s.hosts.find((h) => h.hostId === host) ?? s.hosts.find((h) => h.name?.toLowerCase() === lower);
   if (found === undefined) {
-    const known = s.hosts.map(hostName).join(", ") || "none";
+    const known = s.hosts.map((h) => hostName(h, DEFAULT_HOST)).join(", ") || "none";
     throw new PluginCliError(`Unknown host "${host}"; known hosts: ${known}`, { code: "not_found" });
   }
   return found.hostId ?? undefined;
@@ -316,7 +317,7 @@ export function createCli(
         async run({ options }) {
           const snapshot = await service.snapshot();
           const host = codexResetHost(snapshot, options.host);
-          const name = hostName(host);
+          const name = hostName(host, DEFAULT_HOST);
           const credits = host.providers.find((p) => p.providerId === CODEX_PROVIDER_ID)?.resetCredits ?? null;
           if (!options.yes) {
             if (options.json) return { exitCode: 0, stdout: JSON.stringify({ hostId: host.hostId, resetCredits: credits }, null, 2) };

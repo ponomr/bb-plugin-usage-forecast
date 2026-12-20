@@ -6,7 +6,7 @@ import { defineRpcContract } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { PACE_STATES } from "./pace";
 import { resetCreditsSummarySchema } from "./codex-resets";
-import { CARD_STYLE } from "./card-style";
+import { CARD_STYLE } from "./setting-enums";
 
 export const LIMITS_TAG = "limits";
 export const threadTag = (threadId: string) => `thread:${threadId}`;
@@ -334,7 +334,7 @@ const hiddenProvidersSchema = z.object({ hiddenProviders: z.array(z.string()) })
 // --- Limits card style --------------------------------------------------------
 
 /** The style the limits card's style switch saves to the `cardStyle` setting, and the setting after the write. */
-const cardStyleSchema = z.object({ cardStyle: z.enum(CARD_STYLE) }).strict();
+const cardStyleSchema = z.object({ cardStyle: z.enum(CARD_STYLE.values) }).strict();
 export type CardStyleInput = z.infer<typeof cardStyleSchema>;
 export type HiddenProviders = z.infer<typeof hiddenProvidersSchema>;
 

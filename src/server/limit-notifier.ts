@@ -26,7 +26,7 @@
 // does not repeat the push. The legacy owner's key is the bare window key, as
 // before per-host polling, so pushes remembered then are not repeated.
 
-import { accountGroups } from "../shared/accounts";
+import { accountGroups, hostName } from "../shared/accounts";
 import { isNewWindow } from "../shared/forecast";
 import { isHidden } from "../shared/hidden-providers";
 import { formatPercent } from "../shared/thresholds";
@@ -139,7 +139,7 @@ export class LimitNotifier {
           const memberKeys = members.map((m) => notifyKey(m, key));
           const provName = providerName(s, provider.providerId);
           const window = windowLabel(s, w.label, w.model);
-          const named = (title: string) => (namedHosts ? s.pushOnHosts(title, members.map((m) => m.name ?? m.hostId ?? "").join(", ")) : title);
+          const named = (title: string) => (namedHosts ? s.pushOnHosts(title, members.map((m) => hostName(m)).join(", ")) : title);
           const hidden = isHidden(settings.hiddenProviders, provider.providerId);
           const level = levelOf(w, settings);
 

@@ -14,11 +14,7 @@ import {
 import { STRINGS, type Strings } from "./i18n";
 import { createStore } from "./store";
 import { threadIdOfPath } from "./header-model";
-import { parseLang, type Lang } from "../shared/language";
-import { parsePercentMode } from "../shared/percent-mode";
-import { parseHeaderShow, type HeaderShow } from "../shared/header-show";
-import { parseFloatStyle, type FloatStyle } from "../shared/float-style";
-import { parseCardStyle, type CardStyle } from "../shared/card-style";
+import { CARD_STYLE, FLOAT_STYLE, HEADER_SHOW, LANGUAGE, PERCENT_MODE, type CardStyle, type FloatStyle, type HeaderShow, type Lang } from "../shared/setting-enums";
 import { parseSubscriptionPrices } from "../shared/subscription-prices";
 import { parseHiddenProviders } from "../shared/hidden-providers";
 import { localPeriodStarts } from "../shared/tokens";
@@ -48,14 +44,14 @@ export function errorText(error: unknown): string {
 /** The table for the `language` setting; English until the settings load. */
 export function useStrings(): Strings {
   const values = useSettings().values;
-  const lang = parseLang(values?.language);
-  const percentMode = parsePercentMode(values?.percentMode);
+  const lang = LANGUAGE.parse(values?.language);
+  const percentMode = PERCENT_MODE.parse(values?.percentMode);
   return useMemo(() => ({ ...STRINGS[lang], percentMode }), [lang, percentMode]);
 }
 
 /** The `headerShow` setting; numbers until the settings load. */
 export function useHeaderShow(): HeaderShow {
-  return parseHeaderShow(useSettings().values?.headerShow);
+  return HEADER_SHOW.parse(useSettings().values?.headerShow);
 }
 
 /** The `showFloat` setting; off until the settings load and unless it is switched on. */
@@ -65,7 +61,7 @@ export function useFloatShown(): boolean {
 
 /** The `floatStyle` setting; big numbers until the settings load. */
 export function useFloatStyle(): FloatStyle {
-  return parseFloatStyle(useSettings().values?.floatStyle);
+  return FLOAT_STYLE.parse(useSettings().values?.floatStyle);
 }
 
 // A press on the card's style switch redraws every limits card at once,
@@ -123,7 +119,7 @@ function sendCardStyle(send: (style: CardStyle) => Promise<unknown>, style: Card
 
 /** The `cardStyle` setting, or the style just pressed; rows until the settings load. */
 export function useCardStyle(): CardStyle {
-  const setting = parseCardStyle(useSettings().values?.cardStyle);
+  const setting = CARD_STYLE.parse(useSettings().values?.cardStyle);
   const press = useSyncExternalStore(stylePress.subscribe, stylePress.get, stylePress.get);
   const settled = press !== null && !press.saving && setting !== press.from;
   useEffect(() => {
@@ -140,7 +136,7 @@ export function useCardStyleFailed(): boolean {
 /** The card's style switch: the shown style and a choice that applies at once; choosing the shown style does nothing. */
 export function useCardStyleChoice(): { style: CardStyle; choose: (next: CardStyle) => void } {
   const style = useCardStyle();
-  const setting = parseCardStyle(useSettings().values?.cardStyle);
+  const setting = CARD_STYLE.parse(useSettings().values?.cardStyle);
   const mutation = experimental_useRpcMutation({ contract: usageForecastContract, method: "setCardStyle" });
   const choose = useCallback(
     (next: CardStyle) => {
@@ -401,13 +397,13 @@ export function writeStored(key: string, value: string) {
  */
 export const STORED_LANGUAGE_KEY = "usage-forecast:language";
 
-export const storedLanguage = (): Lang => parseLang(readStored(STORED_LANGUAGE_KEY));
+export const storedLanguage = (): Lang => LANGUAGE.parse(readStored(STORED_LANGUAGE_KEY));
 
 /** Keeps `STORED_LANGUAGE_KEY` up to date; settings not loaded yet leave it alone. */
 export function useRememberLanguage() {
   const value = useSettings().values?.language;
   useEffect(() => {
-    if (value !== undefined) writeStored(STORED_LANGUAGE_KEY, parseLang(value));
+    if (value !== undefined) writeStored(STORED_LANGUAGE_KEY, LANGUAGE.parse(value));
   }, [value]);
 }
 

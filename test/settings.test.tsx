@@ -15,7 +15,7 @@ import {
   shortWindowLabel,
   windowLabel,
 } from "../src/app/format";
-import { parseLang } from "../src/shared/language";
+import { LANGUAGE } from "../src/shared/setting-enums";
 import { HOUR_MS } from "../src/shared/windows";
 import { backend, callsTo, entry, provider, render, snapshot, win } from "./app-fixtures";
 
@@ -110,9 +110,9 @@ describe("formatters", () => {
   });
 
   it("falls back to English for an unknown language", () => {
-    expect(parseLang("ru")).toBe("ru");
-    expect(parseLang("de")).toBe("en");
-    expect(parseLang(undefined)).toBe("en");
+    expect(LANGUAGE.parse("ru")).toBe("ru");
+    expect(LANGUAGE.parse("de")).toBe("en");
+    expect(LANGUAGE.parse(undefined)).toBe("en");
   });
 });
 

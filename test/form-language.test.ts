@@ -6,12 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import plugin from "../server";
 import { FORM } from "../src/app/i18n";
 import { formRelabeler, RELOAD_DELAY_MS } from "../src/server/form-language";
-import type { Lang } from "../src/shared/language";
-import { CARD_STYLE } from "../src/shared/card-style";
-import { FLOAT_STYLE } from "../src/shared/float-style";
-import { HEADER_SHOW } from "../src/shared/header-show";
-import { PERCENT_MODES } from "../src/shared/percent-mode";
-import { SIDEBAR_SHOW } from "../src/shared/sidebar-show";
+import { CARD_STYLE, FLOAT_STYLE, HEADER_SHOW, PERCENT_MODE, SIDEBAR_SHOW, type Lang } from "../src/shared/setting-enums";
 
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
@@ -74,11 +69,11 @@ describe("FORM", () => {
   it("names every option of every select in both languages", () => {
     for (const lang of ["en", "ru"] as const) {
       const f = FORM[lang];
-      expect(Object.keys(f.percentMode.options).sort()).toEqual([...PERCENT_MODES].sort());
-      expect(Object.keys(f.headerShow.options).sort()).toEqual([...HEADER_SHOW].sort());
-      expect(Object.keys(f.sidebarShow.options).sort()).toEqual([...SIDEBAR_SHOW].sort());
-      expect(Object.keys(f.floatStyle.options).sort()).toEqual([...FLOAT_STYLE].sort());
-      expect(Object.keys(f.cardStyle.options).sort()).toEqual([...CARD_STYLE].sort());
+      expect(Object.keys(f.percentMode.options).sort()).toEqual([...PERCENT_MODE.values].sort());
+      expect(Object.keys(f.headerShow.options).sort()).toEqual([...HEADER_SHOW.values].sort());
+      expect(Object.keys(f.sidebarShow.options).sort()).toEqual([...SIDEBAR_SHOW.values].sort());
+      expect(Object.keys(f.floatStyle.options).sort()).toEqual([...FLOAT_STYLE.values].sort());
+      expect(Object.keys(f.cardStyle.options).sort()).toEqual([...CARD_STYLE.values].sort());
     }
   });
 

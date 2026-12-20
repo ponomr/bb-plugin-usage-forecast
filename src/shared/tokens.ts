@@ -12,7 +12,7 @@
 // history; days are trimmed only by size. Output tokens are counted since
 // 0.4.36: `outSince` marks the first hour whose buckets hold them in full.
 
-import type { Lang } from "./language";
+import type { Lang } from "./setting-enums";
 import { DAY_MS, HOUR_MS } from "./windows";
 
 /** Hourly buckets and thread entries older than this are dropped. */
@@ -176,8 +176,9 @@ export function tokenEventFromRow(row: unknown): TokenEvent | null {
   return totals === null ? null : { seq: r.seq, at: r.createdAt, ...totals };
 }
 
-const hourStart = (ms: number) => Math.floor(ms / HOUR_MS) * HOUR_MS;
-const dayStart = (ms: number) => Math.floor(ms / DAY_MS) * DAY_MS;
+/** The start of the UTC hour or day of `ms`, the keys of the token and cost buckets. */
+export const hourStart = (ms: number) => Math.floor(ms / HOUR_MS) * HOUR_MS;
+export const dayStart = (ms: number) => Math.floor(ms / DAY_MS) * DAY_MS;
 
 interface ThreadRef {
   threadId: string;
@@ -194,16 +195,16 @@ interface ApplyResult {
   growth: (TokenSums & { at: number }) | null;
 }
 
-/** Adds the sums to the entry that starts at `start`, keeping the list ascending. Works for hours and days. */
-function addToBucket<E extends HourEntry | DayEntry>(list: readonly E[], start: number, work: number, all: number, out: number): E[] {
+/**
+ * Adds `values` to the bucket `[start, ...values]` that starts at `start`,
+ * keeping the list ascending. Works for hours and days, tokens and costs.
+ */
+export function addToBucket<E extends [number, ...number[]]>(list: readonly E[], start: number, ...values: number[]): E[] {
   const index = list.findIndex((e) => e[0] === start);
-  if (index !== -1) {
-    const next = [...list];
-    const e = next[index]!;
-    next[index] = [start, e[1] + work, e[2] + all, e[3] + out] as E;
-    return next;
-  }
-  return [...list, [start, work, all, out] as E].sort((a, b) => a[0] - b[0]);
+  if (index === -1) return [...list, [start, ...values] as E].sort((a, b) => a[0] - b[0]);
+  const next = [...list];
+  next[index] = next[index]!.map((v, i) => (i === 0 ? v : v + values[i - 1]!)) as E;
+  return next;
 }
 
 /**

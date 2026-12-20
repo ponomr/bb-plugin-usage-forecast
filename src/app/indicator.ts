@@ -10,7 +10,7 @@ import type { Tone } from "../shared/thresholds";
 import { formatClock, limitPercentText, providerName, windowLabel } from "./format";
 import type { Strings } from "./i18n";
 import { hostStale, windowView, withoutForecast } from "./model";
-import { accountGroups } from "../shared/accounts";
+import { accountGroups, hostName } from "../shared/accounts";
 import { isHidden } from "../shared/hidden-providers";
 import { isPoolAccount, POOL_GROUP_ID, poolStaleAt, sourceHosts } from "./pool";
 
@@ -75,10 +75,6 @@ type Ranked = Pick<WorstWindow, "state" | "usedPercent" | "resetsAt">;
 export function compareWorst(a: Ranked, b: Ranked): number {
   const rank = (w: Ranked) => paceRank(w.state ?? "calm");
   return rank(b) - rank(a) || b.usedPercent - a.usedPercent || (a.resetsAt ?? Infinity) - (b.resetsAt ?? Infinity);
-}
-
-function hostName(host: HostLimits): string {
-  return host.name ?? host.hostId ?? "";
 }
 
 const EMPTY: IndicatorView = { worst: null, groups: [], source: [], defaultGroup: undefined, showHosts: false, unavailable: [] };
@@ -193,7 +189,7 @@ export function indicatorView(snapshot: LimitsSnapshot | undefined, now: number,
     source: source.groups,
     defaultGroup,
     showHosts,
-    unavailable: machines.unavailable.map(hostName),
+    unavailable: machines.unavailable.map((h) => hostName(h)),
   };
 }
 

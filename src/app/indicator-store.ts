@@ -6,7 +6,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useSettings } from "@get-bb/plugin-sdk/app";
 import type { LimitWindow } from "../shared/contract";
-import { parseSidebarShow, type SidebarShow } from "../shared/sidebar-show";
+import { SIDEBAR_SHOW, type SidebarShow } from "../shared/setting-enums";
 import { limitPercent, limitPercentText, providerName, windowLabel } from "./format";
 import { headerView } from "./header-model";
 import { STRINGS, type Strings } from "./i18n";
@@ -67,7 +67,7 @@ export function IndicatorFeeder() {
   useRememberLanguage();
   const now = useNow();
   const hidden = useHiddenProviders();
-  const style = parseSidebarShow(useSettings().values?.sidebarShow);
+  const style = SIDEBAR_SHOW.parse(useSettings().values?.sidebarShow);
   const snapshot = useSnapshot().data;
   const worst = snapshot === undefined ? null : indicatorView(snapshot, now, hidden).worst;
   let title = snapshot === undefined ? s.indicatorLabel : indicatorTitle(s, worst, now);

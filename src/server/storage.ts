@@ -5,7 +5,7 @@ import type { PluginKvStorage } from "@get-bb/plugin-sdk";
 import { fullWindows, type ClosedWindow } from "../shared/forecast";
 import type { HeldPace } from "../shared/pace";
 import type { CompactLogEntry, ProviderLimits } from "../shared/contract";
-import { parseLang, type Lang } from "../shared/language";
+import { LANGUAGE, type Lang } from "../shared/setting-enums";
 import { emptyCostState, type CostState, type Price } from "../shared/costs";
 import { emptyTokenState, type DayEntry, type HourEntry, type ThreadEntry, type TokenState, threadsValue } from "../shared/tokens";
 
@@ -199,6 +199,7 @@ function parseTokenState(hoursValue: unknown, threadsStored: unknown, daysValue:
       for (const [threadId, entry] of Object.entries(threadsStored.threads)) {
         if (!isThreadEntry(entry)) continue;
         const e = entry as ThreadEntry;
+        const hours = numberPairs(e.hours);
         state.threads[threadId] = {
           providerId: e.providerId,
           work: e.work,
@@ -208,9 +209,9 @@ function parseTokenState(hoursValue: unknown, threadsStored: unknown, daysValue:
           sumAll: isNum(e.sumAll) ? e.sumAll : e.all,
           updatedAt: e.updatedAt,
           seq: e.seq,
-          days: Array.isArray(e.days) ? e.days.filter((d): d is [number, number] => Array.isArray(d) && d.length === 2 && d.every(isNum)) : [],
+          days: numberPairs(e.days),
           ...(isNum(e.lastBefore) ? { lastBefore: e.lastBefore } : {}),
-          ...threadHoursOf(e.hours),
+          ...(hours.length > 0 ? { hours } : {}),
         };
       }
     }
@@ -232,11 +233,9 @@ function parseTokenState(hoursValue: unknown, threadsStored: unknown, daysValue:
   return state;
 }
 
-/** A thread's stored `hours`, or nothing when absent, malformed or empty. */
-function threadHoursOf(value: unknown): { hours?: Array<[number, number]> } {
-  if (!Array.isArray(value)) return {};
-  const hours = value.filter((h): h is [number, number] => Array.isArray(h) && h.length === 2 && h.every(isNum));
-  return hours.length === 0 ? {} : { hours };
+/** The `[number, number]` entries of a stored list; anything else is dropped. */
+function numberPairs(value: unknown): Array<[number, number]> {
+  return Array.isArray(value) ? value.filter((p): p is [number, number] => Array.isArray(p) && p.length === 2 && p.every(isNum)) : [];
 }
 
 function isLatest(value: unknown): value is StoredLatest {
@@ -253,7 +252,7 @@ export class Storage {
 
   /** The language the settings form was last defined in (see `src/server/form-language.ts`). */
   async formLanguage(): Promise<Lang> {
-    return parseLang(await this.kv.get<unknown>(keys.formLanguage));
+    return LANGUAGE.parse(await this.kv.get<unknown>(keys.formLanguage));
   }
 
   async setFormLanguage(lang: Lang): Promise<void> {

@@ -1,15 +1,18 @@
 // Text output for usage status and reset credits.
 
-import type { CodexResetResult, CompactLogEntry, HostLimits, LimitsSnapshot, LimitWindow, PoolAccount, PoolLimits, ProviderLimits } from "../shared/contract";
+import type { CodexResetResult, CompactLogEntry, LimitsSnapshot, LimitWindow, PoolAccount, PoolLimits, ProviderLimits } from "../shared/contract";
 import { lastingBudget, mainProjection, type LastingBudget } from "../shared/forecast";
 import { forecastWarns, formatPercent } from "../shared/thresholds";
 import { showsModelTag } from "../shared/windows";
 import type { PaceState } from "../shared/pace";
-import { accountBlocks } from "../shared/accounts";
+import { accountBlocks, hostName } from "../shared/accounts";
 import { planText } from "../shared/plan";
 import { isHidden } from "../shared/hidden-providers";
 import { STALE_AFTER_MS, type HeadroomEntry, type HeadroomReport } from "../shared/headroom";
 import type { ResetCreditsSummary } from "../shared/codex-resets";
+
+/** The CLI's name for a host that has neither a name nor an id. */
+export const DEFAULT_HOST = "default host";
 
 const STATUS_WORDS: Record<ProviderLimits["status"], string> = {
   ok: "ok",
@@ -92,11 +95,6 @@ function formatEntry(e: CompactLogEntry): string {
   return `  ${formatTime(e.at)}  ${e.threadId}  ${before} -> ${after}  ${e.result} (${e.trigger})${message}`;
 }
 
-/** A host's name for the CLI. */
-export function hostName(h: HostLimits): string {
-  return h.name ?? h.hostId ?? "default host";
-}
-
 function formatProvider(
   lines: string[],
   p: ProviderLimits,
@@ -177,11 +175,11 @@ export function formatStatus(s: LimitsSnapshot, now: number, hidden: readonly st
     for (const p of s.hosts[0]?.providers ?? []) formatProvider(lines, p, now, "", hidden);
   } else {
     for (const block of accountBlocks(s.hosts)) {
-      formatProvider(lines, block.provider, now, ` on ${block.members.map((m) => hostName(m.host)).join(", ")}`, hidden);
+      formatProvider(lines, block.provider, now, ` on ${block.members.map((m) => hostName(m.host, DEFAULT_HOST)).join(", ")}`, hidden);
       for (const { host, provider } of block.members) {
         if (host.connected) continue;
         const at = provider.measuredAt ?? host.polledAt;
-        lines.push(`    ${hostName(host)}: not connected${at === null ? "" : `, data from ${formatTime(at)}`}`);
+        lines.push(`    ${hostName(host, DEFAULT_HOST)}: not connected${at === null ? "" : `, data from ${formatTime(at)}`}`);
       }
     }
   }

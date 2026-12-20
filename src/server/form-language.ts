@@ -7,7 +7,8 @@
 // `bb.sdk.plugins.reload({pluginId})` reloads only this plugin; the settings
 // schema showed the new labels within a second (checked 2026-12-09, bb 0.51.0).
 
-import type { Lang } from "../shared/language";
+import type { Lang } from "../shared/setting-enums";
+import { cleanMessage } from "./messages";
 
 /** The reload runs after the settings write that changed the language has settled. */
 export const RELOAD_DELAY_MS = 100;
@@ -39,12 +40,12 @@ export function formRelabeler(formLang: Lang, deps: RelabelDeps): (lang: Lang) =
         return;
       }
     } catch (e) {
-      deps.log.warn(`settings form language ${lang} was not stored: ${e instanceof Error ? e.message : String(e)}`);
+      deps.log.warn(`settings form language ${lang} was not stored: ${cleanMessage(e)}`);
       return;
     }
     deps.log.info(`settings form language ${formLang} -> ${lang}, reloading`);
     schedule(() => {
-      deps.reload().catch((e: unknown) => deps.log.warn(`reload for the settings form failed: ${e instanceof Error ? e.message : String(e)}`));
+      deps.reload().catch((e: unknown) => deps.log.warn(`reload for the settings form failed: ${cleanMessage(e)}`));
     }, RELOAD_DELAY_MS);
   };
 }

@@ -17,7 +17,7 @@
 
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { AccountPool } from "../shared/account-pool";
+import type { AccountPool } from "../shared/setting-enums";
 import { PROVIDER_STATUSES, type PoolAccount, type PoolLimits, type PoolPosition } from "../shared/contract";
 import { STALE_AFTER_MS } from "../shared/headroom";
 import { cleanMessage } from "./messages";

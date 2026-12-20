@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatTime, limitPercent, limitPercentText } from "../src/app/format";
-import { parsePercentMode } from "../src/shared/percent-mode";
+import { PERCENT_MODE } from "../src/shared/setting-enums";
 import { en, ru } from "../src/app/i18n";
 import { evenPercent, headline, paceDetails, windowBudget, windowNote, windowView } from "../src/app/model";
 import type { LimitWindow } from "../src/shared/contract";
@@ -241,9 +241,9 @@ describe("percent mode: left", () => {
   const leftRu = { ...ru, percentMode: "left" as const };
 
   it("defaults to the share left and reads anything unknown as it", () => {
-    expect(parsePercentMode(undefined)).toBe("left");
-    expect(parsePercentMode("x")).toBe("left");
-    expect(parsePercentMode("used")).toBe("used");
+    expect(PERCENT_MODE.parse(undefined)).toBe("left");
+    expect(PERCENT_MODE.parse("x")).toBe("left");
+    expect(PERCENT_MODE.parse("used")).toBe("used");
   });
 
   it("speaks of the share left at the reset", () => {
