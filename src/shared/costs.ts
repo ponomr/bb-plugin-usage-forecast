@@ -11,7 +11,7 @@
 // input price, an underestimate), cache reads as `all - work`, output as `out`.
 
 import type { TokenSums } from "./tokens";
-import { addToBucket, dayStart, hourStart, intervalOf, TOKEN_RETENTION_MS } from "./tokens";
+import { addToBucket, byteLength, dayStart, hourStart, intervalOf, TOKEN_RETENTION_MS, TOKEN_VALUE_BYTES } from "./tokens";
 import { DAY_MS } from "./windows";
 
 /** USD per token. */
@@ -70,30 +70,90 @@ export function costOf(g: TokenSums, p: Price): number {
 /**
  * Books `usd` for a thread's growth at `at`. Hours past the token retention
  * fold into UTC days; threads not in `liveThreads` (the token table) drop.
+ * The result fits in `maxBytes` (`fitCost`).
  */
 export function addCost(
   state: CostState,
   booking: { providerId: string; threadId: string; at: number; usd: number },
-  liveThreads: ReadonlySet<string>,
+  liveThreads: Readonly<Record<string, { updatedAt: number }>>,
   now: number,
+  maxBytes = TOKEN_VALUE_BYTES,
 ): CostState {
   const { providerId, threadId, at, usd } = booking;
-  const cutoff = now - TOKEN_RETENTION_MS;
-  const hours: Record<string, CostEntry[]> = {};
-  const days: Record<string, CostEntry[]> = { ...state.days };
   const withNew = { ...state.hours, [providerId]: addToBucket(state.hours[providerId] ?? [], hourStart(at), usd) };
-  for (const [id, list] of Object.entries(withNew)) {
+  const { hours, days } = foldHours(withNew, state.days, (hour) => hour >= now - TOKEN_RETENTION_MS);
+  const threads: Record<string, number> = {};
+  for (const [id, cost] of Object.entries(state.threads)) if (Object.hasOwn(liveThreads, id)) threads[id] = cost;
+  threads[threadId] = (threads[threadId] ?? 0) + usd;
+  return fitCost({ since: state.since ?? now, hours, days, threads }, liveThreads, now, maxBytes);
+}
+
+/** Moves the hours `keep` rejects into their UTC days. */
+function foldHours(
+  source: Record<string, CostEntry[]>,
+  sourceDays: Record<string, CostEntry[]>,
+  keep: (hour: number) => boolean,
+): { hours: Record<string, CostEntry[]>; days: Record<string, CostEntry[]> } {
+  const hours: Record<string, CostEntry[]> = {};
+  const days = { ...sourceDays };
+  for (const [id, list] of Object.entries(source)) {
     const kept: CostEntry[] = [];
     for (const e of list) {
-      if (e[0] >= cutoff) kept.push(e);
+      if (keep(e[0])) kept.push(e);
       else days[id] = addToBucket(days[id] ?? [], dayStart(e[0]), e[1]);
     }
     if (kept.length > 0) hours[id] = kept;
   }
-  const threads: Record<string, number> = {};
-  for (const [id, cost] of Object.entries(state.threads)) if (liveThreads.has(id)) threads[id] = cost;
-  threads[threadId] = (threads[threadId] ?? 0) + usd;
-  return { since: state.since ?? now, hours, days, threads };
+  return { hours, days };
+}
+
+/** Hours this recent stay hourly when the ledger is cut to size, so «today» stays exact. */
+const KEEP_HOURS_MS = 2 * DAY_MS;
+
+/**
+ * Cuts the ledger to `maxBytes`, cheapest loss first: older hours fold into
+ * days (period sums keep their totals), then the costs of the least recently
+ * updated threads drop, then the oldest days drop and `since` moves past them,
+ * so periods from before read as partial. Each step drops in proportion to
+ * the excess.
+ */
+function fitCost(state: CostState, liveThreads: Readonly<Record<string, { updatedAt: number }>>, now: number, maxBytes: number): CostState {
+  let next = state;
+  let size = byteLength(next);
+  const fit = (shrink: (excess: number) => CostState | null) => {
+    while (size > maxBytes) {
+      const cut = shrink((size - maxBytes) / size);
+      if (cut === null) return;
+      next = cut;
+      size = byteLength(next);
+    }
+  };
+  const cutCount = (excess: number, length: number) => Math.min(length, Math.max(1, Math.ceil(excess * length)));
+  fit((excess) => {
+    const old = Object.values(next.hours).flat().map((e) => e[0]).filter((hour) => hour < now - KEEP_HOURS_MS).sort((a, b) => a - b);
+    if (old.length === 0) return null;
+    const upTo = old[cutCount(excess, old.length) - 1]!;
+    return { ...next, ...foldHours(next.hours, next.days, (hour) => hour > upTo) };
+  });
+  fit((excess) => {
+    const ids = Object.keys(next.threads).sort((a, b) => (liveThreads[a]?.updatedAt ?? 0) - (liveThreads[b]?.updatedAt ?? 0));
+    if (ids.length === 0) return null;
+    const threads = { ...next.threads };
+    for (const id of ids.slice(0, cutCount(excess, ids.length))) delete threads[id];
+    return { ...next, threads };
+  });
+  fit((excess) => {
+    const old = Object.values(next.days).flat().map((e) => e[0]).sort((a, b) => a - b);
+    if (old.length === 0) return null;
+    const upTo = old[cutCount(excess, old.length) - 1]!;
+    const days: Record<string, CostEntry[]> = {};
+    for (const [id, list] of Object.entries(next.days)) {
+      const rest = list.filter((e) => e[0] > upTo);
+      if (rest.length > 0) days[id] = rest;
+    }
+    return { ...next, days, since: Math.max(next.since ?? 0, upTo + DAY_MS) };
+  });
+  return next;
 }
 
 /** One provider's cost in each interval of the bounds, and everything before them. */

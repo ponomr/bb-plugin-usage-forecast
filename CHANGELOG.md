@@ -4,6 +4,17 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.59 — 2026-12-20
+
+### Fixed
+
+- The cost estimate no longer stops growing once its stored ledger nears
+  the 200 KB value limit: before that it now folds hours older than two days
+  into days (totals stay), then drops the costs of the least recently active
+  threads, and only then the oldest days, marking the periods before them as
+  partial. Until now every new booking past the limit was skipped with a log
+  warning.
+
 ## 0.4.58 — 2026-12-20
 
 ### Changed
