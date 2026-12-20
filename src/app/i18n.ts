@@ -2,84 +2,127 @@
 // Every user-visible string of the app and of the server's push notifications
 // lives here; formatters take the table. No app imports, so the server can use it.
 
+import type { CodexResetResult, CompactLogEntry, ContextLimitSource, ProviderStatus, ThreadOverride } from "../shared/contract";
 import type { Lang } from "../shared/language";
+import type { PaceState } from "../shared/pace";
+import type { CardStyle } from "../shared/card-style";
+import type { FloatStyle } from "../shared/float-style";
+import type { HeaderShow } from "../shared/header-show";
+import type { PercentMode } from "../shared/percent-mode";
+import type { SidebarShow } from "../shared/sidebar-show";
+import type { AccountPool } from "../shared/account-pool";
+import type { CompactTiming } from "../shared/compact-timing";
 import { SUMMARY_MARKER } from "../shared/summary";
-import type { Strings, FormStrings } from "./i18n-types";
-
-export type { Strings, FormStrings, FieldText } from "./i18n-types";
+import type { TokenPeriod } from "./tokens-model";
 
 const EN_WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 
-export const en: Strings = {
-  lang: "en",
+// The English table defines the shape of both; its parameter types and notes
+// are the contract the Russian table and the formatters follow.
+export const en = {
+  lang: "en" as Lang,
+  /** BCP 47 locale for clock times. */
   locale: "en-US",
-  percentLeft: (p) => `${p} left`,
+  /** A percent left in a title or label: "59% left". */
+  percentLeft: (p: string) => `${p} left`,
+  /** Duration units: "2d 20h", "4h 17m", "23m". */
   unit: { d: "d", h: "h", m: "m" },
-  limitReached: (at) => (at === null ? "Limit reached." : `Limit reached. Back ${at}.`),
-  willRunOut: (reset) => `Runs out before ${reset}.`,
-  runOutIn: (span) => `Runs out in ${span}.`,
-  tightHeadline: (p, reset, left) => `Tight: ~${p}%${left ? " left" : ""} by ${reset}.`,
-  onTrack: (reset) => `On track to ${reset}.`,
-  resetAtTime: (time) => `the ${time} reset`,
-  resetOnDay: (day) => `${EN_WEEKDAYS[day]}'s reset`,
-  resumesAt: (time, day) => (day === null ? time : `${EN_WEEKDAYS[day]} ${time}`),
-  shortWindow: { "Current session": "5H", "Weekly limit": "W" },
-  fullWindow: { "Current session": "5 Hour", "Weekly limit": "Weekly" },
-  hitNote: (reset) => (reset === null ? "Limit reached" : `Limit reached – ${reset}`),
-  runsOutShort: (time, day) => `runs out ${day === null ? `at ${time}` : `${day} ${time}`}`,
-  headerOut: (time) => `out ${time}`,
-  headerShort: (span) => `short by ${span}`,
-  providerShort: { "claude-code": "CC", codex: "CX" },
-  providerBrief: { "claude-code": "Claude", codex: "Codex" },
+  // Headline
+  limitReached: (at: string | null) => (at === null ? "Limit reached." : `Limit reached. Back ${at}.`),
+  willRunOut: (reset: string) => `Runs out before ${reset}.`,
+  /** A window that runs out within a tenth of its length: the span until then. */
+  runOutIn: (span: string) => `Runs out in ${span}.`,
+  /** A window that lasts with little to spare: the projected percent used at the reset. */
+  tightHeadline: (p: number, reset: string, left: boolean) => `Tight: ~${p}%${left ? " left" : ""} by ${reset}.`,
+  onTrack: (reset: string) => `On track to ${reset}.`,
+  /** A reset less than a day away: "the 4:30 PM reset". */
+  resetAtTime: (time: string) => `the ${time} reset`,
+  /** A reset further away: "Wednesday's reset". */
+  resetOnDay: (day: number) => `${EN_WEEKDAYS[day]}'s reset`,
+  /** When usage resumes: "4:30 PM" today, else "Wednesday 4:30 PM". */
+  resumesAt: (time: string, day: number | null) => (day === null ? time : `${EN_WEEKDAYS[day]} ${time}`),
+  // Windows
+  shortWindow: { "Current session": "5H", "Weekly limit": "W" } as Readonly<Record<string, string>>,
+  fullWindow: { "Current session": "5 Hour", "Weekly limit": "Weekly" } as Readonly<Record<string, string>>,
+  hitNote: (reset: string | null) => (reset === null ? "Limit reached" : `Limit reached – ${reset}`),
+  /** The sidebar card's one-line form of `runsOut`. */
+  runsOutShort: (time: string, day: string | null) => `runs out ${day === null ? `at ${time}` : `${day} ${time}`}`,
+  /** The header's forecast for a window that runs out today: "out 14:20". */
+  headerOut: (time: string) => `out ${time}`,
+  /** The header's forecast for a window that runs out on a later day: how long before the reset. */
+  headerShort: (span: string) => `short by ${span}`,
+  /** A provider's label in the header when bb has no icon for it. */
+  providerShort: { "claude-code": "CC", codex: "CX" } as Readonly<Record<string, string>>,
+  /** A provider's name in the floating widget's lines: "Claude". */
+  providerBrief: { "claude-code": "Claude", codex: "Codex" } as Readonly<Record<string, string>>,
+  /** The floating panel's tooltip: a press folds it. */
   floatFold: "Press to fold, drag to move",
+  /** The floating badge's tooltip: a press opens the panel. */
   floatOpen: "Press to show the limits, drag to move",
-  runsOut: (time, day, before) => `Runs out ${day === null ? `at ${time}` : `${day} ${time}`}, ${before} before reset`,
-  lastsUsed: (p, reset, left) => `Lasts, ~${p}% ${left ? "left" : "used"}${reset === null ? "" : `, ${reset}`}`,
-  tightUsed: (p, reset, left) => `Tight, ~${p}% ${left ? "left" : "used"}${reset === null ? "" : `, ${reset}`}`,
-  tooEarly: (usual, reset) => `Too early${usual === null ? "" : `, ${usual}`}${reset === null ? "" : `, ${reset}`}`,
-  usuallyUsed: (p, left) => `usually ~${p}%${left ? " left" : ""}`,
-  budget: (p, per) => (per === "rest" ? `${p}% left` : `≤${p}% ${per === "day" ? "a day" : "an hour"} to last`),
-  resetsIn: (span) => `resets in ${span}`,
+  /** When the limit runs out: the local time, the short weekday when not today, and the span before the reset. */
+  runsOut: (time: string, day: string | null, before: string) => `Runs out ${day === null ? `at ${time}` : `${day} ${time}`}, ${before} before reset`,
+  /** A window that lasts, with the projected percent used at the reset. */
+  lastsUsed: (p: number, reset: string | null, left: boolean) => `Lasts, ~${p}% ${left ? "left" : "used"}${reset === null ? "" : `, ${reset}`}`,
+  /** A window that lasts with little to spare. */
+  tightUsed: (p: number, reset: string | null, left: boolean) => `Tight, ~${p}% ${left ? "left" : "used"}${reset === null ? "" : `, ${reset}`}`,
+  /** Too early in the window; `usual` from usuallyUsed, or null without past windows. */
+  tooEarly: (usual: string | null, reset: string | null) => `Too early${usual === null ? "" : `, ${usual}`}${reset === null ? "" : `, ${reset}`}`,
+  usuallyUsed: (p: number, left: boolean) => `usually ~${p}%${left ? " left" : ""}`,
+  /** The rate that lasts to the reset; for `rest`, the percent left until it. */
+  budget: (p: number, per: "day" | "hour" | "rest") => (per === "rest" ? `${p}% left` : `≤${p}% ${per === "day" ? "a day" : "an hour"} to last`),
+  resetsIn: (span: string) => `resets in ${span}`,
   resetNow: "resets now",
   noReset: "No reset time",
   noForecast: "No forecast yet",
-  currentPace: (p, left) => `Current pace: ${p}${left ? " left" : ""} by reset`,
-  usualPace: (p, n, left) => `Usual pace (${n} past windows): ${p}${left ? " left" : ""}`,
-  mainPace: (line) => `${line} (main forecast)`,
-  cost: (used, limit) => `${used} of ${limit}`,
-  dataFrom: (clock) => `data from ${clock}`,
+  currentPace: (p: string, left: boolean) => `Current pace: ${p}${left ? " left" : ""} by reset`,
+  usualPace: (p: string, n: number, left: boolean) => `Usual pace (${n} past windows): ${p}${left ? " left" : ""}`,
+  /** Marks the tooltip line of the projection the band speaks from. */
+  mainPace: (line: string) => `${line} (main forecast)`,
+  cost: (used: string, limit: string) => `${used} of ${limit}`,
+  dataFrom: (clock: string) => `data from ${clock}`,
   noWindows: "no limit windows",
   noProviders: "No providers with limits",
   provider: "Provider",
-  status: { not_installed: "not installed", unauthenticated: "no usage access", expired: "sign-in expired", error: "error", },
-  statusError: (m) => `error: ${m}`,
+  status: { not_installed: "not installed", unauthenticated: "no usage access", expired: "sign-in expired", error: "error", } satisfies Record<Exclude<ProviderStatus, "ok">, string>,
+  statusError: (m: string) => `error: ${m}`,
+  // Band states
   loading: "Loading limits",
-  unavailable: (m) => `Limits unavailable: ${m}`,
+  unavailable: (m: string) => `Limits unavailable: ${m}`,
   noDataYet: "No limit data yet",
-  hostStale: (clock) => `Host unavailable, data from ${clock}`,
+  /** The thread's host is disconnected or its last poll failed. */
+  hostStale: (clock: string) => `Host unavailable, data from ${clock}`,
+  /** The Account Pooler's card tab, and the source named in the compact widgets' titles. */
   poolTab: "Pool",
-  poolStale: (clock) => `No fresh data, from ${clock}`,
-  hostsUnavailable: (hosts) => `Unavailable: ${hosts}`,
+  /** A pool account whose numbers are old or whose last read failed. */
+  poolStale: (clock: string) => `No fresh data, from ${clock}`,
+  /** In the sidebar card: hosts that cannot be read and have no data to show. */
+  hostsUnavailable: (hosts: string) => `Unavailable: ${hosts}`,
+  /** The thread's host could not be determined, or has no data yet. */
   hostUnknown: "No data for this host",
-  pollFailed: (m) => `Poll failed: ${m}`,
-  updated: (ago) => `Updated ${ago}`,
+  pollFailed: (m: string) => `Poll failed: ${m}`,
+  updated: (ago: string) => `Updated ${ago}`,
   justNow: "just now",
-  ago: (span) => `${span} ago`,
+  ago: (span: string) => `${span} ago`,
   showDetails: "Show details",
   hideDetails: "Hide details",
+  /** The button that hides another provider in the band, the sign and pushes. */
   hideProvider: "Hide",
-  hideProviderLabel: (provider) => `Hide ${provider} here and in notifications`,
+  hideProviderLabel: (provider: string) => `Hide ${provider} here and in notifications`,
   collapse: "Collapse",
-  recentCompactsCount: (n) => `Recent compacts (${n})`,
+  recentCompactsCount: (n: number) => `Recent compacts (${n})`,
+  // Context
   context: "Context",
+  /** The context label in the collapsed row. */
   contextShort: "Ctx",
-  contextTitle: (limit, window) => limit < window ? `Context: used of the ${limit.toLocaleString("en-US")} limit (window ${window.toLocaleString("en-US")})` : "Context",
-  contextUsed: (p) => `${p} used`,
-  freeOf: (free, limit) => `${free} free of ${limit}`,
+  /** The tooltip of the collapsed row's context item. */
+  contextTitle: (limit: number, window: number) => limit < window ? `Context: used of the ${limit.toLocaleString("en-US")} limit (window ${window.toLocaleString("en-US")})` : "Context",
+  contextUsed: (p: string) => `${p} used`,
+  freeOf: (free: string, limit: string) => `${free} free of ${limit}`,
   notMeasured: "not measured yet",
   categories: { messages: "Messages", tools: "Tools", other: "Other" },
   contextBreakdown: "Context breakdown",
-  limitLine: (limit, source, provider, window) =>
+  /** The working limit and where it comes from; `window` only when the limit is below the model window. */
+  limitLine: (limit: string, source: ContextLimitSource, provider: string, window: string | null) =>
     `${
       {
         thread: `Limit ${limit} (this thread)`,
@@ -90,66 +133,83 @@ export const en: Strings = {
       }[source]
     }${window === null ? "" : `, window ${window}`}`,
   limitLabel: "Thread limit, k tokens",
-  limitRange: (min, max) => `Limit ${min}–${max}k tokens, blank for the provider's or global limit`,
-  providerCompactsAt: (t, p) => `The provider compacts on its own at ${t} (${p} of the window)`,
+  limitRange: (min: number, max: number) => `Limit ${min}–${max}k tokens, blank for the provider's or global limit`,
+  providerCompactsAt: (t: string, p: string) => `The provider compacts on its own at ${t} (${p} of the window)`,
   compactUnsupported: "Provider cannot compact",
+  /** Shown instead of `compactUnsupported` when the summary fallback is on. */
   summaryClearNote: "Provider cannot compact: Compact asks for a summary, clears the context and sends the summary back",
+  // Compact and auto compact
   compact: "Compact",
   compacting: "Compacting…",
   compactTitle: "Compact the thread context (/compact)",
   compactBusyTitle: "Agent is replying",
   compactDidNotStart: "Compact did not start",
+  /** The button's title when it summarises and clears. */
   summaryClearTitle: "Ask the agent for a summary, clear the context and send the summary back",
   autoCompact: "Auto compact",
-  autoCompactAt: (p) => `Auto compact at ${p}`,
+  autoCompactAt: (p: string) => `Auto compact at ${p}`,
   autoCompactHint: "Auto compact for this thread. Threshold: settings or context card.",
+  /** What auto-compact does next, after its threshold in the band. */
   autoCompactNext: {
     unsupported: "this agent cannot compact",
-    planned: (span) => `compacts in ${span}, before the cache expires`,
-    cooldown: (time) => `waits until ${time} after the last try`,
-    below: (p) => `now ${p}`,
+    planned: (span: string) => `compacts in ${span}, before the cache expires`,
+    cooldown: (time: string) => `waits until ${time} after the last try`,
+    below: (p: string) => `now ${p}`,
     afterTurn: "compacts after this turn",
     nextTurn: "compacts after the next turn",
   },
   thresholdLabel: "Auto compact threshold, %",
   thresholdShort: "Threshold, %",
-  thresholdRange: (min, max) => `Threshold ${min}–${max}%`,
+  thresholdRange: (min: number, max: number) => `Threshold ${min}–${max}%`,
   threadAutoCompact: "Thread auto compact",
   apply: "Apply",
-  mode: { inherit: "as in settings", off: "off", on: "on" },
-  autoOff: (thread) => `Auto compact: off${thread ? " (this thread)" : ""}`,
-  autoOn: (at, actsAt, atTokens, thread, paused) =>
+  mode: { inherit: "as in settings", off: "off", on: "on" } satisfies Record<ThreadOverride["autoCompact"], string>,
+  autoOff: (thread: boolean) => `Auto compact: off${thread ? " (this thread)" : ""}`,
+  autoOn: (at: string, actsAt: string | null, atTokens: string | null, thread: boolean, paused: string | null) =>
     `Auto compact: on at ${at}${actsAt === null ? "" : `, acts at ${actsAt}`}${atTokens === null ? "" : ` (${atTokens})`}${
       thread ? " (this thread)" : ""
     }${paused === null ? "" : `, paused for ${paused}`}`,
-  askPast: (p, t) => `Context is already at ${p}, past ${t}. Auto compact:`,
+  askPast: (p: string, t: string) => `Context is already at ${p}, past ${t}. Auto compact:`,
   now: "Now",
   afterNextReply: "After the next reply",
+  // Compact log
   recentCompacts: "Recent compacts",
-  trigger: { auto: "auto", manual: "manual" },
-  result: { compacted: "compacted", failed: "failed", unsupported: "unsupported", cancelled: "cancelled" },
+  trigger: { auto: "auto", manual: "manual" } satisfies Record<CompactLogEntry["trigger"], string>,
+  result: { compacted: "compacted", failed: "failed", unsupported: "unsupported", cancelled: "cancelled" } satisfies Record<CompactLogEntry["result"], string>,
+  /** Appended to a log entry made by summary and clear. */
   viaSummary: " (summary and clear)",
+  // Messages the plugin sends into a thread whose provider cannot compact
+  /** Asks the agent for a summary that opens with SUMMARY_MARKER. */
   summaryRequest:
     "The Ultimate Usage Widgets plugin (usage-forecast) is about to clear this thread's context to free the context window. " +
     "Write a summary of the conversation so far that lets you continue the work after the clear: the goal, " +
     "decisions made, the current state, open questions, next steps, and the exact names you will need " +
     "(files, commands, identifiers, values). Do not call tools and do not change files. " +
     `Start your answer with the line ${SUMMARY_MARKER}.`,
-  summaryRestore: (summary) =>
+  /** Gives the summary back after the context was cleared. */
+  summaryRestore: (summary: string) =>
     "The Ultimate Usage Widgets plugin (usage-forecast) cleared this thread's context to free the context window. Below is the summary " +
     "you wrote just before the clear; treat it as the conversation so far and continue from it. " +
     "Do not start any work now: reply with one short line that you have it.\n\n" +
     `${SUMMARY_MARKER}\n${summary}`,
+  // Sidebar indicator
+  /** The footer item's label and the ring's accessible name. */
   indicatorLabel: "Usage limits",
-  paceStateName: { calm: "on track", tight: "tight", short: "runs out before reset", critical: "critical", hit: "limit reached" },
+  /** A pace state in a few words, for the ring's title. */
+  paceStateName: { calm: "on track", tight: "tight", short: "runs out before reset", critical: "critical", hit: "limit reached" } satisfies Record<PaceState, string>,
   noLimitsData: "No limits data",
-  alsoOn: (hosts) => `also ${hosts}`,
-  tokensLine: (thread, today, month) =>
+  /** Next to a shared account's provider: the other hosts signed in to it. */
+  alsoOn: (hosts: string) => `also ${hosts}`,
+  // Token totals (UF-12)
+  /** The band's line: "Tokens: thread 86k · today 310k · month 4.2M"; null parts are left out. */
+  tokensLine: (thread: string | null, today: string | null, month: string | null) =>
     `Tokens: ${[thread === null ? null : `thread ${thread}`, today === null ? null : `today ${today}`, month === null ? null : `month ${month}`]
       .filter((p) => p !== null)
       .join(" · ")}`,
-  tokensTodayMonth: (today, month) => `today ${today} · month ${month}`,
-  tokensTitle: (thread, today, month) =>
+  /** The card's text per provider: "today 310k · month 4.2M". */
+  tokensTodayMonth: (today: string, month: string) => `today ${today} · month ${month}`,
+  /** The line's tooltip: full sums without cache reads, with them in brackets; null parts are left out. */
+  tokensTitle: (thread: string | null, today: string | null, month: string | null) =>
     [
       "Tokens without cache reads (with them in brackets).",
       thread === null ? null : `This thread: ${thread}.`,
@@ -159,80 +219,124 @@ export const en: Strings = {
     ]
       .filter((p) => p !== null)
       .join("\n"),
-  tokenPeriod: { all: "All time", d30: "30d", d7: "7d", today: "Today" },
+  // Tokens tab and home page widget
+  tokenPeriod: { all: "All time", d30: "30d", d7: "7d", today: "Today" } satisfies Record<TokenPeriod, string>,
+  /** The period switch's accessible name. */
   tokenPeriodLabel: "Period",
+  /** The word under the big number: "tokens". */
   tokensWord: "tokens",
-  tokensInOut: (input, output) => `${input} in · ${output} out`,
-  tokensCached: (cached) => `${cached} cached`,
-  tokensOutFrom: (date) => `In and out are counted from ${date}.`,
-  tokensSince: (date) => `since ${date}`,
+  /** "2.83B in · 19.7M out" when output is counted for the whole period. */
+  tokensInOut: (input: string, output: string) => `${input} in · ${output} out`,
+  tokensCached: (cached: string) => `${cached} cached`,
+  /** Why in and out are missing: they are counted from this date. */
+  tokensOutFrom: (date: string) => `In and out are counted from ${date}.`,
+  /** "since 12 Nov": the earliest data. */
+  tokensSince: (date: string) => `since ${date}`,
   tokensDaily: "Daily",
-  tokensDay: (date, total, top) => [date, total ?? "no tokens", top].filter((p) => p !== null).join(" · "),
+  /** A heatmap day: "14 Dec · 212M · Claude Code 98%"; `top` null on an empty day. */
+  tokensDay: (date: string, total: string | null, top: string | null) => [date, total ?? "no tokens", top].filter((p) => p !== null).join(" · "),
   tokensNoDayData: "no data",
   tokensColumns: { agent: "Agent", cache: "Cache", plan: "Plan" },
   tokensNoData: "No token data yet.",
+  /** While the first collection runs. */
   tokensCollecting: "Counting earlier threads…",
-  tokensPlans: (plans) => `Plans: ${plans}`,
-  tokensCost: (from) => (from === null ? "at API prices" : `at API prices from ${from}`),
+  /** The wide view's plan summary: "Plans: Max, Plus". */
+  tokensPlans: (plans: string) => `Plans: ${plans}`,
+  /** `from` names the day costs start when the period began earlier. */
+  tokensCost: (from: string | null) => (from === null ? "at API prices" : `at API prices from ${from}`),
   tokensCostTitle: "An estimate at the models' API prices (LiteLLM's table), not a bill: a subscription is not charged per token. Cache writes count at the input price.",
-  tokensPaybackRatio: (ratio) => `${ratioText(ratio, ".")}×`,
-  tokensPaybackPlan: (price) => `of ${price}/mo`,
-  tokensPaybackTitle: (planUsd, days, fromPlan) =>
+  tokensPaybackRatio: (ratio: number) => `${ratioText(ratio, ".")}×`,
+  tokensPaybackPlan: (price: string) => `of ${price}/mo`,
+  /** Its hover text: the subscription's price for the compared time. */
+  /** `fromPlan`: the price is the plan's public list price, not the setting's. */
+  tokensPaybackTitle: (planUsd: string, days: number, fromPlan: boolean) =>
     `The cost at API prices against the subscription for the same ${daysText(days, "en")} (${planUsd}); above 1× the subscription pays off. ${
       fromPlan ? "The plan's public monthly price; «Subscription prices» overrides it." : "Price from «Subscription prices»."
     }`,
+  /** The tab's note on where the numbers come from. */
   tokensSource: "BB threads only, cache reads included. A thread from before the plugin counts on the day of its last turn.",
+  /** Heading of the weekly-limit lines. */
   tokensPerPercentHeading: "Weekly limit",
-  tokensPerPercent: (perPercent, left, leftTokens) => `1% ≈ ${perPercent} · ${left}% left ≈ ${leftTokens}`,
-  tokensPerPercentTitle: (tokens, used, start) =>
+  /** "1% ≈ 25.1M · 61% left ≈ 1.53B"; `left` is the share of the weekly window left, as a whole percent. */
+  tokensPerPercent: (perPercent: string, left: number, leftTokens: string) => `1% ≈ ${perPercent} · ${left}% left ≈ ${leftTokens}`,
+  /** The line's tooltip: what the estimate is made of; `start` is when the weekly window began. */
+  tokensPerPercentTitle: (tokens: string, used: number, start: string) =>
     `${tokens} in BB threads since the window began (${start}) for ${used}% of the limit. An estimate: use outside BB counts toward the limit too, and the limit weighs models and cache differently.`,
+  /** Heading of the most-tokens list. */
   tokensTop: "Top spenders",
+  /** The list's switch between threads and projects: its accessible name and the two choices. */
   tokensTopViewLabel: "Show",
   tokensTopView: { threads: "Threads", projects: "Projects" },
   tokensTopScopeLabel: "Count over",
   tokensTopScope: { five: "5H window", week: "Week window" },
   tokensNoWindow: "No provider reports this window.",
   tokensWindowEmpty: "No thread tokens in this window yet.",
-  tokensWindowFrom: (date) => `In limit windows threads are counted by hour from ${date}; earlier tokens of the window are missing (≈).`,
-  tokensRunsTitle: (runs) => `${runs} runs of one automation`,
+  tokensWindowFrom: (date: string) => `In limit windows threads are counted by hour from ${date}; earlier tokens of the window are missing (≈).`,
+  tokensRunsTitle: (runs: number) => `${runs} runs of one automation`,
+  /** bb's personal project: the threads outside any project. */
   tokensNoProject: "No project",
+  /** Threads bb no longer lists. */
   tokensUnlistedThreads: "Deleted threads",
+  /** A project bb no longer lists. */
   tokensUnlistedProject: "Deleted project",
-  tokensProjectThreads: (n) => `${n} thr.`,
-  tokensProjectThreadsTitle: (n) => `${n} ${n === 1 ? "thread" : "threads"}`,
+  /** A project's thread count, short ("22 thr.") and in full for its tooltip. */
+  tokensProjectThreads: (n: number) => `${n} thr.`,
+  tokensProjectThreadsTitle: (n: number) => `${n} ${n === 1 ? "thread" : "threads"}`,
+  /** The projects view when bb's thread or project list could not be read. */
   tokensProjectsError: "Could not read the projects.",
-  tokensThreadsToggle: (open, more) => (open ? "Show fewer" : `Show ${more} more`),
-  tokensWidgetToggle: (open) => (open ? "Collapse" : "Expand"),
+  /** The top-threads list's button: open shows all ten, `more` is how many it adds. */
+  tokensThreadsToggle: (open: boolean, more: number) => (open ? "Show fewer" : `Show ${more} more`),
+  /** The home widget's fold button; `open` is the widget unfolded. */
+  tokensWidgetToggle: (open: boolean): string => (open ? "Collapse" : "Expand"),
+  /** A thread without a title. */
   tokensUntitled: "Untitled thread",
-  tokensThreadsFrom: (date) => `Threads are counted by day from ${date}; before that a thread counts in full if its last turn falls in the period (≈, an estimate).`,
+  /** Why a period's thread list may miss tokens: per-thread days are counted from this date. */
+  tokensThreadsFrom: (date: string) => `Threads are counted by day from ${date}; before that a thread counts in full if its last turn falls in the period (≈, an estimate).`,
+  /** Tooltip of a top thread's estimated count. */
   tokensEstimated: "Estimate: includes the thread's tokens from before daily counting began.",
-  tokensSparkTitle: (total) => `Last 30 days: ${total}`,
-  settingsSummary: (on, t, i, limit, claude, codex) =>
+  /** The band's 30-day chart: "Last 30 days: 2.1B". */
+  tokensSparkTitle: (total: string) => `Last 30 days: ${total}`,
+  // Settings section
+  /** `claude` and `codex` are null when their limit is auto. */
+  settingsSummary: (on: boolean, t: number, i: number, limit: string, claude: string | null, codex: string | null) =>
     `Context limit: Claude Code ${claude ?? "auto"}, Codex ${codex ?? "auto"}, otherwise ${limit} tokens. Auto compact: ${
       on ? `on, threshold ${t}% of the limit` : "off"
     }. Limits polled every ${i} min.`,
   settingsHint:
     "Context limit order: thread, provider, the provider's own compact point (Claude Code reports it), global. A thread's limit and auto compact: its context card or the band.",
   notPolledYet: "Limits not polled yet",
-  lastPoll: (ago) => `Last poll: ${ago}`,
+  lastPoll: (ago: string) => `Last poll: ${ago}`,
   refresh: "Refresh now",
   refreshing: "Refreshing…",
+  /** The card's refresh button. */
   refreshLimits: "Refresh limits",
+  /** The card's button that opens the plugin settings. */
   openSettings: "Plugin settings",
+  /** The limits card's style switch: its group name and each segment's name. */
   cardStyleLabel: "Card style",
   cardStyleOption: { rows: "Rows", big: "Big numbers" },
+  /** Under the limits card's actions when its style did not save. */
   cardStyleFailed: "Could not save the card style; it is back as it was.",
-  resetCount: (n) => `${n} ${n === 1 ? "reset" : "resets"}`,
-  resetClosest: (when) => `until ${when}`,
-  resetList: (open) => (open ? "Hide reset credits" : "Show reset credits"),
-  resetItemTitle: (title) => title ?? "Limit reset",
-  resetItemExpires: (when) => (when === null ? "no expiry" : `expires ${when}`),
+  // Codex reset credits (limits card)
+  /** The pill's count: "2 resets". */
+  resetCount: (n: number) => `${n} ${n === 1 ? "reset" : "resets"}`,
+  /** The pill's soonest expiry: "until Dec 13" (the date only, the time when today). */
+  resetClosest: (when: string) => `until ${when}`,
+  /** The pill's label for screen readers, opening or closing the list. */
+  resetList: (open: boolean): string => (open ? "Hide reset credits" : "Show reset credits"),
+  /** One credit in the list: what it resets. */
+  resetItemTitle: (title: string | null) => title ?? "Limit reset",
+  /** One credit in the list: when it expires, or that it does not. */
+  resetItemExpires: (when: string | null) => (when === null ? "no expiry" : `expires ${when}`),
+  /** The button that asks to redeem a credit. */
   resetUse: "Reset",
-  resetConfirm: (n) => `Spend 1 of ${n}? It can't be undone.`,
+  /** The question before redeeming. */
+  resetConfirm: (n: number) => `Spend 1 of ${n}? It can't be undone.`,
   resetConfirmYes: "Spend",
   resetConfirmNo: "Cancel",
   resetting: "Resetting…",
-  resetResult: (r) => {
+  /** The answer of a redeem. */
+  resetResult: (r: CodexResetResult) => {
     if (r.status === "not_installed") return "Codex is not installed on this host.";
     if (r.status === "unsupported") return "This Codex can't redeem reset credits; update Codex.";
     if (r.status === "error") return `Reset failed: ${r.message}`;
@@ -243,22 +347,37 @@ export const en: Strings = {
     if (r.outcome === "alreadyRedeemed") return `The credit was already redeemed.${left}`;
     return `Codex answered: ${r.outcome}.${left}`;
   },
-  pollError: (m) => `Poll error: ${m}`,
+  pollError: (m: string) => `Poll error: ${m}`,
   providerUsageNote: "The built-in «Provider usage» plugin can stay on.",
+  // Preview section: what each display setting shows, live.
   previewHeader: "Header",
   previewSidebar: "Sidebar icon",
   previewBand: "Band above the composer",
   previewFloat: "Floating widget",
   previewCard: "Limits card",
+  /** After a part's name when its setting turns it off. */
   previewOff: "off",
-  pushTitle: (provider, window, percent, left) => left ? `${provider}: ${window} limit, ${percent} left` : `${provider}: ${window} limit at ${percent}`,
-  pushReachedTitle: (provider, window) => `${provider}: ${window} limit reached`,
-  pushOnHosts: (title, hosts) => `${title} on ${hosts}`,
-  pushPaceTitle: (provider, window) => `${provider}: ${window} limit won't last`,
-  pushPaceBody: (runOutIn, beforeReset) => `At this pace it runs out in ${runOutIn}, ${beforeReset} before its reset.`,
-  pushResetTitle: (provider, window) => `${provider}: ${window} limit is back`,
+  /** Push title when a limit window crosses the notify threshold or runs out. */
+  pushTitle: (provider: string, window: string, percent: string, left: boolean) => left ? `${provider}: ${window} limit, ${percent} left` : `${provider}: ${window} limit at ${percent}`,
+  pushReachedTitle: (provider: string, window: string) => `${provider}: ${window} limit reached`,
+  /** A push title with the hosts it is about, when more than one host is known. */
+  pushOnHosts: (title: string, hosts: string) => `${title} on ${hosts}`,
+  pushPaceTitle: (provider: string, window: string) => `${provider}: ${window} limit won't last`,
+  /** The run-out from now and its lead on the reset, both as spans. */
+  pushPaceBody: (runOutIn: string, beforeReset: string) => `At this pace it runs out in ${runOutIn}, ${beforeReset} before its reset.`,
+  pushResetTitle: (provider: string, window: string) => `${provider}: ${window} limit is back`,
   pushResetBody: "The window has reset.",
-  pushBody: (resetIn) => (resetIn === null ? "Usage limit is close." : `The limit ${resetIn}.`),
+  /** Push body: the reset span from formatResetIn, or null when unknown. */
+  pushBody: (resetIn: string | null) => (resetIn === null ? "Usage limit is close." : `The limit ${resetIn}.`),
+};
+
+export type Strings = typeof en & {
+  /**
+   * What limit percents show, from the `percentMode` setting; set by
+   * `useStrings` and the push texts. The bare tables leave it out and show
+   * the share used.
+   */
+  percentMode?: PercentMode;
 };
 
 /** Accusative weekdays: "в среду". */
@@ -543,61 +662,76 @@ function ruPlural(n: number, one: string, few: string, many: string): string {
 
 // bb draws the form in definition order and has no groups or headings, so the
 // first label of each group names it: DISPLAY, LIMITS, CONTEXT.
-export const FORM: Record<Lang, FormStrings> = {
-  en: {
-    language: { label: "DISPLAY · Language", description: "Plugin text language." },
-    percentMode: { label: "Percents",
-      description: "Limits as the share left or used. Colours stay; context and the CLI always show used.",
-      options: { left: "Left", used: "Used" },
-    },
-    headerShow: { label: "Header",
-      description: "Limits at the top right; press for details. Forecast first: a window that runs out leads. All providers: each one's worst window. Phone: a dot and the worst percent.",
-      options: { numbers: "Numbers", bars: "Numbers and bars", forecast: "Forecast first", providers: "All providers", off: "Off" },
-    },
-    sidebarShow: { label: "Sidebar icon",
-      description: "Two rings: 5-hour outside, weekly inside. One ring: the worst window. To remove: More (…) → Customize footer.",
-      options: { rings: "Two rings", ring: "One ring" },
-    },
-    showBand: { label: "Band above the composer", description: "Limits and context over the message field; opens by itself when a limit runs short or context passes 80%.", },
-    showFloat: { label: "Floating widget", description: "A panel at the right edge. Press to fold it into a badge; drag to move." },
-    floatStyle: { label: "Floating widget style",
-      description: "Big numbers: the two percents in large type. Lines: name and both percents per provider.",
-      options: { big: "Big numbers", lines: "Lines" },
-    },
-    cardStyle: { label: "Limits card style",
-      description: "The card from the sidebar icon and the header. Rows: bar, percent, reset. Big numbers: percents only.",
-      options: { rows: "Rows", big: "Big numbers" },
-    },
-    limitNotifyEnabled: { label: "LIMITS · Push notifications", description: "A push when a window reaches the threshold and when it runs out; once per window until its reset.", },
-    limitNotifyPercent: { label: "Push at, % used", description: (min, max) => `${min}–${max}. Counted as used in both percent modes.` },
-    limitNotifyPace: { label: "Push when a window won't last", description: "Earlier, once per window: at the current pace the limit runs out at least 15 min before its reset." },
-    limitNotifyReset: { label: "Push when a limit is back", description: "Once, when a window that ran out resets or a reset credit clears it." },
-    pollIntervalMinutes: { label: "Check every, min", description: (min, max) => `${min}–${max}.` },
-    pollSlowWhenIdle: { label: "Check less when idle", description: "After 30 min with no turn in any thread, every 10 min; the next turn restores the interval. Turn off if you spend these limits outside bb too." },
-    hiddenProviders: { label: "Hidden providers", description: "Ids to hide everywhere, pushes included, e.g. acp-opencode. A thread's own provider stays. Ids: bb usage-forecast status.", },
-    accountPool: { label: "Account Pooler",
-      description: "Limits of bb's account pool. First tab: the card opens on the pool and the band, header, ring and widget show its freest account. After machines: a last tab.",
-      options: { off: "Off", first: "First tab", after: "After machines" },
-    },
-    contextLimitTokens: { label: "CONTEXT · Limit, tokens", description: (min, max) => `Working size for the bar and auto-compact, ${min}–${max}, when no provider limit applies.`, },
-    claudeContextLimit: { label: "Claude Code context limit", description: "0 = where Claude Code compacts itself." },
-    codexContextLimit: { label: "Codex context limit", description: "0 = the limit above. Best: your model_auto_compact_token_limit." },
-    autoCompactEnabled: { label: "Auto-compact", description: "Compact an idle thread at the threshold." },
-    autoCompactThresholdPercent: { label: "Auto-compact at, %", description: (min, max) => `${min}–${max}. Never above the provider's own compaction point.`, },
-    autoCompactTiming: { label: "Auto-compact when",
-      description: "Idle: once the thread stops. Before cache: minutes before Claude Code's prompt cache ends, skipped once it has; a thread you return to keeps it all. Codex: at once.",
-      options: { idle: "Idle", cache: "Before cache" },
-    },
-    summaryClearEnabled: { label: "Summary and clear", description: "For agents that can't compact: summarise, clear, send the summary back. History stays.", },
-    contextSection: "Context & auto compact",
-    statusSection: { label: "Status", description: "Limits polling, providers and recent compacts." },
-    homeTokens: "Tokens",
-    showHomeTokens: { label: "Tokens on the home page", description: "The Tokens widget under the new-thread composer." },
-    apiPrices: { label: "Cost at API prices", description: "An estimate of threads' cost from LiteLLM's public price table, downloaded once a day from GitHub. Off: no download, no costs." },
-    subscriptionPrices: { label: "Subscription prices", description: "USD a month per provider, e.g. claude-code=200, codex=20. A provider not named: its plan's public price, if known. Ids: bb usage-forecast status." },
-    previewSection: { label: "How it looks", description: "Header, sidebar icon, band, floating widget and limits card, live." },
-    footerItem: en.indicatorLabel,
+const FORM_EN = {
+  language: { label: "DISPLAY · Language", description: "Plugin text language." },
+  percentMode: { label: "Percents",
+    description: "Limits as the share left or used. Colours stay; context and the CLI always show used.",
+    options: { left: "Left", used: "Used" } satisfies Record<PercentMode, string>,
   },
+  headerShow: { label: "Header",
+    description: "Limits at the top right; press for details. Forecast first: a window that runs out leads. All providers: each one's worst window. Phone: a dot and the worst percent.",
+    options: { numbers: "Numbers", bars: "Numbers and bars", forecast: "Forecast first", providers: "All providers", off: "Off" } satisfies Record<HeaderShow, string>,
+  },
+  sidebarShow: { label: "Sidebar icon",
+    description: "Two rings: 5-hour outside, weekly inside. One ring: the worst window. To remove: More (…) → Customize footer.",
+    options: { rings: "Two rings", ring: "One ring" } satisfies Record<SidebarShow, string>,
+  },
+  showBand: { label: "Band above the composer", description: "Limits and context over the message field; opens by itself when a limit runs short or context passes 80%.", },
+  showFloat: { label: "Floating widget", description: "A panel at the right edge. Press to fold it into a badge; drag to move." },
+  floatStyle: { label: "Floating widget style",
+    description: "Big numbers: the two percents in large type. Lines: name and both percents per provider.",
+    options: { big: "Big numbers", lines: "Lines" } satisfies Record<FloatStyle, string>,
+  },
+  cardStyle: { label: "Limits card style",
+    description: "The card from the sidebar icon and the header. Rows: bar, percent, reset. Big numbers: percents only.",
+    options: { rows: "Rows", big: "Big numbers" } satisfies Record<CardStyle, string>,
+  },
+  limitNotifyEnabled: { label: "LIMITS · Push notifications", description: "A push when a window reaches the threshold and when it runs out; once per window until its reset.", },
+  limitNotifyPercent: { label: "Push at, % used", description: (min: number, max: number) => `${min}–${max}. Counted as used in both percent modes.` },
+  limitNotifyPace: { label: "Push when a window won't last", description: "Earlier, once per window: at the current pace the limit runs out at least 15 min before its reset." },
+  limitNotifyReset: { label: "Push when a limit is back", description: "Once, when a window that ran out resets or a reset credit clears it." },
+  pollIntervalMinutes: { label: "Check every, min", description: (min: number, max: number) => `${min}–${max}.` },
+  pollSlowWhenIdle: { label: "Check less when idle", description: "After 30 min with no turn in any thread, every 10 min; the next turn restores the interval. Turn off if you spend these limits outside bb too." },
+  hiddenProviders: { label: "Hidden providers", description: "Ids to hide everywhere, pushes included, e.g. acp-opencode. A thread's own provider stays. Ids: bb usage-forecast status.", },
+  accountPool: { label: "Account Pooler",
+    description: "Limits of bb's account pool. First tab: the card opens on the pool and the band, header, ring and widget show its freest account. After machines: a last tab.",
+    options: { off: "Off", first: "First tab", after: "After machines" } satisfies Record<AccountPool, string>,
+  },
+  contextLimitTokens: { label: "CONTEXT · Limit, tokens", description: (min: string, max: string) => `Working size for the bar and auto-compact, ${min}–${max}, when no provider limit applies.`, },
+  claudeContextLimit: { label: "Claude Code context limit", description: "0 = where Claude Code compacts itself." },
+  codexContextLimit: { label: "Codex context limit", description: "0 = the limit above. Best: your model_auto_compact_token_limit." },
+  autoCompactEnabled: { label: "Auto-compact", description: "Compact an idle thread at the threshold." },
+  autoCompactThresholdPercent: { label: "Auto-compact at, %", description: (min: number, max: number) => `${min}–${max}. Never above the provider's own compaction point.`, },
+  autoCompactTiming: { label: "Auto-compact when",
+    description: "Idle: once the thread stops. Before cache: minutes before Claude Code's prompt cache ends, skipped once it has; a thread you return to keeps it all. Codex: at once.",
+    options: { idle: "Idle", cache: "Before cache" } satisfies Record<CompactTiming, string>,
+  },
+  summaryClearEnabled: { label: "Summary and clear", description: "For agents that can't compact: summarise, clear, send the summary back. History stays.", },
+  /** The thread context card's section. */
+  contextSection: "Context & auto compact",
+  /** The settings page sections. */
+  statusSection: { label: "Status", description: "Limits polling, providers and recent compacts." },
+  /** The home page section's heading. */
+  homeTokens: "Tokens",
+  showHomeTokens: { label: "Tokens on the home page", description: "The Tokens widget under the new-thread composer." },
+  apiPrices: { label: "Cost at API prices", description: "An estimate of threads' cost from LiteLLM's public price table, downloaded once a day from GitHub. Off: no download, no costs." },
+  subscriptionPrices: { label: "Subscription prices", description: "USD a month per provider, e.g. claude-code=200, codex=20. A provider not named: its plan's public price, if known. Ids: bb usage-forecast status." },
+  previewSection: { label: "How it looks", description: "Header, sidebar icon, band, floating widget and limits card, live." },
+  /** The sidebar footer item. */
+  footerItem: en.indicatorLabel,
+};
+
+/**
+ * Texts bb draws itself: the settings form and the titles of the app's
+ * registrations. bb takes them once, at load, so the server defines the form
+ * in the language it stored last and reloads the plugin when the setting
+ * changes (server.ts); the app picks its titles from the language this device
+ * saw last (app.tsx).
+ */
+export type FormStrings = typeof FORM_EN;
+
+export const FORM: Record<Lang, FormStrings> = {
+  en: FORM_EN,
   ru: {
     // The setting's English name stays beside it for whoever cannot read the rest.
     language: { label: "ВИД · Язык (Language)", description: "Язык текстов плагина." },
