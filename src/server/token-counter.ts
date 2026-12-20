@@ -259,7 +259,7 @@ export class TokenCounter {
       if (price === null) return;
       const usd = costOf(growth, price);
       if (!(usd > 0)) return;
-      const next = addCost(await this.loadedCosts(), { providerId, threadId, at: growth.at, usd }, new Set(Object.keys(tokens.threads)), this.now());
+      const next = addCost(await this.loadedCosts(), { providerId, threadId, at: growth.at, usd }, tokens.threads, this.now(), MAX_VALUE_BYTES);
       await this.deps.storage.setCostState(next);
       this.costs = next;
     } catch (cause) {

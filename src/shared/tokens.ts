@@ -18,7 +18,7 @@ import { DAY_MS, HOUR_MS } from "./windows";
 /** Hourly buckets and thread entries older than this are dropped. */
 export const TOKEN_RETENTION_MS = 40 * DAY_MS;
 /** Byte bound for each stored token value; the host's limit is 256 KB. */
-const TOKEN_VALUE_BYTES = 200 * 1024;
+export const TOKEN_VALUE_BYTES = 200 * 1024;
 
 /** `work` leaves cache reads out; `all` is the provider's `totalTokens`. */
 export interface TokenPair {
@@ -273,7 +273,7 @@ export function applyEvents(state: TokenState, thread: ThreadRef, events: readon
   return { state: trimTokenState(next, now, maxBytes), counted, growth };
 }
 
-const byteLength = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+export const byteLength = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 
 /**
  * R6: moves hours older than the retention into days, drops threads older

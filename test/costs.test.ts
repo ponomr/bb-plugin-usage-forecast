@@ -30,15 +30,54 @@ describe("prices", () => {
 });
 
 describe("ledger", () => {
+  const live = { updatedAt: 0 };
+  const sized = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+
+  it("fits the byte bound: folds old hours into days first, keeping the totals", () => {
+    let state = emptyCostState();
+    const hours = 30 * 24;
+    for (let i = 0; i < hours; i++) state = addCost(state, { providerId: "codex", threadId: "a", at: NOW - i * HOUR_MS, usd: 0.1234567 }, { a: live }, NOW, 3_000);
+    expect(sized(state)).toBeLessThanOrEqual(3_000);
+    expect(state.days.codex?.length).toBeGreaterThan(0);
+    expect(state.hours.codex!.filter(([hour]) => hour >= NOW - 2 * DAY_MS)).toHaveLength(49);
+    const total = [...state.hours.codex!, ...(state.days.codex ?? [])].reduce((sum, [, usd]) => sum + usd, 0);
+    expect(total).toBeCloseTo(hours * 0.1234567);
+    expect(state.threads.a).toBeCloseTo(hours * 0.1234567);
+  });
+
+  it("then drops the least recently updated threads' costs, then the oldest days and moves since past them", () => {
+    const threads: Record<string, { updatedAt: number }> = {};
+    let state = emptyCostState();
+    for (let i = 0; i < 200; i++) {
+      const id = `thr_${String(i).padStart(10, "0")}`;
+      threads[id] = { updatedAt: i };
+      state = addCost(state, { providerId: "codex", threadId: id, at: NOW, usd: 1 }, threads, NOW, 3_000);
+    }
+    expect(sized(state)).toBeLessThanOrEqual(3_000);
+    const kept = Object.keys(state.threads);
+    expect(kept.length).toBeLessThan(200);
+    expect(kept).toContain("thr_0000000199");
+    expect(kept).not.toContain("thr_0000000000");
+    expect(state.hours.codex).toEqual([[Math.floor(NOW / HOUR_MS) * HOUR_MS, 200]]);
+
+    const days = Array.from({ length: 300 }, (_, i): [number, number] => [DAY - i * DAY_MS, 1]).reverse();
+    const cut = addCost({ since: DAY - 400 * DAY_MS, hours: {}, days: { codex: days }, threads: {} }, { providerId: "codex", threadId: "x", at: NOW, usd: 1 }, { x: live }, NOW, 2_000);
+    expect(sized(cut)).toBeLessThanOrEqual(2_000);
+    expect(cut.threads).toEqual({});
+    const first = cut.days.codex![0]![0];
+    expect(cut.since).toBe(first);
+    expect(cut.days.codex!.at(-1)).toEqual([DAY, 1]);
+  });
+
   it("books by provider hour and thread, keeps only live threads, folds old hours into days and remembers since", () => {
-    let state = addCost(emptyCostState(), { providerId: "codex", threadId: "a", at: DAY + 2 * HOUR_MS + 5, usd: 1 }, new Set(["a"]), NOW);
-    state = addCost(state, { providerId: "codex", threadId: "a", at: DAY + 2 * HOUR_MS + 50, usd: 0.5 }, new Set(["a"]), NOW);
-    state = addCost(state, { providerId: "claude-code", threadId: "b", at: DAY + 3 * HOUR_MS, usd: 2 }, new Set(["b"]), NOW + 1);
+    let state = addCost(emptyCostState(), { providerId: "codex", threadId: "a", at: DAY + 2 * HOUR_MS + 5, usd: 1 }, { a: live }, NOW);
+    state = addCost(state, { providerId: "codex", threadId: "a", at: DAY + 2 * HOUR_MS + 50, usd: 0.5 }, { a: live }, NOW);
+    state = addCost(state, { providerId: "claude-code", threadId: "b", at: DAY + 3 * HOUR_MS, usd: 2 }, { b: live }, NOW + 1);
     expect(state.since).toBe(NOW);
     expect(state.hours).toEqual({ codex: [[DAY + 2 * HOUR_MS, 1.5]], "claude-code": [[DAY + 3 * HOUR_MS, 2]] });
     expect(state.threads).toEqual({ b: 2 });
     const later = DAY + 2 * HOUR_MS + TOKEN_RETENTION_MS + HOUR_MS;
-    const folded = addCost(state, { providerId: "codex", threadId: "c", at: later, usd: 1 }, new Set(["b", "c"]), later);
+    const folded = addCost(state, { providerId: "codex", threadId: "c", at: later, usd: 1 }, { b: live, c: live }, later);
     expect(folded.days.codex).toEqual([[DAY, 1.5]]);
     expect(folded.hours.codex).toEqual([[Math.floor(later / HOUR_MS) * HOUR_MS, 1]]);
   });
