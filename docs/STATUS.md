@@ -6,7 +6,7 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Installed
 
-- 0.4.58 is installed on the owner's server host from the git source `^0.4.0`
+- 0.4.59 is installed on the owner's server host from the git source `^0.4.0`
   (checked 2026-12-20 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-19): auto-compact off globally (`autoCompactTiming`
   idle), `summaryClearEnabled` on, `codexContextLimitTokens = 250000`, limit
@@ -26,6 +26,11 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Checked live
 
+- 2026-12-20, 0.4.59: after `bb plugin update` the plugin runs (`loaded
+  version 0.4.59`, no error after it) and `status` answers. The cost
+  ledger's size bound is unchecked live: the stored value is 1.7 KB, far
+  below the 200 KB at which it starts cutting, and no cost was booked under
+  0.4.59 before this note.
 - 2026-12-20, 0.4.58 (a refactor with no intended change in behaviour): after
   `bb plugin update` the plugin runs, the log shows `loaded version 0.4.58`
   and no error after it, and `bb usage-forecast status` and `tokens` answer.
