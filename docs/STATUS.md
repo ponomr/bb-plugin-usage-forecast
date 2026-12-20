@@ -6,26 +6,35 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Installed
 
-- 0.4.54 is installed on the owner's server host from the git source `^0.4.0`
-  (checked 2026-12-19 with `bb plugin list`; settings kept, only new keys
+- 0.4.56 is installed on the owner's server host from the git source `^0.4.0`
+  (checked 2026-12-20 with `bb plugin list`; settings kept, only new keys
   added). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-19): auto-compact off globally (`autoCompactTiming`
   idle), `summaryClearEnabled` on, `codexContextLimitTokens = 250000`, limit
   push on at 90 % with the pace and reset pushes, `pollSlowWhenIdle` on,
-  `apiPrices` on, `subscriptionPrices` empty (the payback line uses the plans' list prices:
-  Claude Max $100, Codex Plus $20),
-  `accountPool = after` while the `account-pool` plugin is disabled (one log
-  warning per load).
+  `apiPrices` on, `subscriptionPrices` empty (the payback line falls back to
+  the plans' public prices in `src/shared/plan-prices.ts`, see «Checked
+  live»), `accountPool = after` while the `account-pool` plugin is disabled
+  (one log warning per load).
 - Marketplace entry follows the git source with the range `^0.4.0`, so a
   compatible release arrives without a new request. The marketplace
   description is a copy of `PLUGIN_OVERVIEW.md` and is updated by a separate
   request to get-bb/marketplace (earlier #973, #977, #1080, #1147 merged).
   The open request is get-bb/marketplace#1153 (opened 2026-12-16, updated
   2026-12-19 to the 0.4.53 description; band screenshots from 0.4.45),
-  waiting for merge.
+  waiting for merge. 0.4.54-0.4.56 did not change `PLUGIN_OVERVIEW.md`, so
+  that copy is still current (checked 2026-12-20).
 
 ## Checked live
 
+- 2026-12-20, 0.4.56 (plan prices since 0.4.54): the stored limits
+  (`bb usage-forecast status --json`) run through `subscriptionPrices` give
+  Claude Code $200 and Codex no price. Clovis reports Codex «Plus» and
+  Claude Code «Max»; Sky Blue M4 reports Claude Code «Max» in a separate
+  account group and Codex «K12», which `plan-prices.ts` does not know, so
+  Codex gets no plan price. The Mac's polls were failing at the time, and its
+  plans come from its last stored snapshot. Follow-up: UF-32. The rendered
+  line («of Max $100/mo») is unchecked in a browser.
 - 2026-12-19, 0.4.52: publisher discovery runs without errors in the log;
   bb's own `provider-*` publishers were checked to mirror `usageLimits`. No
   third-party source (`kimi-usage`, `gemini-quota`) is installed, so their
