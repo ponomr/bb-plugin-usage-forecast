@@ -33,8 +33,8 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
   Claude Code «Max»; Sky Blue M4 reports Claude Code «Max» in a separate
   account group and Codex «K12», which `plan-prices.ts` does not know, so
   Codex gets no plan price. The Mac's polls were failing at the time, and its
-  plans come from its last stored snapshot. Follow-up: UF-32. The rendered
-  line («of Max $100/mo») is unchecked in a browser.
+  plans come from its last stored snapshot. Follow-up: UF-32. The payback
+  line as rendered is unchecked in a browser.
 - 2026-12-19, 0.4.52: publisher discovery runs without errors in the log;
   bb's own `provider-*` publishers were checked to mirror `usageLimits`. No
   third-party source (`kimi-usage`, `gemini-quota`) is installed, so their
