@@ -6,7 +6,7 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Installed
 
-- 0.4.59 is installed on the owner's server host from the git source `^0.4.0`
+- 0.4.60 is installed on the owner's server host from the git source `^0.4.0`
   (checked 2026-12-20 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-19): auto-compact off globally (`autoCompactTiming`
   idle), `summaryClearEnabled` on, `codexContextLimitTokens = 250000`, limit
@@ -15,14 +15,14 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
   the plans' public prices in `src/shared/plan-prices.ts`, see «Checked
   live»), `accountPool = after` while the `account-pool` plugin is disabled
   (one log warning per load).
-- Marketplace entry follows the git source with the range `^0.4.0`, so a
-  compatible release arrives without a new request. The marketplace
-  description is a copy of `PLUGIN_OVERVIEW.md` and is updated by a separate
-  request to get-bb/marketplace (earlier #973, #977, #1080, #1147 merged).
-  The open request is get-bb/marketplace#1153 (opened 2026-12-16, updated
-  2026-12-19 to the 0.4.53 description; band screenshots from 0.4.45),
-  waiting for merge. 0.4.54-0.4.56 did not change `PLUGIN_OVERVIEW.md`, so
-  that copy is still current (checked 2026-12-20).
+- The BB marketplace lists the plugin self-published since 0.4.60 (crawl of
+  2026-12-20 17:42 UTC: `listed`, version 0.4.60, `replaces: legacy`, no
+  warnings). The live catalog (`https://getbb.app/marketplace/v2/marketplace.json`)
+  has the `bb.description`, the 10 `keywords` tags, the category and the six
+  `bbMarketplace` screenshots (each matched to its file by hash), the range
+  `>=0.3.0` and the author shown as `ponomr`. A host's own catalog cache
+  showed the old entry an hour later. get-bb/marketplace#1153 was closed as
+  superseded. Installed hosts keep their git source `^0.4.0`.
 
 ## Checked live
 
