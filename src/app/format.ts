@@ -129,15 +129,44 @@ function withModel(name: string, label: string, model: string | null): string {
   return showsModelTag(label, model) ? `${name} [${model}]` : name;
 }
 
-/** "Current session" → "5 Hour"; the model tag, when any, goes in brackets. */
-export function windowLabel(s: Strings, label: string, model: string | null = null): string {
-  return withModel(Object.hasOwn(s.fullWindow, label) ? s.fullWindow[label]! : label, label, model);
+/**
+ * The standard window a label outside the table names by its span, such as
+ * Antigravity's "Gemini Models: Five Hour Limit" → "Current session".
+ */
+function spanOf(label: string): "Current session" | "Weekly limit" | null {
+  if (/\b(five[- ]hour|5[- ]?hours?|5h)\b/i.test(label)) return "Current session";
+  if (/\bweekly\b/i.test(label)) return "Weekly limit";
+  return null;
 }
 
-/** The collapsed row's label: "Current session" → "5H"; a label with no short form, such as "Fable", → its first letter. */
+/** A grouped window's group in one word: its model tag's first word, else the label's part before ":". */
+function groupOf(label: string, model: string | null): string | null {
+  const source = model !== null && model !== "" ? model : label.includes(":") ? label.slice(0, label.indexOf(":")) : "";
+  const word = source.trim().split(/\s+/)[0] ?? "";
+  return word === "" ? null : word;
+}
+
+/** A label outside the table that names a span: "<group> <span>" in the table's words, or null. */
+function spanLabel(table: Readonly<Record<string, string>>, label: string, model: string | null): string | null {
+  const span = spanOf(label);
+  if (span === null || !Object.hasOwn(table, span)) return null;
+  const group = groupOf(label, model);
+  return group === null ? table[span]! : `${group} ${table[span]!}`;
+}
+
+/** "Current session" → "5 Hour"; the model tag, when any, goes in brackets. */
+export function windowLabel(s: Strings, label: string, model: string | null = null): string {
+  if (Object.hasOwn(s.fullWindow, label)) return withModel(s.fullWindow[label]!, label, model);
+  return spanLabel(s.fullWindow, label, model) ?? withModel(label, label, model);
+}
+
+/**
+ * The collapsed row's label: "Current session" → "5H"; Antigravity's "Gemini Models: Five Hour Limit"
+ * [Gemini] → "Gemini 5H"; a label with no short form, such as "Fable", → its first letter.
+ */
 export function shortWindowLabel(s: Strings, label: string, model: string | null = null): string {
-  const short = Object.hasOwn(s.shortWindow, label) ? s.shortWindow[label]! : (Array.from(label)[0] ?? "").toUpperCase();
-  return withModel(short, label, model);
+  if (Object.hasOwn(s.shortWindow, label)) return withModel(s.shortWindow[label]!, label, model);
+  return spanLabel(s.shortWindow, label, model) ?? withModel((Array.from(label)[0] ?? "").toUpperCase(), label, model);
 }
 
 /** True while limit indicators show the share left (the `percentMode` setting). */

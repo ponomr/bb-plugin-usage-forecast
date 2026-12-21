@@ -13,7 +13,7 @@ import { cn } from "../../lib/utils";
 /** Hidden in a band narrower than 36rem. */
 const NARROW_HIDDEN = "hidden shrink-0 @xl:inline";
 /** A collapsed-row item: its content plus an equal share of the free space, so the bars grow alike. */
-const ITEM_CLASS = "flex min-w-0 flex-auto items-center gap-1.5";
+const ITEM_CLASS = "flex min-w-0 flex-auto items-center gap-1.5 overflow-hidden";
 /** A collapsed-row bar: fills its item, hidden in a band narrower than 24rem. */
 const BAR_FIT = "hidden min-w-3 flex-1 @sm:flex";
 
@@ -67,7 +67,7 @@ export function CollapsedRow({ provider, state, now }: { provider: ProviderLimit
             data-window={w.label}
             title={windowLabel(s, w.label, w.model)}
           >
-            <span className="shrink-0 font-semibold">{shortWindowLabel(s, w.label, w.model)}</span>
+            <span className="min-w-0 truncate font-semibold">{shortWindowLabel(s, w.label, w.model)}</span>
             {w.resetsAt === null ? null : <ResetTime resetsAt={w.resetsAt} now={now} />}
             <WindowBar view={v} className={BAR_FIT} />
             <WindowPercent view={v} className="shrink-0 font-medium tabular-nums" />
