@@ -282,8 +282,9 @@ export const en = {
   tokensProjectsError: "Could not read the projects.",
   /** The top-threads list's button: open shows all ten, `more` is how many it adds. */
   tokensThreadsToggle: (open: boolean, more: number) => (open ? "Show fewer" : `Show ${more} more`),
-  /** The home widget's fold button; `open` is the widget unfolded. */
-  tokensWidgetToggle: (open: boolean): string => (open ? "Collapse" : "Expand"),
+  /** The home widget's view icons: the group's label, then each icon's name. */
+  tokensViewLabel: "View",
+  tokensView: { folded: "Totals only", medium: "Totals and daily heatmap", full: "Everything" },
   /** A thread without a title. */
   tokensUntitled: "Untitled thread",
   /** Why a period's thread list may miss tokens: per-thread days are counted from this date. */
@@ -573,7 +574,8 @@ export const ru: Strings = {
   tokensProjectThreadsTitle: (n) => `${n} ${ruPlural(n, "тред", "треда", "тредов")}`,
   tokensProjectsError: "Не удалось прочитать проекты.",
   tokensThreadsToggle: (open, more) => (open ? "Скрыть" : `Ещё ${more}`),
-  tokensWidgetToggle: (open) => (open ? "Свернуть" : "Развернуть"),
+  tokensViewLabel: "Вид",
+  tokensView: { folded: "Только итоги", medium: "Итоги и сетка по дням", full: "Всё" },
   tokensUntitled: "Тред без названия",
   tokensThreadsFrom: (date) => `Треды считаются по дням с ${date}; до этого тред засчитан целиком, если его последний ход попал в период (≈ — оценка).`,
   tokensEstimated: "Оценка: включает токены треда до начала подсчёта по дням.",

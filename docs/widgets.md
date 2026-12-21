@@ -33,10 +33,10 @@ The plugin's section of the thread context card.
 
 ![The thread context card section with the context breakdown and the Compact button](screenshots/context-card.png)
 
-The Tokens section on the home page: the period switch, the daily heatmap
+The Tokens section on the home page: the period switch, the three view icons, the daily heatmap
 coloured by agent, the per-agent table with cache share and plan, the weekly
 limit in tokens, and the top spenders with a switch between threads and
-projects. Thread titles here are placeholders.
+projects. The numbers and thread titles here are made up.
 
 ![The home page Tokens section with the daily heatmap, the per-agent table and the top spenders](screenshots/tokens.png)
 

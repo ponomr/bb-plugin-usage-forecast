@@ -255,8 +255,8 @@ right edge and the two rings in the sidebar footer.
 - **Tokens view.** A widget on the home page under the new-thread composer
   shows the tokens of BB threads in the style of a spend card:
   a period switch (All, 30d, 7d, Today), the total with input, output and
-  the cached share, a 26-week heatmap of days coloured by the busiest
-  provider, and a table per provider with its plan. Each provider has a
+  the cached share, a heatmap of the last year's days (52 weeks across the
+  card, fewer on a phone) coloured by the busiest provider, and a table per provider with its plan. Each provider has a
   fixed colour: brand colours for the common agents (Claude Code, Codex,
   Gemini, Cursor, Copilot, Qwen and others), bb's own icon colour where it
   has one, and a steady colour from a fallback palette for the rest. Hours
@@ -318,8 +318,9 @@ right edge and the two rings in the sidebar footer.
 
   Monthly billing; yearly plans cost less, team seats are not covered. A
   name that fits several prices («Pro» at ChatGPT, «Ultra» at Google) gives
-  none; set it in the setting. The line names the plan, «of Max $100/mo». «Collapse» at the top right folds the
-  widget to the period switch and the total; the browser remembers it. The
+  none; set it in the setting. The line names the plan, «of Max $100/mo». Three icons at the
+  top right pick the view, remembered by the browser: the totals only, the
+  totals with the payback and the heatmap, or everything. The
   setting «Tokens on the home page» turns the home widget off.
 - **Live context.** The server listens to the thread's context events
   (usage updated, compacted, cleared) and refreshes the open band at once;
