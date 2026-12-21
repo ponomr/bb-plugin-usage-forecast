@@ -28,8 +28,8 @@ interface AccountGroup {
 /**
  * The provider accounts of `hosts`, in order of first appearance. Hosts whose
  * answers share the account (`sharedWith`, joined transitively) form one
- * group. A link counts from either side: a host that went offline keeps its
- * `sharedWith`, while the hosts still answering have dropped theirs.
+ * group. A link counts from either side: the poller stores both, but a failed
+ * write can leave one.
  */
 export function accountGroups(
   hosts: readonly { hostId: string | null; providers: readonly Pick<ProviderLimits, "providerId" | "sharedWith">[] }[],

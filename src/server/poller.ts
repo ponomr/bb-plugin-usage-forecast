@@ -21,7 +21,7 @@ import type { HostLimits, LimitsSnapshot } from "../shared/contract";
 import { RECENT_COMPACTIONS } from "../shared/contract";
 import { cleanMessage } from "./messages";
 import { EMPTY_LATEST, scopeOf, type HostEntry, type HostIndex, type HostScope, type Storage, type StoredLatest, type StoredProvider } from "./storage";
-import { accountKeys, applyAnswer, groupAccounts, type Fetched } from "./provider-data";
+import { accountKeys, applyAnswer, groupAccounts, rememberAccounts, type Fetched, type KnownAccounts } from "./provider-data";
 
 export { applyAnswer };
 
@@ -145,6 +145,8 @@ const named = (label: string | null, text: string) => (label === null ? text : `
 export class Poller {
   /** By host id; LEGACY_KEY while the hosts are unknown. */
   private readonly backoff = new Map<string, Backoff>();
+  /** Each host's accounts as last answered, to link hosts polled at different times. Never stored or logged. */
+  private readonly accounts: KnownAccounts = new Map();
   private inFlight: Promise<RunResult> | null = null;
   /** The last text written to the log by `tick`, so a pause is logged once. */
   private warned: string | null = null;
@@ -316,6 +318,7 @@ export class Poller {
     const connected = (h: HostInfo) => h.status === "connected" && h.lifecycle.phase === "active";
     const liveIds = new Set(live.map((h) => h.id));
     for (const key of [...this.backoff.keys()]) if (!liveIds.has(key)) this.backoff.delete(key);
+    for (const id of [...this.accounts.keys()]) if (!liveIds.has(id)) this.accounts.delete(id);
     const healthy = () => live.some((h) => connected(h) && this.backoff.get(h.id)?.failures === 0);
 
     const targets = live.filter((h) => connected(h) && (only === undefined ? this.due(h.id, interval, now) : h.id === only));
@@ -338,7 +341,8 @@ export class Poller {
         fetched.set(h.id, await this.fetch({ key: h.id, hostId: h.id, scope: scopeOf(h.id, owner), label: label(h) }, now));
       }),
     );
-    if (several) groupAccounts(fetched);
+    rememberAccounts(this.accounts, fetched);
+    if (fetched.size > 0) await this.link(live, fetched, owner);
     for (const h of targets) await this.save(fetched.get(h.id)!, scopeOf(h.id, owner), now);
 
     const entries: HostEntry[] = live.map((h) => {
@@ -405,6 +409,31 @@ export class Poller {
       paused,
       healthy: healthy(),
     };
+  }
+
+  /**
+   * Links the hosts sharing an account. The records of hosts not polled now
+   * are rewritten when their links changed: `accountGroups` reads a link from
+   * either side, so one left behind would join two accounts.
+   */
+  private async link(live: readonly HostInfo[], fetched: ReadonlyMap<string, Fetched>, owner: string): Promise<void> {
+    const { storage } = this.deps;
+    const records = new Map<string, StoredLatest>();
+    for (const { id } of live) {
+      try {
+        records.set(id, fetched.get(id)?.latest ?? (await storage.latest(scopeOf(id, owner))));
+      } catch {
+        // Unreadable now: the next poll links it.
+      }
+    }
+    for (const id of groupAccounts(records, this.accounts)) {
+      if (fetched.has(id)) continue;
+      try {
+        await storage.setLatest(records.get(id)!, scopeOf(id, owner));
+      } catch {
+        // The next poll finds the same difference and writes it again.
+      }
+    }
   }
 
   /** Reads the host's previous record and asks bb. Never throws; writes only closed windows. */

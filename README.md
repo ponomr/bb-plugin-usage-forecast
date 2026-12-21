@@ -256,7 +256,8 @@ right edge and the two rings in the sidebar footer.
   shows the tokens of BB threads in the style of a spend card:
   a period switch (All, 30d, 7d, Today), the total with input, output and
   the cached share, a heatmap of the last year's days (52 weeks across the
-  card, fewer on a phone) coloured by the busiest provider, and a table per provider with its plan. Each provider has a
+  card, fewer on a phone) coloured by the busiest provider, with the pointed
+  day's tokens in and out and its cost above it, and a table per provider with its plan. Each provider has a
   fixed colour: brand colours for the common agents (Claude Code, Codex,
   Gemini, Cursor, Copilot, Qwen and others), bb's own icon colour where it
   has one, and a steady colour from a fallback palette for the rest. Hours

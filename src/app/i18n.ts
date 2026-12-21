@@ -229,8 +229,8 @@ export const en = {
   /** "since 12 Nov": the earliest data. */
   tokensSince: (date: string) => `since ${date}`,
   tokensDaily: "Daily",
-  /** A heatmap day: "14 Dec · 212M · Claude Code 98%"; `top` null on an empty day. */
-  tokensDay: (date: string, total: string | null, top: string | null) => [date, total ?? "no tokens", top].filter((p) => p !== null).join(" · "),
+  /** A heatmap day without tokens: "14 Dec · no tokens". */
+  tokensDayEmpty: "no tokens",
   tokensNoDayData: "no data",
   tokensColumns: { agent: "Agent", cache: "Cache", plan: "Plan" },
   tokensNoData: "No token data yet.",
@@ -539,7 +539,7 @@ export const ru: Strings = {
   tokensOutFrom: (date) => `Вход и выход считаются с ${date}.`,
   tokensSince: (date) => `с ${date}`,
   tokensDaily: "По дням",
-  tokensDay: (date, total, top) => [date, total ?? "нет токенов", top].filter((p) => p !== null).join(" · "),
+  tokensDayEmpty: "нет токенов",
   tokensNoDayData: "нет данных",
   tokensColumns: { agent: "Агент", cache: "Кэш", plan: "План" },
   tokensNoData: "Данных о токенах пока нет.",

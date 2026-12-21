@@ -96,6 +96,21 @@ describe("tokensModel", () => {
     expect(m.cells.at(-2)).toMatchObject({ all: 0, level: 0, noData: false });
     expect(m.legend).toEqual(["claude-code"]);
   });
+
+  it("a day's output and cost only when the whole day was counted, hidden providers left out", () => {
+    const n = bounds.length - 1;
+    const sums = (today: number) => Array.from({ length: n }, (_, i) => (i === n - 1 ? today : i === n - 2 ? 1 : 0));
+    const costs = [{ providerId: "claude-code", sums: sums(3), before: 0 }, { providerId: "codex", sums: sums(2), before: 0 }];
+    const last = (over: Partial<TokenDays>, hidden: string[] = []) => tokensModel(data(over), bounds, "d30", undefined, hidden).cells.at(-1)!;
+    const outs = data().providers.map((p) => p.days.at(-1)![2]);
+    expect(last({ outSince: 0, costs, costSince: 0 })).toMatchObject({ out: outs[0]! + outs[1]!, usd: 5 });
+    expect(last({ outSince: 0, costs, costSince: 0 }, ["codex"])).toMatchObject({ out: outs[0], usd: 3 });
+    // Counting began during the day: a part of it would read as the whole.
+    expect(last({ outSince: bounds.at(-2)! + 1, costs, costSince: bounds.at(-2)! + 1 })).toMatchObject({ out: null, usd: null });
+    expect(last({ outSince: null, costSince: null })).toMatchObject({ out: null, usd: null });
+    // Prices are on, but the day's models have none.
+    expect(last({ costs: [], costSince: 0 }).usd).toBeNull();
+  });
 });
 
 describe("weekly limit: tokens per percent", () => {

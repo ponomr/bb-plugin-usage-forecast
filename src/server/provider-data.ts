@@ -40,7 +40,7 @@ function parseResetsAt(value: string | null | undefined): number | null {
 
 /**
  * Each provider's `accountKey`, read from the raw answer for grouping only.
- * The result never leaves the poll that read it.
+ * The result stays in the poller's memory (`rememberAccounts`).
  */
 export function accountKeys(answer: unknown): Map<string, string> {
   const out = new Map<string, string>();
@@ -188,34 +188,53 @@ async function ok(
     measuredAt: now,
     windows,
     open,
+    // The poller's groupAccounts drops or updates it.
+    ...(before?.sharedWith ? { sharedWith: before.sharedWith } : {}),
   };
 }
 
+/** Per host id, the `accountKey` of each provider as the host last answered. Kept in memory only. */
+export type KnownAccounts = Map<string, ReadonlyMap<string, string>>;
+
 /**
- * Sets `sharedWith` on the providers of the hosts that answered: the other
- * answering hosts with the same `accountKey` for that provider. A provider
- * without a key is never grouped, except that one answering `error` keeps the
- * link it had: its host's read failed, the account did not change, and
- * `accountGroups` joins a link from either side.
+ * Takes the answering hosts' accounts into `known`. A provider answering
+ * `error` keeps its earlier key: the read failed, the account did not change.
  */
-export function groupAccounts(fetched: ReadonlyMap<string, Fetched>): void {
-  const byAccount = new Map<string, string[]>();
+export function rememberAccounts(known: KnownAccounts, fetched: ReadonlyMap<string, Fetched>): void {
   for (const [hostId, f] of fetched) {
     if (!f.answered) continue;
-    for (const [providerId, account] of f.accounts) {
-      const key = JSON.stringify([providerId, account]);
-      byAccount.set(key, [...(byAccount.get(key) ?? []), hostId]);
+    const next = new Map(f.accounts);
+    for (const { providerId, status } of f.latest.providers) {
+      const before = known.get(hostId)?.get(providerId);
+      if (status === "error" && before !== undefined && !next.has(providerId)) next.set(providerId, before);
     }
+    known.set(hostId, next);
   }
-  for (const [hostId, f] of fetched) {
-    if (!f.answered) continue;
-    for (const provider of f.latest.providers) {
-      const account = f.accounts.get(provider.providerId);
+}
+
+/**
+ * Sets `sharedWith` in the hosts' records: the other hosts whose last known
+ * `accountKey` for that provider is the same, polled now or before, so a poll
+ * of one host keeps the link (UF-39). Returns the hosts whose links changed. A
+ * provider without a key is never grouped, except that a stored link stays
+ * while nothing tells the account: either host has not answered since the
+ * plugin started, or the read failed with no key known.
+ */
+export function groupAccounts(records: ReadonlyMap<string, StoredLatest>, known: KnownAccounts): Set<string> {
+  const changed = new Set<string>();
+  for (const [hostId, { providers }] of records) {
+    const accounts = known.get(hostId);
+    if (accounts === undefined) continue;
+    for (const provider of providers) {
+      const account = accounts.get(provider.providerId);
       if (account === undefined && provider.status === "error") continue;
-      const group = account === undefined ? [] : (byAccount.get(JSON.stringify([provider.providerId, account])) ?? []);
-      const others = group.filter((id) => id !== hostId).sort();
+      const before = provider.sharedWith ?? [];
+      const same = (id: string) => (known.has(id) ? known.get(id)!.get(provider.providerId) === account : before.includes(id));
+      const others = account === undefined ? [] : [...records.keys()].filter((id) => id !== hostId && same(id)).sort();
+      if (others.join("\n") !== before.join("\n")) changed.add(hostId);
       if (others.length > 0) provider.sharedWith = others;
       else delete provider.sharedWith;
     }
   }
+  return changed;
 }
