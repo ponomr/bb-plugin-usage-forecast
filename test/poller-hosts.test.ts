@@ -149,11 +149,87 @@ describe("poll every host", () => {
     await t.poller.poll();
     const stored = (await t.storage.latest(MAC)).providers[0]!;
     expect(stored).toMatchObject({ status: "error", planLabel: "Max", sharedWith: [SERVER] });
-    expect((await t.storage.latest(null)).providers[0]).not.toHaveProperty("sharedWith");
+    expect((await t.storage.latest(null)).providers[0]!.sharedWith).toEqual([MAC]);
     const snapshot = toSnapshot(await readHosts(t.storage), [], t.clock.now());
     expect(accountGroups(snapshot.hosts).filter((g) => g.providerId === "claude-code")).toEqual([{ providerId: "claude-code", members: [0, 1] }]);
 
     mac = () => ({ "claude-code": { status: "unauthenticated" } });
+    t.clock.advance(5 * MIN);
+    await t.poller.poll();
+    expect((await t.storage.latest(MAC)).providers[0]).not.toHaveProperty("sharedWith");
+  });
+
+  it("polls of one host at a time keep the link, and a switch to another account drops it (UF-39)", async () => {
+    let macAccount = "acct-a";
+    const t = setup({ hosts: twoHosts, answers: { [SERVER]: () => codex("acct-a", 1, 2), [MAC]: () => codex(macAccount, 1, 2) } });
+    const links = async () => [(await t.storage.latest(null)).providers[0]!.sharedWith, (await t.storage.latest(MAC)).providers[0]!.sharedWith];
+    const pollOneByOne = async () => {
+      for (const id of [SERVER, MAC, SERVER]) {
+        t.clock.advance(AFTER_TURN_MIN_GAP_MS);
+        expect(await t.poller.pollHost(id)).toBe(true);
+      }
+    };
+    await t.poller.poll();
+    expect(await links()).toEqual([[MAC], [SERVER]]);
+    await pollOneByOne();
+    expect(await links()).toEqual([[MAC], [SERVER]]);
+    expect(await dump(t.kv)).not.toContain("acct-a");
+
+    // One poll of the host that changed is enough for both sides.
+    const pollMac = async (account: string) => {
+      macAccount = account;
+      t.clock.advance(AFTER_TURN_MIN_GAP_MS);
+      expect(await t.poller.pollHost(MAC)).toBe(true);
+    };
+    const before = await t.storage.latest(null);
+    await pollMac("acct-b");
+    expect(await links()).toEqual([undefined, undefined]);
+    const { sharedWith: _link, ...rest } = before.providers[0]!;
+    expect(await t.storage.latest(null)).toEqual({ ...before, providers: [rest] });
+    await pollMac("acct-a");
+    expect(await links()).toEqual([[MAC], [SERVER]]);
+
+    // A host that left bb is linked to nobody.
+    t.setHosts([twoHosts[0]!, hostInfo("host_new", "new", "disconnected")]);
+    t.clock.advance(AFTER_TURN_MIN_GAP_MS);
+    await t.poller.pollHost(SERVER);
+    expect((await t.storage.latest(null)).providers[0]).not.toHaveProperty("sharedWith");
+  });
+
+  it("after a reload the account stays one while the hosts are polled one at a time (UF-39)", async () => {
+    const answers = { [SERVER]: () => codex("acct-a", 1, 2), [MAC]: () => codex("acct-a", 1, 2) };
+    for (const order of [[SERVER, MAC], [MAC, SERVER]]) {
+      const first = setup({ hosts: twoHosts, answers });
+      await first.poller.poll();
+      const t = setup({ hosts: twoHosts, answers }, first.kv);
+      for (const id of order) {
+        expect(await t.poller.pollHost(id)).toBe(true);
+        expect((await t.storage.latest(null)).providers[0]!.sharedWith).toEqual([MAC]);
+        expect((await t.storage.latest(MAC)).providers[0]!.sharedWith).toEqual([SERVER]);
+        const { hosts } = toSnapshot(await readHosts(t.storage), [], NOW);
+        expect(accountGroups(hosts)).toEqual([{ providerId: "codex", members: [0, 1] }]);
+      }
+    }
+  });
+
+  it("the last host left is linked to nobody", async () => {
+    const t = setup({ hosts: twoHosts, answers: { [SERVER]: () => codex("acct-a", 1, 2), [MAC]: () => codex("acct-a", 1, 2) } });
+    await t.poller.poll();
+    t.setHosts([twoHosts[0]!]);
+    t.clock.advance(5 * MIN);
+    await t.poller.poll();
+    expect((await t.storage.latest(null)).providers[0]).not.toHaveProperty("sharedWith");
+  });
+
+  it("an offline host is unlinked when the other one switches accounts", async () => {
+    let account = "acct-a";
+    const t = setup({ hosts: twoHosts, answers: { [SERVER]: () => codex(account, 1, 2), [MAC]: () => codex("acct-a", 1, 2) } });
+    await t.poller.poll();
+    t.setHosts([twoHosts[0]!, hostInfo(MAC, "MacBook", "disconnected")]);
+    t.clock.advance(5 * MIN);
+    await t.poller.poll();
+    expect((await t.storage.latest(null)).providers[0]!.sharedWith).toEqual([MAC]);
+    account = "acct-b";
     t.clock.advance(5 * MIN);
     await t.poller.poll();
     expect((await t.storage.latest(MAC)).providers[0]).not.toHaveProperty("sharedWith");

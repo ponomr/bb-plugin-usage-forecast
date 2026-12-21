@@ -83,6 +83,10 @@ export interface HeatCell {
   level: 0 | 1 | 2 | 3 | 4;
   /** The day is before the earliest bucket: no data, not zero. */
   noData: boolean;
+  /** Output tokens; null unless the whole day was counted with its output. */
+  out: number | null;
+  /** The estimated cost at API prices; null without prices, or unless the whole day was priced. */
+  usd: number | null;
 }
 
 export interface TokensModel {
@@ -144,14 +148,16 @@ export function tokensModel(
   }
   rows.sort((a, b) => b.sums.all - a.sums.all || a.providerId.localeCompare(b.providerId));
   const inOutKnown = data.outSince !== null && data.outSince <= periodStart(data, bounds, period);
-  const cells = heatCells(providers, bounds, data.since);
+  const cells = heatCells(data, providers, bounds, hidden);
   const leaders = new Set(cells.map((c) => c.top).filter((t): t is string => t !== null));
   const order = [...rows.map((r) => r.providerId), ...providers.map((p) => p.providerId)];
   const legend = [...new Set(order)].filter((id) => leaders.has(id));
   return { total, inOutKnown, rows, cells, legend };
 }
 
-function heatCells(providers: readonly ProviderDays[], bounds: readonly number[], since: number | null): HeatCell[] {
+function heatCells(data: TokenDays, providers: readonly ProviderDays[], bounds: readonly number[], hidden: readonly string[]): HeatCell[] {
+  const { since, outSince, costSince = null } = data;
+  const costs = data.costs?.filter((p) => !hidden.includes(p.providerId)) ?? [];
   const n = Math.max(0, bounds.length - 1);
   const totals = Array.from({ length: n }, (_, i) => providers.reduce((sum, p) => sum + (p.days[i]?.[1] ?? 0), 0));
   const max = Math.max(0, ...totals);
@@ -168,7 +174,19 @@ function heatCells(providers: readonly ProviderDays[], bounds: readonly number[]
     const level = all <= 0 || max <= 0 ? 0 : (Math.max(1, Math.ceil(Math.sqrt(all / max) * 4)) as 1 | 2 | 3 | 4);
     // A day that ends before the earliest bucket has no data; the day that holds it has some.
     const noData = since === null || bounds[i + 1]! <= since;
-    return { start: bounds[i]!, all, top, topShare: all > 0 ? topAll / all : 0, level, noData: noData && all <= 0 };
+    const from = (at: number | null) => at !== null && at <= bounds[i]!;
+    const usd = costs.reduce((sum, p) => sum + (p.sums[i] ?? 0), 0);
+    return {
+      start: bounds[i]!,
+      all,
+      top,
+      topShare: all > 0 ? topAll / all : 0,
+      level,
+      noData: noData && all <= 0,
+      out: from(outSince) ? providers.reduce((sum, p) => sum + (p.days[i]?.[2] ?? 0), 0) : null,
+      // Tokens of models without a known price cost nothing here: no figure rather than $0.
+      usd: from(costSince) && usd > 0 ? usd : null,
+    };
   });
 }
 

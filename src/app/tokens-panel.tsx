@@ -235,6 +235,20 @@ function PeriodSwitch({ s, period }: { s: Strings; period: TokenPeriod }) {
   );
 }
 
+/** A day in words: "14 Dec", "212M", "210M in · 2M out", "≈ $38", "Claude Code 98%". Each part stays on one line. */
+function dayParts(s: Strings, day: HeatCell, nameOf: (id: string) => string): string[] {
+  const parts =
+    day.all <= 0
+      ? [day.noData ? s.tokensNoDayData : s.tokensDayEmpty]
+      : [
+          fmt(s, day.all),
+          day.out === null ? null : s.tokensInOut(fmt(s, day.all - day.out), fmt(s, day.out)),
+          day.usd === null ? null : `≈ ${formatUsd(day.usd)}`,
+          day.top === null ? null : `${nameOf(day.top)} ${Math.round(day.topShare * 100)}%`,
+        ];
+  return [dayText(s, day.start), ...parts].filter((p) => p !== null).map((p) => p.replaceAll(" ", "\u00a0"));
+}
+
 function Heatmap({
   s,
   cells,
@@ -258,21 +272,17 @@ function Heatmap({
     const index = (e.target as HTMLElement).dataset.index;
     if (index !== undefined) setPointed(shown[Number(index)]!.start);
   };
-  const label =
-    focus === undefined
-      ? ""
-      : focus.noData
-        ? `${dayText(s, focus.start)} · ${s.tokensNoDayData}`
-        : s.tokensDay(
-            dayText(s, focus.start),
-            focus.all > 0 ? fmt(s, focus.all) : null,
-            focus.top === null ? null : `${nameOf(focus.top)} ${Math.round(focus.topShare * 100)}%`,
-          );
+  const label = focus === undefined ? "" : dayParts(s, focus, nameOf).join(" · ");
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between gap-2">
+      {/* On a narrow card the day takes its own two lines, kept free on short days so the grid does not jump. */}
+      <div className="flex flex-col gap-0.5 @[42rem]:flex-row @[42rem]:items-baseline @[42rem]:justify-between @[42rem]:gap-2">
         <span className="shrink-0 font-semibold">{s.tokensDaily}</span>
-        <span className="min-w-0 truncate text-muted-foreground tabular-nums" data-testid="heat-label">
+        <span
+          className="min-h-8 min-w-0 text-muted-foreground text-xs tabular-nums @[42rem]:min-h-0 @[42rem]:text-right @[42rem]:text-sm"
+          title={focus !== undefined && focus.usd !== null ? s.tokensCostTitle : undefined}
+          data-testid="heat-label"
+        >
           {label}
         </span>
       </div>

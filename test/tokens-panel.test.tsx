@@ -448,6 +448,17 @@ describe("home Tokens widget, heatmap", () => {
     expect(label()).toBe(picked);
   });
 
+  it("a day's label has its tokens in and out and its cost, a day without tokens says so", async () => {
+    const costs = (input: TokenDaysInput) => [{ providerId: "codex", sums: input.bounds.slice(1).map(() => 12.5), before: 0 }];
+    render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: 0 }) }));
+    await screen.findByTestId("heatmap");
+    const label = () => screen.getByTestId("heat-label").textContent!.replaceAll("\u00a0", " ");
+    expect(label()).toMatch(/ · 3M · 2.98M in · 25k out · ≈ \$13 · Claude Code 67%$/);
+    expect(screen.getByTestId("heat-label").getAttribute("title")).toContain("not a bill");
+    fireEvent.pointerMove(map().children[map().children.length - 2]!);
+    expect(label()).toMatch(/ · no tokens$/);
+  });
+
   /** React hears a leave as `pointerout`; jsdom has no PointerEvent, so the type is set by hand. */
   function leave(pointerType: string) {
     const event = new MouseEvent("pointerout", { bubbles: true, relatedTarget: document.body });

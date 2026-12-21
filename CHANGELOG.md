@@ -4,6 +4,27 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.63 — 2026-12-21
+
+### Added
+
+- Home Tokens widget: the line above the heatmap also shows the day's tokens
+  in and out and its cost at API prices. A day counted only in part shows
+  no such figure. On a narrow card the line goes under the «Daily» heading.
+
+### Fixed
+
+- One subscription used on two machines no longer turns into two after a poll
+  of one of them, which doubled the plan's price in the payback; a machine
+  that switches to another account is separated at once (UF-39).
+- Antigravity's grouped windows have short labels that tell them apart:
+  «Gemini 5H», «Gemini W», «Claude 5H», «Claude W» instead of the first
+  letter with the model tag, the same for the 5-hour and the weekly window.
+  The same rule covers any other label that names a 5-hour or a weekly span.
+  By RommKapp (#113).
+- The band's collapsed row cuts a long label with an ellipsis instead of
+  drawing it over the next window. By RommKapp (#113).
+
 ## 0.4.62 — 2026-12-21
 
 ### Added
