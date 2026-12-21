@@ -3,7 +3,7 @@
 // and a table per agent, for the home page widget. Data: RPC
 // `tokenDays` (src/server/token-counter.ts); model: tokens-model.ts.
 
-import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from "react";
 import { experimental_useProviders } from "@get-bb/plugin-sdk/app";
 import { cn } from "../../lib/utils";
 import { providerColors, type ProviderColor } from "../shared/provider-colors";
@@ -56,19 +56,29 @@ import type { LimitsSnapshot } from "../shared/contract";
 import { DAY_MS, HOUR_MS } from "../shared/windows";
 import { formatUsd } from "../shared/costs";
 import { MONTH_MS } from "../shared/subscription-prices";
-import { Button } from "../../components/ui/button";
-import { CONTROL_HOVER, SMALL_BUTTON, tabClass, Toned } from "./ui";
+import { CONTROL_HOVER, tabClass, Toned } from "./ui";
 
 /** The period the user picked last, for every token view on the page. */
 const periodStore = createStore<TokenPeriod>(DEFAULT_TOKEN_PERIOD);
 
-/** Per device: the widget folded down to the period switch and the total. */
+/** How much the widget shows: the totals, the totals with the heatmap, or everything. */
+type TokensView = "folded" | "medium" | "full";
+const TOKENS_VIEWS: readonly TokensView[] = ["folded", "medium", "full"];
+/** Per device: the view picked last. */
+export const VIEW_KEY = "usage-forecast:tokensView";
+/** Before 0.4.62 the widget only folded, "1" for folded; read while no view was picked. */
 export const COLLAPSED_KEY = "usage-forecast:tokensCollapsed";
-const collapsedStore = createStore<boolean>(readStored(COLLAPSED_KEY) === "1");
 
-function setCollapsed(collapsed: boolean) {
-  writeStored(COLLAPSED_KEY, collapsed ? "1" : "0");
-  collapsedStore.set(collapsed);
+export function storedView(): TokensView {
+  const stored = readStored(VIEW_KEY);
+  return TOKENS_VIEWS.find((v) => v === stored) ?? (readStored(COLLAPSED_KEY) === "1" ? "folded" : "full");
+}
+
+const viewStore = createStore<TokensView>(storedView());
+
+function setView(view: TokensView) {
+  writeStored(VIEW_KEY, view);
+  viewStore.set(view);
 }
 
 type TopView = "threads" | "projects";
@@ -114,51 +124,70 @@ function ToggleButton({ open, label, testId, onClick, className }: { open: boole
   );
 }
 
-/** The widget's fold button: outlined like the band's buttons, with a drawn chevron, so it reads as a control. */
-function WidgetToggle({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
+/** Each view drawn as its blocks: `[x, y, width, height]` in a 16-unit box. */
+const VIEW_BLOCKS: Record<TokensView, readonly (readonly [number, number, number, number])[]> = {
+  folded: [[2, 6, 12, 4]],
+  medium: [[2, 2.5, 12, 4], [2, 9.5, 12, 4]],
+  full: [[2, 2, 12, 3.5], [2, 8.5, 5, 5.5], [9, 8.5, 5, 5.5]],
+};
+
+function ViewIcon({ view }: { view: TokensView }) {
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      aria-expanded={open}
-      className={cn(SMALL_BUTTON, "shrink-0 gap-1 font-medium text-foreground")}
-      data-testid="tokens-toggle"
-      onClick={onClick}
-    >
-      {label}
-      <svg aria-hidden viewBox="0 0 12 12" width={12} height={12} className={cn("transition-transform", open && "rotate-180")}>
-        <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </Button>
+    <svg aria-hidden viewBox="0 0 16 16" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={1.5}>
+      {VIEW_BLOCKS[view].map(([x, y, width, height]) => (
+        <rect key={`${x} ${y}`} x={x} y={y} width={width} height={height} rx={1} />
+      ))}
+    </svg>
   );
 }
 
-/** Cell and gap of the heatmap, px; the number of weeks follows the width. */
-const CELL = 11;
+/** The widget's views as a row of icons, the look of the period switch. */
+function ViewSwitch({ s, view }: { s: Strings; view: TokensView }) {
+  return (
+    <div role="radiogroup" aria-label={s.tokensViewLabel} className="flex shrink-0 gap-1" data-testid="tokens-view">
+      {TOKENS_VIEWS.map((v) => (
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={v === view}
+          aria-label={s.tokensView[v]}
+          title={s.tokensView[v]}
+          data-view={v}
+          className={cn(tabClass(v === view), "inline-grid h-6 w-7 place-items-center px-0")}
+          onClick={() => setView(v)}
+        >
+          <ViewIcon view={v} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The heatmap's smallest cell and its gap, px. The weeks that fit share the whole width, so a cell is this size or larger. */
+const MIN_CELL = 10;
 const GAP = 3;
 const MIN_WEEKS = 4;
-/** Before the first measure (and in tests): about the card's width. */
-const FALLBACK_WEEKS = 16;
 /** How much of the provider's colour each level mixes into the empty cell's colour. */
 const LEVEL_MIX = [0, 30, 50, 75, 100] as const;
 
-/** The number of week columns that fit the element's width. */
-function useWeeksThatFit(cell: number, gap: number) {
+/** The number of week columns that fit the element's width; all of them before the first measure (and in tests). */
+function useWeeksThatFit() {
   const ref = useRef<HTMLDivElement>(null);
-  const [weeks, setWeeks] = useState(FALLBACK_WEEKS);
+  const [weeks, setWeeks] = useState(HEAT_WEEKS);
   useLayoutEffect(() => {
     const el = ref.current;
     if (el === null) return;
     const measure = () => {
       const width = el.getBoundingClientRect().width;
-      if (width > 0) setWeeks(Math.max(MIN_WEEKS, Math.min(HEAT_WEEKS, Math.floor((width + gap) / (cell + gap)))));
+      if (width > 0) setWeeks(Math.max(MIN_WEEKS, Math.min(HEAT_WEEKS, Math.floor((width + GAP) / (MIN_CELL + GAP)))));
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [cell, gap]);
+  }, []);
   return { ref, weeks };
 }
 
@@ -219,11 +248,16 @@ function Heatmap({
   dark: boolean;
   nameOf: (id: string) => string;
 }) {
-  const { ref, weeks } = useWeeksThatFit(CELL, GAP);
+  const { ref, weeks } = useWeeksThatFit();
   // The cells start on a Monday, so the last `weeks` columns start on one too.
   const shown = cells.slice(Math.max(0, 7 * (HEAT_WEEKS - weeks)));
+  // The pointed day by its start: the columns shown change with the width.
   const [pointed, setPointed] = useState<number | null>(null);
-  const focus = shown[pointed ?? shown.length - 1];
+  const focus = shown.find((c) => c.start === pointed) ?? shown.at(-1);
+  const point = (e: PointerEvent) => {
+    const index = (e.target as HTMLElement).dataset.index;
+    if (index !== undefined) setPointed(shown[Number(index)]!.start);
+  };
   const label =
     focus === undefined
       ? ""
@@ -247,13 +281,14 @@ function Heatmap({
         <div
           role="img"
           aria-label={`${s.tokensDaily}: ${label}`}
-          className="grid w-max"
-          style={{ gridTemplateRows: `repeat(7, ${CELL}px)`, gridAutoColumns: `${CELL}px`, gridAutoFlow: "column", gap: GAP }}
-          onPointerMove={(e) => {
-            const index = (e.target as HTMLElement).dataset.index;
-            if (index !== undefined) setPointed(Number(index));
+          className="grid w-full"
+          style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))`, gridTemplateRows: "repeat(7, auto)", gridAutoFlow: "column", gap: GAP }}
+          onPointerDown={point}
+          onPointerMove={point}
+          // A lifted finger leaves too: its day stays, so a tap can be read.
+          onPointerLeave={(e) => {
+            if (e.pointerType !== "touch") setPointed(null);
           }}
-          onPointerLeave={() => setPointed(null)}
           data-testid="heatmap"
           data-weeks={weeks}
         >
@@ -263,7 +298,7 @@ function Heatmap({
             return (
               <span
                 key={cell.start}
-                className={cn("rounded-[2px]", hex === null && (cell.noData ? "bg-muted/40" : "bg-muted"), pointed === i && "ring-1 ring-foreground")}
+                className={cn("aspect-square rounded-[2px]", hex === null && (cell.noData ? "bg-muted/40" : "bg-muted"), pointed === cell.start && "ring-1 ring-foreground")}
                 // Mixed into the empty cell's colour rather than made transparent: a faint day stays its hue in the dark theme.
                 style={hex === null ? undefined : { backgroundColor: `color-mix(in oklab, ${hex} ${LEVEL_MIX[cell.level]}%, var(--muted))` }}
                 data-index={i}
@@ -649,7 +684,7 @@ export function TokensPanel() {
   const hidden = useHiddenProviders();
   const prices = useSubscriptionPrices();
   const period = useSyncExternalStore(periodStore.subscribe, periodStore.get, periodStore.get);
-  const collapsed = useSyncExternalStore(collapsedStore.subscribe, collapsedStore.get, collapsedStore.get);
+  const view = useSyncExternalStore(viewStore.subscribe, viewStore.get, viewStore.get);
   const { query, bounds } = useTokenDays();
   const snapshot = useSnapshot().data;
   const directory = useDirectory();
@@ -663,8 +698,8 @@ export function TokensPanel() {
   const nameOf = (id: string) => directory.get(id)?.displayName ?? providerName(s, id);
   const now = useNow();
   const windows = useMemo(() => weeklyWindows(snapshot, hidden, now), [snapshot, hidden, now]);
-  // Folded, the weekly lines are not shown: ask nothing for them.
-  const starts = useMemo(() => (collapsed ? [] : windows.map((w) => w.start)), [windows, collapsed]);
+  // Only the full view shows the weekly lines: ask nothing for them in the others.
+  const starts = useMemo(() => (view === "full" ? windows.map((w) => w.start) : []), [windows, view]);
   const perPercentRows = perPercent(windows, useTokenMarks(starts));
 
   if (data === undefined || model === null) {
@@ -685,14 +720,16 @@ export function TokensPanel() {
   const inOut = model.inOutKnown && model.total.all > 0
     ? s.tokensInOut(fmt(s, model.total.all - model.total.out), fmt(s, model.total.out))
     : null;
-  const extraLegend = model.legend.filter((id) => !model.rows.some((r) => r.providerId === id));
+  // The full view's table names the colours of its rows; without it the legend names them all.
+  const legend = view === "full" ? model.legend.filter((id) => !model.rows.some((r) => r.providerId === id)) : model.legend;
+  const costLine = cost === null ? null : s.tokensCost(cost.partial && cost.since !== null ? dayText(s, cost.since, true) : null);
   return (
     <div className="@container flex w-full min-w-0 flex-col gap-3 text-sm" data-testid="tokens-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <PeriodSwitch s={s} period={period} />
-        <div className="flex flex-wrap items-center gap-2">
-          {data.since !== null ? <span className="text-muted-foreground">{s.tokensSince(dayText(s, data.since, true))}</span> : null}
-          <WidgetToggle open={!collapsed} label={s.tokensWidgetToggle(!collapsed)} onClick={() => setCollapsed(!collapsed)} />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {view !== "folded" && data.since !== null ? <span className="text-muted-foreground">{s.tokensSince(dayText(s, data.since, true))}</span> : null}
+          <ViewSwitch s={s} view={view} />
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
@@ -709,13 +746,21 @@ export function TokensPanel() {
             {inOut}
           </span>
         </div>
-        {plans.length > 0 ? <span className="text-muted-foreground text-xs">{s.tokensPlans(plans.join(", "))}</span> : null}
+        {view === "folded" ? (
+          cost === null ? null : (
+            <span className="text-muted-foreground text-xs tabular-nums" title={s.tokensCostTitle} data-testid="token-cost">
+              <strong className="font-semibold text-foreground text-sm">≈ {formatUsd(cost.usd)}</strong> {costLine}
+            </span>
+          )
+        ) : plans.length > 0 ? (
+          <span className="text-muted-foreground text-xs">{s.tokensPlans(plans.join(", "))}</span>
+        ) : null}
       </div>
-      {cost === null ? null : (
+      {cost === null || view === "folded" ? null : (
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 tabular-nums">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5" title={s.tokensCostTitle} data-testid="token-cost">
             <strong className="shrink-0 font-semibold text-lg">≈ {formatUsd(cost.usd)}</strong>{" "}
-            <span className="text-muted-foreground text-xs">{s.tokensCost(cost.partial && cost.since !== null ? dayText(s, cost.since, true) : null)}</span>
+            <span className="text-muted-foreground text-xs">{costLine}</span>
           </div>
           {paybacks.length > 0 ? (
             <ul className="mt-2 divide-y divide-border border-border border-t text-xs">
@@ -740,7 +785,7 @@ export function TokensPanel() {
           ) : null}
         </div>
       )}
-      {collapsed ? null : (
+      {view === "folded" ? null : (
         <>
           {!data.backfillDone ? <span className="text-muted-foreground">{s.tokensCollecting}</span> : null}
           {data.providers.length === 0 ? (
@@ -749,9 +794,9 @@ export function TokensPanel() {
             <>
               <div className="border-border border-t pt-3">
                 <Heatmap s={s} cells={model.cells} colors={colors} dark={dark} nameOf={nameOf} />
-                {extraLegend.length > 0 ? (
-                  <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
-                    {extraLegend.map((id) => (
+                {legend.length > 0 ? (
+                  <div data-testid="heat-legend" className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
+                    {legend.map((id) => (
                       <span key={id} className="inline-flex items-center gap-1">
                         <Dot color={colors.get(id)} dark={dark} />
                         {nameOf(id)}
@@ -760,24 +805,28 @@ export function TokensPanel() {
                   </div>
                 ) : null}
               </div>
-              <div className="border-border border-t pt-2">
-                <AgentTable s={s} rows={model.rows} period={period} colors={colors} dark={dark} nameOf={nameOf} />
-              </div>
-              {perPercentRows.length > 0 ? <PerPercentLines s={s} rows={perPercentRows} colors={colors} dark={dark} nameOf={nameOf} /> : null}
-              <TopList
-                s={s}
-                from={periodFrom(bounds, period)}
-                period={period}
-                total={model.total.all}
-                hidden={hidden}
-                snapshot={snapshot}
-                now={now}
-                colors={colors}
-                dark={dark}
-              />
+              {view === "full" ? (
+                <>
+                  <div className="border-border border-t pt-2">
+                    <AgentTable s={s} rows={model.rows} period={period} colors={colors} dark={dark} nameOf={nameOf} />
+                  </div>
+                  {perPercentRows.length > 0 ? <PerPercentLines s={s} rows={perPercentRows} colors={colors} dark={dark} nameOf={nameOf} /> : null}
+                  <TopList
+                    s={s}
+                    from={periodFrom(bounds, period)}
+                    period={period}
+                    total={model.total.all}
+                    hidden={hidden}
+                    snapshot={snapshot}
+                    now={now}
+                    colors={colors}
+                    dark={dark}
+                  />
+                </>
+              ) : null}
             </>
           )}
-          <span className="text-muted-foreground text-xs">{outNote === null ? s.tokensSource : `${s.tokensSource} ${outNote}`}</span>
+          {view === "full" ? <span className="text-muted-foreground text-xs">{outNote === null ? s.tokensSource : `${s.tokensSource} ${outNote}`}</span> : null}
         </>
       )}
     </div>

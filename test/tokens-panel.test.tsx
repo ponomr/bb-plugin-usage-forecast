@@ -2,9 +2,9 @@
 // The token view: the home page widget (wide) with its setting, and the period switch.
 
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { HomeTokens } from "../src/app/home-tokens";
-import { COLLAPSED_KEY, TOP_SCOPE_KEY, TOP_VIEW_KEY } from "../src/app/tokens-panel";
+import { COLLAPSED_KEY, storedView, TOP_SCOPE_KEY, TOP_VIEW_KEY, VIEW_KEY } from "../src/app/tokens-panel";
 import { dayBounds } from "../src/app/tokens-model";
 import type { TokenDays, TokenDaysInput, TokenProjects, TokenThreads } from "../src/shared/contract";
 import { DAY_MS } from "../src/shared/windows";
@@ -355,28 +355,103 @@ describe("home Tokens widget, weekly limit and top threads", () => {
   });
 });
 
-describe("home Tokens widget, folding", () => {
-  it("folds to the period switch and the total, remembers it on the device, and unfolds", async () => {
-    const b = backend({ snapshot: limits, tokenDays: async (input) => answer(input) });
+describe("home Tokens widget, views", () => {
+  const costs = (input: TokenDaysInput) => [{ providerId: "claude-code", sums: Array.from({ length: input.bounds.length - 1 }, () => 1), before: 0 }];
+  const pick = (view: string) => fireEvent.click(screen.getByTestId("tokens-view").querySelector(`[data-view="${view}"]`)!);
+
+  it("switches between everything, the totals with the heatmap and the totals alone, and remembers it on the device", async () => {
+    const b = backend({
+      snapshot: limits,
+      tokenDays: async (input) => answer(input, { costs: costs(input), costSince: input.bounds[0]! }),
+      tokenThreads: async () => ({ threads: [{ threadId: "thr_a", providerId: "codex", title: "A", all: 10, updatedAt: 1, estimated: false }], daysSince: 0 }),
+    });
     render(HostSection, {}, b, { settings: { language: "ru" } });
-    const toggle = await screen.findByTestId("tokens-toggle");
-    expect(toggle.textContent).toContain("Свернуть");
+    await screen.findByTestId("top-threads");
+    expect(screen.getByRole("radio", { name: "Всё" }).getAttribute("aria-checked")).toBe("true");
+    // The table names the agents' colours, so the full view needs no legend.
+    expect(screen.queryByTestId("heat-legend")).toBeNull();
+
+    pick("medium");
+    expect(screen.getByRole("radio", { name: "Итоги и сетка по дням" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByTestId("heatmap")).toBeTruthy();
-    fireEvent.click(toggle);
-    expect(screen.queryByTestId("heatmap")).toBeNull();
+    expect(screen.getByTestId("heat-legend").textContent).toContain("Claude Code");
+    expect(screen.getAllByTestId("token-payback").length).toBeGreaterThan(0);
     expect(screen.queryByTestId("token-table")).toBeNull();
+    expect(screen.queryByTestId("top-threads")).toBeNull();
+    expect(window.localStorage.getItem(VIEW_KEY)).toBe("medium");
+
+    pick("folded");
+    expect(screen.queryByTestId("heatmap")).toBeNull();
+    expect(screen.queryByTestId("token-payback")).toBeNull();
     expect(screen.getByTestId("token-total").textContent).toContain("токенов");
+    expect(screen.getByTestId("token-cost").textContent).toContain("по ценам API");
     expect(screen.getByTestId("token-periods")).toBeTruthy();
-    expect(toggle.textContent).toContain("Развернуть");
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(window.localStorage.getItem(COLLAPSED_KEY)).toBe("1");
-    // A new render (another page) stays folded.
+
+    // A new render (another page) keeps the view.
     cleanup();
     render(HostSection, {}, b);
     await screen.findByTestId("token-total");
     expect(screen.queryByTestId("heatmap")).toBeNull();
-    fireEvent.click(screen.getByTestId("tokens-toggle"));
-    expect(screen.getByTestId("heatmap")).toBeTruthy();
-    expect(window.localStorage.getItem(COLLAPSED_KEY)).toBe("0");
+    pick("full");
+    expect(screen.getByTestId("token-table")).toBeTruthy();
+    expect(window.localStorage.getItem(VIEW_KEY)).toBe("full");
   });
+
+  it("before a view is picked follows the fold of older versions", () => {
+    window.localStorage.removeItem(VIEW_KEY);
+    window.localStorage.setItem(COLLAPSED_KEY, "1");
+    expect(storedView()).toBe("folded");
+    window.localStorage.setItem(COLLAPSED_KEY, "0");
+    expect(storedView()).toBe("full");
+    window.localStorage.setItem(VIEW_KEY, "medium");
+    expect(storedView()).toBe("medium");
+    window.localStorage.removeItem(VIEW_KEY);
+    window.localStorage.removeItem(COLLAPSED_KEY);
+  });
+});
+
+describe("home Tokens widget, heatmap", () => {
+  const widthOf = (width: number) => vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width } as DOMRect);
+  const map = () => screen.getByTestId("heatmap");
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    // A phone: fewer weeks, so a cell stays readable; a wide card: the whole year, no more.
+    [326, 25],
+    [694, 52],
+    [1200, 52],
+  ])("at %i px %i weeks share the whole width", async (width, weeks) => {
+    widthOf(width);
+    render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input) }));
+    await screen.findByTestId("heatmap");
+    expect(map().dataset.weeks).toBe(String(weeks));
+    expect(map().style.gridTemplateColumns).toContain(`repeat(${weeks}, `);
+    // Whole weeks and the current one up to today.
+    const cells = map().querySelectorAll("[data-index]").length;
+    expect(cells).toBe(7 * (weeks - 1) + ((new Date().getDay() + 6) % 7) + 1);
+  });
+
+  it("the pointer picks a day for the label; the mouse leaving returns to today, a lifted finger keeps the day", async () => {
+    render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input) }));
+    await screen.findByTestId("heatmap");
+    const label = () => screen.getByTestId("heat-label").textContent;
+    const today = label();
+    const older = map().querySelectorAll("[data-index]")[map().children.length - 20]!;
+    fireEvent.pointerMove(older);
+    const picked = label();
+    expect(picked).toContain("1M");
+    expect(picked).not.toBe(today);
+    leave("mouse");
+    expect(label()).toBe(today);
+    fireEvent.pointerDown(older);
+    leave("touch");
+    expect(label()).toBe(picked);
+  });
+
+  /** React hears a leave as `pointerout`; jsdom has no PointerEvent, so the type is set by hand. */
+  function leave(pointerType: string) {
+    const event = new MouseEvent("pointerout", { bubbles: true, relatedTarget: document.body });
+    Object.defineProperty(event, "pointerType", { value: pointerType });
+    fireEvent(map(), event);
+  }
 });

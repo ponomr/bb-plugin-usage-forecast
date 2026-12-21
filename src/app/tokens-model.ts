@@ -14,8 +14,8 @@ export const TOKEN_PERIODS = ["all", "d30", "d7", "today"] as const;
 export type TokenPeriod = (typeof TOKEN_PERIODS)[number];
 export const DEFAULT_TOKEN_PERIOD: TokenPeriod = "d30";
 
-/** The weeks the RPC asks for; the card shows the last few of them. */
-export const HEAT_WEEKS = 26;
+/** The weeks the RPC asks for, a year; a narrow card shows the last ones that fit. */
+export const HEAT_WEEKS = 52;
 /** Days in each period other than `all`. */
 const PERIOD_DAYS: Record<Exclude<TokenPeriod, "all">, number> = { today: 1, d7: 7, d30: 30 };
 

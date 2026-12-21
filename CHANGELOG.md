@@ -4,6 +4,23 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.62 — 2026-12-21
+
+### Added
+
+- Home Tokens widget: three icons at the top right pick the view, remembered
+  by the browser: the totals only, the totals with the payback and the
+  daily heatmap, or everything. They replace «Collapse»; a widget folded
+  before opens as the totals, which now show the cost in one line without
+  the payback. The idea comes from AI Spend by fluencelabs.
+
+### Changed
+
+- The daily heatmap fills the card's width and reaches back 52 weeks
+  instead of 26; a narrow card shows the weeks that fit at 10 px a day or
+  more (UF-33).
+- A tap on a day keeps its numbers above the heatmap after the finger lifts.
+
 ## 0.4.61 — 2026-12-20
 
 ### Added
