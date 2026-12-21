@@ -6,7 +6,7 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Installed
 
-- 0.4.62 is installed on the owner's server host from the git source `^0.4.0`
+- 0.4.64 is installed on the owner's server host from the git source `^0.4.0`
   (checked 2026-12-21 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-19): auto-compact off globally (`autoCompactTiming`
   idle), `summaryClearEnabled` on, `codexContextLimitTokens = 250000`, limit
@@ -26,6 +26,15 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Checked live
 
+- 2026-12-21, 0.4.64 and 0.4.63: the home Tokens widget in headless Chromium
+  against the live web app: at 1440 px and 390 px (touch) the line above the
+  heatmap shows a day's in, out and cost, only the sum for days before the
+  output or the prices were counted, and «no data» before the first bucket;
+  the grid stays in place between them, no page errors. 0.4.63 moved it by
+  8 px on a phone, fixed in 0.4.64. UF-39: after a poll of Clovis alone (21 s
+  after the Mac's) Claude Code kept its link on both hosts, and the payback
+  counts one Max ($100). A switch to another account is covered by tests
+  only; the native phone app is unchecked.
 - 2026-12-21, 0.4.62: the home Tokens widget in headless Chromium against the
   live web app: at 1440 px the heatmap fills the card with 52 weeks, at
   390 px (touch) with 25; the three view icons switch and are remembered, a
