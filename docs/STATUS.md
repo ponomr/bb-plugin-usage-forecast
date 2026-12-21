@@ -6,8 +6,8 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Installed
 
-- 0.4.60 is installed on the owner's server host from the git source `^0.4.0`
-  (checked 2026-12-20 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
+- 0.4.62 is installed on the owner's server host from the git source `^0.4.0`
+  (checked 2026-12-21 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-19): auto-compact off globally (`autoCompactTiming`
   idle), `summaryClearEnabled` on, `codexContextLimitTokens = 250000`, limit
   push on at 90 % with the pace and reset pushes, `pollSlowWhenIdle` on,
@@ -26,6 +26,13 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Checked live
 
+- 2026-12-21, 0.4.62: the home Tokens widget in headless Chromium against the
+  live web app: at 1440 px the heatmap fills the card with 52 weeks, at
+  390 px (touch) with 25; the three view icons switch and are remembered, a
+  tap on a day keeps its label, no page errors. The native phone app is
+  unchecked. Seen on the way: the shared Claude Max account counted twice
+  ($200) before the update and once ($100) after it, because a one-host poll
+  drops the account link (a task in the UF tracker).
 - 2026-12-20, 0.4.59: after `bb plugin update` the plugin runs (`loaded
   version 0.4.59`, no error after it) and `status` answers. The cost
   ledger's size bound is unchecked live: the stored value is 1.7 KB, far
