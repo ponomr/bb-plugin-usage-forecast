@@ -279,7 +279,7 @@ function Heatmap({
       <div className="flex flex-col gap-0.5 @[42rem]:flex-row @[42rem]:items-baseline @[42rem]:justify-between @[42rem]:gap-2">
         <span className="shrink-0 font-semibold">{s.tokensDaily}</span>
         <span
-          className="min-h-8 min-w-0 text-muted-foreground text-xs tabular-nums @[42rem]:min-h-0 @[42rem]:text-right @[42rem]:text-sm"
+          className="min-h-[2lh] min-w-0 text-muted-foreground text-xs tabular-nums @[42rem]:min-h-0 @[42rem]:text-right @[42rem]:text-sm"
           title={focus !== undefined && focus.usd !== null ? s.tokensCostTitle : undefined}
           data-testid="heat-label"
         >
