@@ -2,7 +2,7 @@
 
 What was checked live, where the plugin is installed and what is still
 unchecked. What each release changed is in [CHANGELOG.md](../CHANGELOG.md);
-known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
+known limits are in «Limits» of the README and in [host-facts.md](host-facts.md).
 
 ## Installed
 
