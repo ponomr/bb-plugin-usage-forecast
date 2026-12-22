@@ -31,10 +31,58 @@ export interface CostState {
   days: Record<string, CostEntry[]>;
   /** Each thread's booked cost, for its share of a period. */
   threads: Record<string, number>;
+  /**
+   * Growth on models the price table did not list yet, oldest first; booked
+   * once it does. Absent in a ledger from before 0.4.67, which lost it.
+   */
+  unpriced?: ModelGrowth[];
+}
+
+/** A thread's growth in the hour of `at` and the model that prices it. */
+export interface ModelGrowth extends TokenSums {
+  model: string;
+  providerId: string;
+  threadId: string;
+  at: number;
 }
 
 export function emptyCostState(): CostState {
-  return { since: null, hours: {}, days: {}, threads: {} };
+  return { since: null, hours: {}, days: {}, threads: {}, unpriced: [] };
+}
+
+/** Unpriced growth is kept this long: LiteLLM lists a new model within days, others never. */
+const UNPRICED_MS = 14 * DAY_MS;
+/** At most this many unpriced entries are kept, the newest. */
+const UNPRICED_MAX = 300;
+
+/** The ledger with `list` as its unpriced growth: one entry per model, thread and hour, bounded by age and count. */
+export function withUnpriced(state: CostState, list: readonly ModelGrowth[], now: number): CostState {
+  const merged = new Map<string, ModelGrowth>();
+  for (const g of list) {
+    const at = hourStart(g.at);
+    if (at < now - UNPRICED_MS) continue;
+    const key = `${g.model}\n${g.threadId}\n${at}`;
+    const same = merged.get(key);
+    merged.set(key, same === undefined ? { ...g, at } : { ...same, work: same.work + g.work, all: same.all + g.all, out: same.out + g.out });
+  }
+  return { ...state, unpriced: [...merged.values()].sort((a, b) => a.at - b.at).slice(-UNPRICED_MAX) };
+}
+
+/**
+ * The threads a ledger from before 0.4.67 left without any cost though all
+ * their tokens came after costs were counted: their models had no price then.
+ * Each comes as its growth by hour, work and output in proportion.
+ */
+export function missedGrowth(state: Pick<CostState, "since" | "threads">, entries: Readonly<Record<string, ThreadEntry>>): Array<Omit<ModelGrowth, "model">> {
+  const { since } = state;
+  if (since === null) return [];
+  return Object.entries(entries).flatMap(([threadId, entry]) => {
+    const hours = entry.hours ?? [];
+    if (Object.hasOwn(state.threads, threadId) || hours.length === 0 || hours[0]![0] < hourStart(since)) return [];
+    if (hours.reduce((sum, [, all]) => sum + all, 0) !== entry.sumAll) return [];
+    const out = Math.min(entry.out ?? 0, entry.sumWork);
+    return hours.map(([at, all]) => ({ providerId: entry.providerId, threadId, at, all, work: (entry.sumWork * all) / entry.sumAll, out: (out * all) / entry.sumAll }));
+  });
 }
 
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
@@ -85,7 +133,7 @@ export function addCost(
   const threads: Record<string, number> = {};
   for (const [id, cost] of Object.entries(state.threads)) if (Object.hasOwn(liveThreads, id)) threads[id] = cost;
   threads[threadId] = (threads[threadId] ?? 0) + usd;
-  return fitCost({ since: state.since ?? now, hours, days, threads }, liveThreads, now, maxBytes);
+  return fitCost({ ...state, since: state.since ?? now, hours, days, threads }, liveThreads, now, maxBytes);
 }
 
 /** Moves the hours `keep` rejects into their UTC days. */
@@ -192,11 +240,12 @@ export function threadPeriodCost(cost: number | undefined, periodAll: number, su
 /**
  * A thread's whole booked cost. `since` is set when some of its tokens came
  * before costs were counted, the first day included: its hours are not told
- * apart.
+ * apart. None while part of its growth waits for a price: the sum would be
+ * too low without saying so.
  */
-export function threadCost(state: Pick<CostState, "since" | "threads">, threadId: string, entry: Pick<ThreadEntry, "sumAll" | "days">): { usd: number; since: number | null } | undefined {
+export function threadCost(state: Pick<CostState, "since" | "threads" | "unpriced">, threadId: string, entry: Pick<ThreadEntry, "sumAll" | "days">): { usd: number; since: number | null } | undefined {
   const usd = state.threads[threadId];
-  if (usd === undefined) return undefined;
+  if (usd === undefined || state.unpriced?.some((g) => g.threadId === threadId)) return undefined;
   const { since } = state;
   if (since === null) return { usd, since: null };
   const counted = entry.days.reduce((sum, [day, all]) => (day >= since ? sum + all : sum), 0);

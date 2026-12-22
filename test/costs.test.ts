@@ -1,7 +1,7 @@
 // Cost at API prices: LiteLLM entries, model keys, pricing a growth, the ledger and its sums.
 
 import { describe, expect, it } from "vitest";
-import { addCost, costByBounds, costOf, emptyCostState, formatUsd, modelKeys, priceOfEntry, threadCost, threadPeriodCost } from "../src/shared/costs";
+import { addCost, costByBounds, costOf, emptyCostState, formatUsd, missedGrowth, modelKeys, priceOfEntry, threadCost, threadPeriodCost, withUnpriced } from "../src/shared/costs";
 import { TOKEN_RETENTION_MS } from "../src/shared/tokens";
 import { DAY_MS, HOUR_MS } from "../src/shared/windows";
 
@@ -94,6 +94,36 @@ describe("ledger", () => {
     expect(threadCost(state, "a", { ...full, sumAll: 31 })).toEqual({ usd: 3, since: 5 * DAY_MS });
     expect(threadCost({ ...state, since: 5 * DAY_MS + 1 }, "a", full)!.since).toBe(5 * DAY_MS + 1);
     expect(threadCost(state, "b", full)).toBeUndefined();
+  });
+
+  it("a thread with growth that waits for a price has no cost: the sum would be too low", () => {
+    const waiting = { model: "new", providerId: "codex", threadId: "a", at: 6 * DAY_MS, work: 1, all: 1, out: 0 };
+    const full = { sumAll: 30, days: [[5 * DAY_MS, 30]] as Array<[number, number]> };
+    expect(threadCost({ since: 5 * DAY_MS, threads: { a: 3, b: 1 }, unpriced: [waiting] }, "a", full)).toBeUndefined();
+    expect(threadCost({ since: 5 * DAY_MS, threads: { a: 3, b: 1 }, unpriced: [waiting] }, "b", full)).toEqual({ usd: 1, since: null });
+  });
+
+  it("unpriced growth merges by model, thread and hour, and is bounded by age and count", () => {
+    const g = { model: "new", providerId: "codex", threadId: "a", at: NOW, work: 1, all: 10, out: 1 };
+    const merged = withUnpriced(emptyCostState(), [g, { ...g, at: NOW + 1 }, { ...g, model: "other" }, { ...g, at: NOW - 15 * DAY_MS }], NOW).unpriced!;
+    expect(merged).toEqual([{ ...g, at: DAY + 15 * HOUR_MS, work: 2, all: 20, out: 2 }, { ...g, model: "other", at: DAY + 15 * HOUR_MS }]);
+    const many = Array.from({ length: 400 }, (_, i) => ({ ...g, threadId: `t${i}`, at: NOW - (i % 200) * HOUR_MS }));
+    const kept = withUnpriced(emptyCostState(), many, NOW).unpriced!;
+    expect(kept).toHaveLength(300);
+    expect(Math.min(...kept.map((k) => k.at))).toBe(NOW - 149 * HOUR_MS);
+    // A booking keeps what waits.
+    expect(addCost({ ...emptyCostState(), unpriced: merged }, { providerId: "codex", threadId: "b", at: NOW, usd: 1 }, { b: live }, NOW).unpriced).toEqual(merged);
+  });
+
+  it("missed growth: threads without a cost whose every token came after costs began, by hour", () => {
+    const entry = { providerId: "codex", work: 20, all: 100, out: 10, sumWork: 20, sumAll: 100, updatedAt: NOW, seq: 1, days: [], hours: [[NOW - HOUR_MS, 25], [NOW, 75]] as Array<[number, number]> };
+    const state = { since: NOW - HOUR_MS + 5, threads: { priced: 1 } };
+    const entries = { a: entry, priced: entry, older: { ...entry, hours: [[NOW - 2 * HOUR_MS, 100]] as Array<[number, number]> }, cut: { ...entry, sumAll: 101 } };
+    expect(missedGrowth(state, entries)).toEqual([
+      { providerId: "codex", threadId: "a", at: NOW - HOUR_MS, all: 25, work: 5, out: 2.5 },
+      { providerId: "codex", threadId: "a", at: NOW, all: 75, work: 15, out: 7.5 },
+    ]);
+    expect(missedGrowth({ ...state, since: null }, entries)).toEqual([]);
   });
 
   it("a thread's period cost is its booked cost in its share of tokens", () => {
