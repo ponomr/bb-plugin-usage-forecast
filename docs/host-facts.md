@@ -3,11 +3,17 @@
 Observed on bb 0.49.0 with SDK 0.6.132 and checked 2026-11-08, unless a section or item
 names another version or date.
 
+Rechecked on bb 0.52.0 on 2026-12-22 (a throwaway plugin, test threads and headless
+Chrome); «0.52» below means that check. Not rechecked then: the `setup-token` sign-in,
+an offline host, the real Mac and phone apps, summary and clear on ACP, Codex reset
+credits and the Account Pooler.
+
 Usage limits:
 
 - `claude-code` and `codex` answer `ok`; a provider that is not installed
-  (for example `acp-cursor`) answers `not_installed`. ACP agents have
-  `maintenance.usage: false` and are absent from the response.
+  (for example `acp-cursor`) answers `not_installed`. On 0.52 `acp-opencode`,
+  `acp-grok` and `acp-antigravity` have `maintenance.usage: true` and are in the
+  response; custom ACP agents and `acp-hermes-agent` have `false` and are absent.
 - Windows seen, with the host's undocumented `kind`:
 
   | providerId | label | kind | duration |
@@ -56,14 +62,16 @@ Schedules and lifecycle:
   `schedule "<name>" is already registered`; the first registration stays.
   Back-off therefore skips ticks inside one schedule, and a new interval
   applies after `bb plugin reload`.
-- A tick fires about 10 s after the minute. A throwing tick shows as
-  `running (schedule <name> failed: …)` in `bb plugin list`, with
+- A tick fires about 10 s after the minute (8 s on 0.52). A throwing tick
+  shows as `running (schedule <name> failed: …)` in `bb plugin list`, with
   `last: error (…)` on the schedule row.
-- Thread plugin metadata (`threads.updatePluginMetadata`) survives
-  `bb plugin reload`.
+- Thread plugin metadata (`threads.updatePluginMetadata({threadId, set,
+  remove})`) survives `bb plugin reload`. An unknown field such as `metadata`
+  answers ok with `{}` and writes nothing (0.52).
 - A server-side settings write (`settingsHandle.experimental_set`, checked
   2026-11-16 with a throwaway plugin) fires `onChange` and then the realtime
-  event `system:changed` with `changes: ["plugins-changed"]` within a few ms.
+  event `system:changed` with `changes: ["plugins-changed"]` within a few ms
+  (0.52: 7 ms and 25 ms).
   In the bb 0.49.0 web client that event invalidates the `plugin-settings`
   query behind `useSettings()` (read in the bundle, not watched in a browser:
   the headless browser could not start on the server), so open pages follow
@@ -73,17 +81,21 @@ Context window:
 
 - `threads.context` for an active thread has only `usedTokens`,
   `modelContextWindow` and `estimated`. Codex never has more than that
-  (`modelContextWindow: 258400`, `estimated: false`). After a Claude Code turn
-  ends it adds
-  `snapshot` with `contextWindowTokens: 150000`, `autoCompactAtTokens: 117000`
-  and categories (`Autocompact buffer` is `reserved`, 33 000).
+  (`modelContextWindow` 258 400 or 475 000 by model). After a Claude Code turn
+  ends it adds `snapshot` with `contextWindowTokens`, `autoCompactAtTokens` and
+  categories (`Autocompact buffer` is `reserved`, 33 000). The window follows
+  Claude Code's own `autoCompactWindow` setting, not bb: 150 000 / 117 000 at
+  first, 333 000 / 300 000 on 2026-12-22 with the setting at 333 000.
 - `modelContextWindow` can disagree with the snapshot (200 000 vs 150 000 in
   an idle thread); use `snapshot.contextWindowTokens` when present.
-- An idle thread gets `compactionOfferAt`, one hour after it went idle.
+- `compactionOfferAt` is not on every idle thread. On 0.52 the host sets it
+  only with the `compactExpiredCache` experiment, a provider with manual
+  compaction, at least 100 000 tokens used and a `promptCacheTtlMs`; it is the
+  token event's time plus that TTL (read in the build and seen on live threads).
 - Claude Code compacts on its own at `autoCompactAtTokens`: the window minus
-  the 33 000 buffer (117 000 of 150 000, 167 000 of 200 000; checked
-  2026-11-11), not a fixed percent. An auto-compact threshold above that never
-  fires for it. Some idle Claude Code threads have no snapshot at all, so the
+  the 33 000 buffer (117 000 of 150 000, 167 000 of 200 000, checked
+  2026-11-11; 300 000 of 333 000 on 0.52), not a fixed percent. An
+  auto-compact threshold above that never fires for it. Some idle Claude Code threads have no snapshot at all, so the
   plugin remembers the last point per provider and window.
 - Codex reports no compaction point and no `model_auto_compact_token_limit`;
   a 500K model shows `modelContextWindow: 475000` (bb reports the usable
@@ -103,15 +115,20 @@ Context window:
   `context_clear`; the history stays visible. Until the next turn
   `threads.context` returns `usage: null`. After it the agent did not know
   a code word from before the clear, and knew it again once a message with
-  the summary was sent.
+  the summary was sent. On 0.52 the call answers
+  `{ok: true, progress: "complete"}`, an active Codex thread got 409 «Context
+  can only be cleared when the thread is idle or failed», and both Claude Code
+  and Codex forgot a code word.
 - Summary and clear on Hermes Porfyry (`acp-porfyry`, 2026-11-15, a dev copy
   of 0.4.5): the manual compact (the compact failed as unsupported, then the
   fallback) and auto-compact on `thread.idle` each took about 30 s from the
   request to the logged after-fill. The agent kept the facts from before the
   clear. A Hermes thread starts at about 18 600 tokens, so on an almost empty
   thread the fill after is a little higher than before.
-- `threads.send` needs `mentions: []` on every text item;
-  `threads.output({threadId})` returns `{output}`, the last answer's text.
+- `threads.send` needs `mode` (`start`, `queue-if-active`, …; 0.52 answers
+  HTTP 400 without it). bb 0.49 also needed `mentions: []` on every text item;
+  0.52 takes an item without it, and the plugin still sends `[]` for older
+  hosts. `threads.output({threadId})` returns `{output}`, the last answer's text.
 
 Compaction events:
 
@@ -122,19 +139,22 @@ Compaction events:
   the open app (A2).
 - In a Claude Code auto-compact the `thread/compacted` event was followed by
   a usage event with no numbers, one with the old value, and the new, lower
-  value about 6 s later.
+  value about 6 s later. A manual Claude Code compact on 0.52 took 4.7 s and
+  had the new value 1.2 s after `thread/compacted`.
 - Manual `threads.compact({threadId})` on an idle thread returns `{ok: true}`
   in about 0.2 s for both Claude Code and Codex. It only queues a `/compact`
   turn: the thread goes `thread.active`, then `thread.idle` (Codex about 3 s,
   Claude Code about 8 s later). Read the result after that `thread.idle`.
+  On 0.52 the call answers `{ok: true, progress: "in-progress"}`.
 - Claude Code writes `thread/compacted`; between it and the new value
   `threads.context` briefly returns `usage: null`. Codex writes no
   `thread/compacted`; its compaction is an item of type `contextCompaction`
   (`item/started`, `item/completed`) and is followed by a fresh
-  `thread/contextWindowUsage/updated`.
+  `thread/contextWindowUsage/updated`. On 0.52 Claude Code writes that item
+  too, before `thread/compacted`.
 - Compacting an almost empty thread made it larger (26 346 → 28 460 tokens
-  for Claude Code, 24 823 → 28 228 for Codex). The «after» value can exceed
-  «before».
+  for Claude Code, 24 823 → 28 228 for Codex; 20 852 → 23 428 for Codex on
+  0.52). The «after» value can exceed «before».
 - On 2026-11-08 (Codex, per-thread override on at 50 %): the turn ended at
   71 % (184 625 tokens), the plugin compacted on `thread.idle` and logged
   71 % → 35 % (90 837 tokens) about 8 s later. A second, manual compact of
@@ -149,8 +169,9 @@ Token usage (checked 2026-11-16 with a throwaway plugin over 105 threads):
   --include-archived --include-hidden`). `limit` (1000 accepted) and
   `offset` pages do not overlap.
 - `threads.events.list` with `types: ["thread/tokenUsage/updated"]` filters
-  as asked. `limit` is a string and at most `"100"` (more answers HTTP 400
-  «Thread event limit cannot exceed 100»); there is no cursor, the next page
+  as asked. `limit` is a string and at most `"100"` (0.52 also takes the number
+  100; more answers HTTP 400 «limit cannot exceed 100 events per request: read
+  further pages with afterSeq or beforeSeq»); there is no cursor, the next page
   is `afterSeq: String(<last seq>)`. `order: "desc", limit: "1"` gives the
   newest event.
 - A thread an automation started has `originPluginId: "automations"` in
@@ -160,14 +181,18 @@ Token usage (checked 2026-11-16 with a throwaway plugin over 105 threads):
   `client/turn/requested` event's `data.execution.model` (seen in bb.db
   2026-12-19); the cost at API prices takes the thread's newest one.
 - The host keeps only the newest `thread/tokenUsage/updated` event of a
-  thread: every one of the 105 threads, idle or archived, had at most one.
+  thread: every one of the 105 threads, idle or archived, had at most one (on
+  0.52, over 449 threads, the same, except two seen once on one Claude Code
+  thread).
   It is written at the end of a turn; a thread in its first turn has none.
   Threads of Hermes ACP agents (`acp-kaya`, `acp-hera`, `acp-porfyry`,
   `acp-opencode`) have none.
 - The event's `scope.turnId` looks like `<run>-t<n>`. Claude Code's
   `tokenUsage.total` counts one provider runtime run, not the thread: when the
   thread's last turn is the first of a new run, `total` equals `last` (35 of
-  37 such threads), so `total` drops on a restart. Codex's `total` kept
+  37 such threads; 113 of 114 on 0.52), so `total` drops on a restart. 38 of 194
+  later turns had them equal too, so the counter likely restarts within a run
+  as well (not watched). Codex's `total` kept
   growing across runs. Claude Code's `inputTokens` excludes cached tokens;
   Codex's includes them. Both report `cacheReadInputTokens` and
   `outputTokens`: Claude Code's `totalTokens` is input + cache read + cache
@@ -175,7 +200,8 @@ Token usage (checked 2026-11-16 with a throwaway plugin over 105 threads):
   2026-12-16, bb 0.52.0).
 - Claude Code's event also carries `tokenUsage.promptCacheTtlMs: 3600000`
   (all 267 Claude Code events in the server's bb.db, 2026-12-19); Codex's
-  has none. `autoCompactTiming: cache` plans the compact from it.
+  has none (the same on 0.52). `autoCompactTiming: cache` plans the compact
+  from it.
 
 UI surfaces:
 
@@ -212,19 +238,22 @@ Chrome against the web app, bb 0.49.0):
   `plugin:<pluginId>/<itemId>`). More also offers «Hide footer».
 - A disclosure item's card opens directly above the footer row and closes on
   a second press of the item.
+- On 0.52 the sizes above, the card and the 390 px drawer are the same. A
+  right-click on an item offers «Hide from footer» and «Customize footer»; in
+  customize mode the buttons still read «Remove <label> from footer».
 - At a phone-width viewport (390 px) the footer sits at the bottom of the
   sidebar drawer with the live icon. The native phone app is unchecked.
 
 Home page and provider colours (bb 0.52.0, read in the web bundle
-2026-12-16, not watched in a browser):
+2026-12-16; the section and its `<h2>` seen in headless Chrome on 2026-12-22):
 
 - `homepageSection` renders `<section id="plugin-homepage:<plugin>:<id>">`
   with bb's own `<h2>` title above the plugin component; a component that
   returns `null` leaves the heading. The plugin therefore hides that section
   element itself while `showHomeTokens` is off.
 - `providers.list()` entries carry the icon colour in `strings.iconTint` for
-  some providers (opencode, omp, grok); the token view uses it after its own
-  brand table.
+  some providers (claude-code, opencode, omp, grok); the token view uses it
+  after its own brand table.
 
 Page header (checked 2026-11-24 with Playwright in headless Chrome against
 the web app, bb 0.50.1):
@@ -244,7 +273,11 @@ the web app, bb 0.50.1):
   `history.pushState` plus a `popstate` event, which the router followed.
 - At 390 px the header row leaves the plugin about 100 px next to Downshift:
   one line «5H 4h 41m 97%  W 61%» (173 px) pushed bb's own buttons out, so
-  below 40rem the pill stacks the windows in two lines at 11 px (99 px).
+  below 40rem the pill stacked the windows in two lines at 11 px (99 px). It
+  now shows a dot and the worst percent there (52 px, measured on 0.52, where
+  the whole row is 358 px).
+- On 0.52 the row, its order (title, `bb-downshift-host`, this plugin, bb's
+  buttons), the home dock and the `pushState` navigation are unchanged.
 
 Codex reset credits (checked 2026-12-09, bb 0.51.0, codex-cli 0.174.0 on
 the server, a two-host install):
