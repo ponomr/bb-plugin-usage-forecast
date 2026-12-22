@@ -4,6 +4,14 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.72 — 2026-12-22
+
+### Fixed
+
+- The header limits' fill is opaque. On the home page, where content scrolls
+  under the header, its text showed through the figures. The colour is the
+  same, as on the floating widget.
+
 ## 0.4.71 — 2026-12-22
 
 ### Changed

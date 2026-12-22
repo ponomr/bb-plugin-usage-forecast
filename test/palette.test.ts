@@ -1,7 +1,7 @@
 // The widgets share one palette: the fill classes spell TONE_HEX, which the
 // footer ring draws inline. Text has its own, darker colours in the light theme.
 import { describe, expect, it } from "vitest";
-import { FILL_CLASS, INK_CLASS, TONE_HEX } from "../src/app/ui";
+import { FILL_CLASS, INK_CLASS, SURFACE, TONE_HEX } from "../src/app/ui";
 
 /** WCAG relative luminance of a #rrggbb colour. */
 function luminance(hex: string): number {
@@ -25,6 +25,11 @@ describe("palette", () => {
       const light = /^text-\[(#[0-9a-f]{6})\]/.exec(INK_CLASS[tone])?.[1];
       expect(contrast(light!, background), tone).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it("the widgets' surface is opaque: content scrolls under the header pill", () => {
+    expect(SURFACE).toContain(" bg-");
+    expect(SURFACE).not.toMatch(/bg-[a-z-]+\/\d|transparent/);
   });
 
   it("every tone's fill class uses its TONE_HEX colours, light and dark", () => {

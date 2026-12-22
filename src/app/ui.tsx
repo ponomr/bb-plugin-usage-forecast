@@ -37,13 +37,12 @@ export const TONE_HEX: Record<Exclude<Tone, "muted">, [light: string, dark: stri
 };
 
 /**
- * Widget surfaces, after the header limits pill: the theme's border and its
- * muted fill at 60 %, the full muted fill on hover. SURFACE_SOLID is the same
- * colour made opaque over the page background, for a widget floating over
- * content.
+ * The surface of the header limits pill and the floating widget: the theme's
+ * border and its muted fill at 60 %, the full muted fill on hover. The fill is
+ * mixed with the page background, not translucent: content scrolls under both
+ * (under the header on bb's home page) and would show through the figures.
  */
-export const SURFACE = "border border-border bg-muted/60 text-foreground";
-export const SURFACE_SOLID = "border border-border bg-[color-mix(in_oklab,var(--muted)_60%,var(--background))] text-foreground";
+export const SURFACE = "border border-border bg-[color-mix(in_oklab,var(--muted)_60%,var(--background))] text-foreground";
 export const SURFACE_HOVER = "hover:bg-muted";
 /**
  * Hover for a control inside a widget (cards, band, context row). The cards
