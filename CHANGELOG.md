@@ -4,6 +4,16 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.71 — 2026-12-22
+
+### Changed
+
+- In the light theme the coloured text (percents, forecast notes, warnings
+  and errors) is darker: green `#137333`, amber `#9a4a00`, red `#c01f1f`.
+  Its contrast was 2.2–3.8:1 and is now at least 5:1 on the page and on the
+  header limits' fill. Bars, the footer ring and the dark theme keep their
+  colours.
+
 ## 0.4.70 — 2026-12-22
 
 ### Fixed
