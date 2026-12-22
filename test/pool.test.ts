@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { NotifyAccount } from "../src/server/limit-notifier";
 import { PoolPoller, poolAccountId, poolUsage, poolWindowLabel, readPool, type PoolRpc } from "../src/server/pool";
 import { poolScope, type Storage } from "../src/server/storage";
 import type { AccountPool } from "../src/shared/setting-enums";
@@ -63,7 +64,7 @@ function setup(setting: AccountPool = "first") {
   const fake = new FakePool();
   const storage = makeStorage();
   const clock = new Clock();
-  const state = { setting, invalidations: 0, warnings: [] as string[] };
+  const state = { setting, invalidations: 0, warnings: [] as string[], polled: [] as NotifyAccount[][], pushFails: false };
   const poller = new PoolPoller({
     rpc: fake.rpc,
     storage,
@@ -71,6 +72,10 @@ function setup(setting: AccountPool = "first") {
     intervalMinutes: async () => 2,
     invalidate: () => {
       state.invalidations += 1;
+    },
+    afterPoll: async (accounts) => {
+      state.polled.push(accounts);
+      if (state.pushFails) throw new Error("push down");
     },
     now: clock.now,
     log: { warn: (m) => state.warnings.push(m) },
@@ -148,6 +153,37 @@ describe("PoolPoller", () => {
     const stored = await dump(storage, pool.accounts.map((a) => a.accountId));
     for (const secret of [EMAIL, KEY, "res_1", "res_2", "res_3"]) expect(stored).not.toContain(secret);
     expect(JSON.stringify(pool)).not.toContain(EMAIL);
+  });
+
+  it("hands each account's fresh limits over after a poll, without identifiers", async () => {
+    const { fake, poller, state, storage } = setup();
+    fake.resources = [
+      { id: "res_1", providerId: "codex", usage: usage(10, 20) },
+      { id: "res_2", providerId: "codex", usage: usage(50, 60), fail: "timeout" },
+    ];
+    const statusAccount = (id: string, active: boolean) => ({ id, provider: "codex", enabled: true, active, limitWindows: [], familyWeekly: {} });
+    fake.status = { accepting: true, routing: { codex: true }, accounts: [statusAccount("res_1", true), statusAccount("res_2", false)] };
+    await poller.poll();
+    expect(state.polled[0]!.map((a) => [a.number, a.count, a.picked, a.provider?.windows[0]?.usedPercent ?? null])).toEqual([
+      [1, 2, true, 10],
+      [2, 2, false, null],
+    ]);
+    for (const secret of [EMAIL, KEY, "res_1", "res_2"]) expect(JSON.stringify(state.polled)).not.toContain(secret);
+
+    // The pool moves on to the other account: the first one still counts as picked for one poll.
+    fake.status = { accepting: true, routing: { codex: true }, accounts: [statusAccount("res_1", false), statusAccount("res_2", true)] };
+    await poller.poll();
+    await poller.poll();
+    expect(state.polled.slice(1).map((p) => p.map((a) => a.picked))).toEqual([[true, true], [false, true]]);
+
+    // A failed push leaves the poll as it was; a pool that cannot be listed hands nothing over.
+    state.pushFails = true;
+    await poller.poll();
+    expect((await storage.poolIndex())!.pollError).toBeNull();
+    expect(state.warnings).toContain("account pool pushes: push down");
+    fake.listFails = "Plugin account-pool is not installed";
+    await poller.poll();
+    expect(state.polled).toHaveLength(4);
   });
 
   it("asks bb for fresh numbers on a manual poll", async () => {

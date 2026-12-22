@@ -21,6 +21,9 @@
 // windows of its own, never forecast and never written to its history. Its
 // failure leaves `picked` unknown and keeps the previous readings; the
 // limits poll goes on.
+//
+// After a poll that listed the accounts, `afterPoll` gets each account's fresh
+// limits for the push notifications (`limit-notifier.ts`).
 
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -28,6 +31,7 @@ import type { AccountPool } from "../shared/setting-enums";
 import { PROVIDER_STATUSES, type LimitWindow, type PoolAccount, type PoolLimits, type PoolPosition } from "../shared/contract";
 import { DAY_MS } from "../shared/windows";
 import { STALE_AFTER_MS } from "../shared/headroom";
+import type { NotifyAccount } from "./limit-notifier";
 import { cleanMessage } from "./messages";
 import { applyAnswer, backoffMinutes, withTimeout } from "./poller";
 import {
@@ -38,6 +42,7 @@ import {
   type PoolEntry,
   type Storage,
   type StoredLatest,
+  type StoredProvider,
 } from "./storage";
 
 export const ACCOUNT_POOL_PLUGIN_ID = "account-pool";
@@ -116,6 +121,8 @@ export interface PoolPollerDeps {
   setting: () => Promise<AccountPool>;
   intervalMinutes: () => Promise<number>;
   invalidate: () => void;
+  /** Called after a poll that listed the accounts; its failure does not fail the poll. */
+  afterPoll?: (accounts: NotifyAccount[], now: number) => Promise<void>;
   now?: () => number;
   accountTimeoutMs?: number;
   log?: { warn(message: string): void };
@@ -198,6 +205,17 @@ export function observedLimitWindows(observed: ObservedWindows, now: number): Li
   return open.map((w) => ({ ...w, cost: null, forecast: null, pace: null }));
 }
 
+/** Each account's number among its provider's accounts, in pool order, and how many there are. */
+function numbered<T extends { providerId: string }>(accounts: readonly T[]): { account: T; number: number; count: number }[] {
+  const counts = new Map<string, number>();
+  const numbers = accounts.map((a) => {
+    const number = (counts.get(a.providerId) ?? 0) + 1;
+    counts.set(a.providerId, number);
+    return number;
+  });
+  return accounts.map((account, i) => ({ account, number: numbers[i]!, count: counts.get(account.providerId)! }));
+}
+
 export class PoolPoller {
   private failures = 0;
   private lastAttemptAt: number | null = null;
@@ -252,6 +270,7 @@ export class PoolPoller {
     const now = this.now();
     this.lastAttemptAt = now;
     let error: string | null = null;
+    let polled: NotifyAccount[] | null = null;
     try {
       const previous = await storage.poolIndex();
       let listed: z.infer<typeof resourcesOutput>["resources"];
@@ -283,19 +302,32 @@ export class PoolPoller {
         return entry;
       });
       // One account's failure stays on its own row; the poll fails only when every account failed.
-      const failed = results.filter((r) => r !== null);
+      const failed = results.flatMap((r) => (r.error === null ? [] : [r.error]));
       error = list.length > 0 && failed.length === list.length ? failed[0]! : null;
       await storage.setPoolIndex({ polledAt: now, pollError: error, accounts });
       const kept = new Set(accounts.map((a) => a.accountId));
       for (const gone of previous?.accounts ?? []) {
         if (!kept.has(gone.accountId)) await storage.removeHost(poolScope(gone.accountId));
       }
+      polled = numbered(accounts).map(({ account, number, count }, i) => ({
+        accountId: account.accountId,
+        number,
+        count,
+        picked: account.picked === true || before.get(account.accountId)?.picked === true,
+        provider: results[i]!.provider,
+      }));
     } catch (cause) {
       error = cleanMessage(cause);
     } finally {
       this.failures = error === null ? 0 : this.failures + 1;
       this.warn(error);
       this.deps.invalidate();
+    }
+    if (polled === null) return;
+    try {
+      await this.deps.afterPoll?.(polled, now);
+    } catch (cause) {
+      this.deps.log?.warn(`account pool pushes: ${cleanMessage(cause)}`);
     }
   }
 
@@ -320,19 +352,19 @@ export class PoolPoller {
     return this.deps.accountTimeoutMs ?? ACCOUNT_TIMEOUT_MS;
   }
 
-  /** Reads and stores one account; returns its error text, or null. */
+  /** Reads and stores one account; returns its error text or null, and its limits when this read got them. */
   private async fetch(
     t: { resourceId: string; providerId: string; accountId: string },
     fresh: boolean,
     now: number,
-  ): Promise<string | null> {
+  ): Promise<{ error: string | null; provider: StoredProvider | null }> {
     const { rpc, storage } = this.deps;
     const scope = poolScope(t.accountId);
     let previous: StoredLatest;
     try {
       previous = await storage.latest(scope);
     } catch (cause) {
-      return cleanMessage(cause);
+      return { error: cleanMessage(cause), provider: null };
     }
     let latest: StoredLatest;
     let error: string | null = null;
@@ -351,9 +383,9 @@ export class PoolPoller {
     try {
       await storage.setLatest(latest, scope);
     } catch (cause) {
-      return cleanMessage(cause);
+      return { error: cleanMessage(cause), provider: null };
     }
-    return error;
+    return { error, provider: error === null ? (latest.providers.find((p) => p.providerId === t.providerId) ?? null) : null };
   }
 }
 
@@ -369,16 +401,11 @@ export async function readPool(storage: Storage, setting: AccountPool, now: numb
   const position: PoolPosition = setting;
   const index = await storage.poolIndex();
   if (index === null) return { position, polledAt: null, pollError: null, accounts: [] };
-  const counts = new Map<string, number>();
-  for (const a of index.accounts) counts.set(a.providerId, (counts.get(a.providerId) ?? 0) + 1);
-  const numbers = new Map<string, number>();
   const accounts: PoolAccount[] = [];
-  for (const a of index.accounts) {
+  for (const { account: a, number, count } of numbered(index.accounts)) {
     const latest = await storage.latest(poolScope(a.accountId)).catch(() => EMPTY_LATEST);
-    const number = (numbers.get(a.providerId) ?? 0) + 1;
-    numbers.set(a.providerId, number);
     const stored = latest.providers.find((p) => p.providerId === a.providerId);
-    const base = { accountId: a.accountId, number, count: counts.get(a.providerId) ?? 1, ...(a.picked === undefined ? {} : { picked: a.picked }) };
+    const base = { accountId: a.accountId, number, count, ...(a.picked === undefined ? {} : { picked: a.picked }) };
     // Without windows of its own (a first poll that failed), the pool's last readings, dated.
     const lacking = stored === undefined || (stored.status !== "ok" && stored.windows.length === 0);
     const observed = lacking && a.observed !== undefined ? observedLimitWindows(a.observed, now) : null;
