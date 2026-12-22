@@ -3,7 +3,7 @@
 
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HomeTokens } from "../src/app/home-tokens";
+import { FADE_ROOM, HomeTokens } from "../src/app/home-tokens";
 import { COLLAPSED_KEY, storedView, TOP_SCOPE_KEY, TOP_VIEW_KEY, VIEW_KEY } from "../src/app/tokens-panel";
 import { dayBounds } from "../src/app/tokens-model";
 import { LAST_KEY } from "../src/app/tokens-last";
@@ -150,6 +150,22 @@ describe("home Tokens widget", () => {
     render(HostSection, {}, backend(), { settings: { showHomeTokens: false } });
     await waitFor(() => expect((screen.getByTestId("host-section") as HTMLElement).hidden).toBe(true));
     expect(screen.queryByTestId("home-tokens")).toBeNull();
+  });
+
+  it("leaves room to clear the composer's fade only as the last visible section", async () => {
+    render(HostSection, {}, backend(), { settings: {} });
+    const box = await screen.findByTestId("home-tokens");
+    expect(box.parentElement!.className).toBe(FADE_ROOM);
+    const [, variant] = /^max-md:\[(.+)_&\]:pb-24$/.exec(FADE_ROOM)!;
+    const own = screen.getByTestId("host-section");
+    expect(own.matches(variant!)).toBe(true);
+    // Another plugin's section below, shown and then hidden.
+    const next = document.createElement("section");
+    own.after(next);
+    expect(own.matches(variant!)).toBe(false);
+    next.hidden = true;
+    expect(own.matches(variant!)).toBe(true);
+    next.remove();
   });
 
   it("on by default", async () => {
