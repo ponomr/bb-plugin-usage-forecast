@@ -205,11 +205,18 @@ export class FakeThreads implements ThreadsSdk {
   /** The model of each thread's newest turn request (`client/turn/requested`). */
   turnModel = new Map<string, string>();
 
-  /** Adds a token-usage event row to a thread; `seq` grows by one per call. */
+  /**
+   * Adds a token-usage event row to a thread; `seq` grows by one per call.
+   * `last` is what the total grew by, as Claude Code's bridge reports it, or
+   * the whole total when it fell (a restarted counter).
+   */
   tokenEvent(threadId: string, createdAt: number, total: Record<string, number>, promptCacheTtlMs?: number): this {
     const rows = this.tokenRows.get(threadId) ?? [];
     const seq = rows.length === 0 ? 100 : ((rows.at(-1) as { seq: number }).seq + 1);
-    rows.push({ id: `evt_${seq}`, threadId, seq, createdAt, type: "thread/tokenUsage/updated", data: { tokenUsage: { total, last: total, ...(promptCacheTtlMs === undefined ? {} : { promptCacheTtlMs }) } } });
+    const before = (rows.at(-1) as { data: { tokenUsage: { total: Record<string, number> } } } | undefined)?.data.tokenUsage.total.totalTokens ?? 0;
+    const all = total.totalTokens ?? 0;
+    const last = { totalTokens: all < before ? all : all - before };
+    rows.push({ id: `evt_${seq}`, threadId, seq, createdAt, type: "thread/tokenUsage/updated", data: { tokenUsage: { total, last, ...(promptCacheTtlMs === undefined ? {} : { promptCacheTtlMs }) } } });
     this.tokenRows.set(threadId, rows);
     return this;
   }

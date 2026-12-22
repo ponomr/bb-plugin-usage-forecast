@@ -188,13 +188,22 @@ Token usage (checked 2026-11-16 with a throwaway plugin over 105 threads):
   Threads of Hermes ACP agents (`acp-kaya`, `acp-hera`, `acp-porfyry`,
   `acp-opencode`) have none.
 - The event's `scope.turnId` looks like `<run>-t<n>`. Claude Code's
-  `tokenUsage.total` counts one provider runtime run, not the thread: when the
-  thread's last turn is the first of a new run, `total` equals `last` (35 of
-  37 such threads; 113 of 114 on 0.52), so `total` drops on a restart. 38 of 194
-  later turns had them equal too, so the counter likely restarts within a run
-  as well (not watched). Codex's `total` kept
-  growing across runs. Claude Code's `inputTokens` excludes cached tokens;
-  Codex's includes them. Both report `cacheReadInputTokens` and
+  `tokenUsage.total` counts one provider runtime run, not the thread: when a
+  turn is the thread's first in a run, `total` equals `last` (130 of 132
+  threads on 0.52, 2026-12-22). `<n>` counts the turns of the whole run, which
+  several threads can share, so a thread's first turn there need not be `t1`.
+  24 of 179 later turns had `total` equal to `last` too: the counter restarts
+  within a run as well, or the earlier turns reported no usage (not told
+  apart). Codex's `total` kept growing across runs.
+- The bridges of Claude Code, Pi and ACP make `total` by adding `last` to it
+  (read in the bundles of bb 0.52.0, 2026-12-22), so `total - last` is where
+  the counter stood before the event; below the remembered total it means a
+  restart, also when the new `total` is already higher (UF-41; one thread in
+  the server's bb.db had lost 139,850 tokens this way). Codex's bridge passes
+  on both numbers from Codex, whose total does not restart, so the rule leaves
+  it out.
+- Claude Code's `inputTokens` excludes cached tokens; Codex's includes them.
+  Both report `cacheReadInputTokens` and
   `outputTokens`: Claude Code's `totalTokens` is input + cache read + cache
   write + output, Codex's is input (cached included) + output (checked
   2026-12-16, bb 0.52.0).

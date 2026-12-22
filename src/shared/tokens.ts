@@ -5,8 +5,10 @@
 // Each event carries a cumulative `total`. The counter remembers the last
 // total it saw per thread and adds the growth to the hour (UTC) the event was
 // written in, under the thread's provider. bb keeps only a thread's newest
-// event and Claude Code's total restarts with each provider runtime run, so a
-// total below the remembered one is a fresh counter and counts in full.
+// event and Claude Code's total restarts with each provider runtime run. A
+// fresh counter counts in full; `isRestarted` tells one by where the counter
+// stood before the event's turn, since its total may already be past the
+// remembered one.
 //
 // Hours past the retention fold into UTC days, which keep the «all time»
 // history; days are trimmed only by size. Output tokens are counted since
@@ -159,6 +161,8 @@ export interface TokenEvent extends TokenSums {
   seq: number;
   /** Epoch ms the event was written. */
   at: number;
+  /** `last.totalTokens`, what the event added to the total (see `ADDS_LAST`); absent when the event has none. */
+  last?: number;
 }
 
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
@@ -181,10 +185,29 @@ export function tokenTotals(total: unknown): TokenSums | null {
 /** A `threads.events.list` row of type `thread/tokenUsage/updated`, or null. */
 export function tokenEventFromRow(row: unknown): TokenEvent | null {
   if (typeof row !== "object" || row === null) return null;
-  const r = row as { seq?: unknown; createdAt?: unknown; data?: { tokenUsage?: { total?: unknown } } };
+  const r = row as { seq?: unknown; createdAt?: unknown; data?: { tokenUsage?: { total?: unknown; last?: unknown } } };
   if (typeof r.seq !== "number" || !Number.isFinite(r.seq) || typeof r.createdAt !== "number" || !Number.isFinite(r.createdAt)) return null;
   const totals = tokenTotals(r.data?.tokenUsage?.total);
-  return totals === null ? null : { seq: r.seq, at: r.createdAt, ...totals };
+  if (totals === null) return null;
+  const last = tokenTotals(r.data?.tokenUsage?.last);
+  return { seq: r.seq, at: r.createdAt, ...totals, ...(last === null ? {} : { last: last.all }) };
+}
+
+/**
+ * Providers whose bb bridge makes `total` by adding `last` to it, so that
+ * `total - last` is where the counter stood before. Codex is not one: both
+ * come from Codex itself, whose total does not restart.
+ */
+const ADDS_LAST = /^(claude-code|pi|acp-.+)$/;
+
+/**
+ * True when the event's counter began after the remembered total `base` was
+ * read: its total is lower, or it stood lower before the event's turn. An
+ * equal total is the same reading again, not a restart.
+ */
+function isRestarted(providerId: string, event: TokenEvent, base: number): boolean {
+  if (event.all <= base) return event.all < base;
+  return event.last !== undefined && ADDS_LAST.test(providerId) && event.all - event.last < base;
 }
 
 /** The start of the UTC hour or day of `ms`, the keys of the token and cost buckets. */
@@ -243,8 +266,8 @@ export function applyEvents(state: TokenState, thread: ThreadRef, events: readon
   for (const event of sorted) {
     if (entry !== undefined && event.seq <= entry.seq) continue;
     const base: ThreadEntry | { work: number; all: number; out: number } = entry ?? { work: 0, all: 0, out: 0 };
-    // A lower total is a counter that restarted after the last read: all of it is new.
-    const restarted: boolean = event.all < base.all;
+    // A counter that restarted after the last read: all of its total is new.
+    const restarted: boolean = isRestarted(thread.providerId, event, base.all);
     const work: number = restarted ? event.work : Math.max(0, event.work - base.work);
     const all: number = restarted ? event.all : event.all - base.all;
     // An entry from before output was counted has no base: its next growth counts no output.

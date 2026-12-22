@@ -69,6 +69,8 @@ describe("tokenTotals (R1)", () => {
   it("reads a thread event row", () => {
     const row = { seq: 7, createdAt: at(10), type: "thread/tokenUsage/updated", data: { tokenUsage: { total: { totalTokens: 50, cacheReadInputTokens: 20 } } } };
     expect(tokenEventFromRow(row)).toEqual({ seq: 7, at: at(10), work: 30, all: 50, out: 0 });
+    const withLast = { ...row, data: { tokenUsage: { ...row.data.tokenUsage, last: { totalTokens: 15 } } } };
+    expect(tokenEventFromRow(withLast)).toEqual({ seq: 7, at: at(10), work: 30, all: 50, out: 0, last: 15 });
     expect(tokenEventFromRow({ ...row, seq: "7" })).toBeNull();
     expect(tokenEventFromRow({ ...row, data: {} })).toBeNull();
   });
@@ -125,6 +127,30 @@ describe("applyEvents (R2–R4)", () => {
     expect(hoursOf(next).at(-1)).toEqual([at(12), 80, 80, 0]);
     // The thread's own total runs across the restart.
     expect(next.threads.thr_a).toMatchObject({ all: 200, sumAll: 600 });
+  });
+
+  it("a restarted counter already past the remembered total counts in full (UF-41)", () => {
+    const one = applyEvents(emptyTokenState(), ref(), [{ ...ev(1, 400, at(10), 300, 20), last: 400 }], NOW).state;
+    // One turn of a new run: the counter stood at 0 before it.
+    const run = applyEvents(one, ref(), [{ ...ev(2, 1000, at(11), 700, 50), last: 1000 }], NOW);
+    expect(run.growth).toEqual({ work: 700, all: 1000, out: 50, at: at(11) });
+    expect(run.state.threads.thr_a).toMatchObject({ all: 1000, sumWork: 1000, sumAll: 1400 });
+    // A run whose first turn was missed: the counter stood at 300, still below 1000.
+    const missed = applyEvents(run.state, ref(), [{ ...ev(3, 1500, at(12)), last: 1200 }], NOW);
+    expect(missed.growth?.all).toBe(1500);
+  });
+
+  it("a counter that went on counts only its growth, also with missed turns or a repeated reading", () => {
+    const one = applyEvents(emptyTokenState(), ref(), [{ ...ev(1, 400, at(10)), last: 400 }], NOW).state;
+    expect(applyEvents(one, ref(), [{ ...ev(2, 1000, at(11)), last: 600 }], NOW).growth?.all).toBe(600);
+    expect(applyEvents(one, ref(), [{ ...ev(3, 1000, at(11)), last: 100 }], NOW).growth?.all).toBe(600);
+    expect(applyEvents(one, ref(), [{ ...ev(2, 400, at(11)), last: 400 }], NOW).counted).toBe(false);
+  });
+
+  it("Codex's last does not mark a restart: its total never restarts", () => {
+    const codex = ref("thr_a", "codex");
+    const one = applyEvents(emptyTokenState(), codex, [{ ...ev(1, 400, at(10)), last: 400 }], NOW).state;
+    expect(applyEvents(one, codex, [{ ...ev(2, 450, at(11)), last: 200 }], NOW).growth?.all).toBe(50);
   });
 
   it("keeps work and all apart", () => {

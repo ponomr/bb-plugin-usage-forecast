@@ -4,6 +4,16 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.70 — 2026-12-22
+
+### Fixed
+
+- Token totals and the cost at API prices missed part of a thread's use after
+  Claude Code restarted its count: when the new count was already above the
+  old one by the time it was read, only the difference was added. The new
+  count now goes in full (UF-41). What was missed before stays missed: bb
+  no longer has those events.
+
 ## 0.4.69 — 2026-12-22
 
 ### Fixed
