@@ -6,7 +6,7 @@
 import type { ReactNode } from "react";
 import { formatAgo, formatSpan } from "./format";
 import { useCardStyleChoice, useCardStyleFailed, useOpenSettings, useRefreshLimits, useStrings } from "./hooks";
-import { CONTROL_HOVER, Toned } from "./ui";
+import { CONTROL_HOVER, SELECTED, Toned } from "./ui";
 import { cn } from "../../lib/utils";
 
 const ICON = "size-3.5";
@@ -65,7 +65,7 @@ function StyleSwitch() {
             onClick={() => choose(option)}
             className={cn(
               "inline-flex h-5 w-6 cursor-pointer items-center justify-center rounded-[5px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-              on ? "bg-muted text-foreground" : cn("text-muted-foreground hover:text-foreground", CONTROL_HOVER),
+              on ? SELECTED : cn("text-muted-foreground hover:text-foreground", CONTROL_HOVER),
             )}
           >
             <Icon />

@@ -126,6 +126,10 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.73: one fill for the header limits, the card under them and the floating
+  widget (the owner asked whether the three should match). The sidebar card's
+  panel is drawn by bb, so the others follow it. The card under the header no
+  longer matches bb's own popovers.
 - 0.4.71: darker coloured text in the light theme (#137333, #9a4a00,
   #c01f1f), chosen from two variants of the UI audit of 2026-12-22 as the one
   that passes 4.5:1 on the header pill too. Bars and the ring stay bright. The

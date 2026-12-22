@@ -4,6 +4,23 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.73 — 2026-12-22
+
+### Changed
+
+- The limits card under the header has the fill of the header limits and the
+  floating widget, close to the sidebar card's. It was a popover: plain white
+  in the light theme.
+- The smallest labels are 11 px instead of 9 and 10: the agent's and the
+  windows' names in the floating widget, the windows' names in the card's
+  tiles and the pool's «✓ new chats» badge.
+
+### Fixed
+
+- The chosen host tab and card style stand out in the limits card. In the
+  dark theme the card under the header did not show which one was chosen. The
+  switches of the Tokens widget look the same way.
+
 ## 0.4.72 — 2026-12-22
 
 ### Fixed

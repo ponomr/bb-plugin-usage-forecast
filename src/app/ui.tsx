@@ -37,9 +37,10 @@ export const TONE_HEX: Record<Exclude<Tone, "muted">, [light: string, dark: stri
 };
 
 /**
- * The surface of the header limits pill and the floating widget: the theme's
- * border and its muted fill at 60 %, the full muted fill on hover. The fill is
- * mixed with the page background, not translucent: content scrolls under both
+ * The surface of the header limits pill, its card and the floating widget: the
+ * theme's border and its muted fill at 60 %, the full muted fill on hover. It
+ * is close to the panel bb draws behind the sidebar card. The fill is mixed
+ * with the page background, not translucent: content scrolls under these
  * (under the header on bb's home page) and would show through the figures.
  */
 export const SURFACE = "border border-border bg-[color-mix(in_oklab,var(--muted)_60%,var(--background))] text-foreground";
@@ -50,19 +51,24 @@ export const SURFACE_HOVER = "hover:bg-muted";
  * a muted hover would not show there; a foreground tint shows in both themes.
  */
 export const CONTROL_HOVER = "hover:bg-foreground/10";
+/**
+ * The chosen one of a row of choices. A foreground tint for the same reason: the
+ * muted fill is barely seen on SURFACE, and not at all on a dark popover.
+ */
+export const SELECTED = "bg-foreground/12 text-foreground";
 /** The widgets' small button: pass with a vendored Button of size "sm". */
 export const SMALL_BUTTON = `h-6 px-2 text-xs ${CONTROL_HOVER}`;
 /**
  * One choice in a row of tabs: the limits card's host tabs and the token
- * views' period switch look the same. Plain text; the chosen one on the muted fill.
+ * views' switches look the same. Plain text; the chosen one is SELECTED.
  */
 export function tabClass(selected: boolean): string {
   return cn(
     "cursor-pointer rounded-md px-2 py-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-    selected ? "bg-muted font-semibold" : cn("text-muted-foreground hover:text-foreground", CONTROL_HOVER),
+    selected ? cn("font-semibold", SELECTED) : cn("text-muted-foreground hover:text-foreground", CONTROL_HOVER),
   );
 }
-/** A chip inside a card (the reset credits): the header's border, the tabs' muted fill, lighter. */
+/** A chip inside a card (the reset credits): the header's border and a light muted fill. */
 export const CHIP = `border border-border bg-muted/40 text-foreground ${CONTROL_HOVER}`;
 
 export const FILL_CLASS: Record<Tone, string> = {
