@@ -113,7 +113,7 @@ describe("applyEvents (R2–R4)", () => {
   });
 
   it("AE3 (adapted): a lower total is a restarted counter and counts in full", () => {
-    // Claude Code's total restarts with each runtime run (AGENTS.md «Token usage»).
+    // Claude Code's total restarts with each runtime run (docs/host-facts.md «Token usage»).
     const one = applyEvents(emptyTokenState(), ref(), [ev(1, 400, at(10))], NOW).state;
     const drop = applyEvents(one, ref(), [ev(2, 120, at(11))], NOW).state;
     expect(drop.threads.thr_a!.all).toBe(120);

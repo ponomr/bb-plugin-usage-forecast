@@ -56,7 +56,7 @@ export default definePluginApp((app) => {
   // The floating widget at the window's right edge, by the `showFloat` setting.
   app.slots.experimental_appOverlay({ id: "float-limits", component: FloatLimits });
   // Setup has no settings, so the item cannot follow one: the host's More →
-  // Customize footer hides it (AGENTS.md, Host facts, Sidebar footer).
+  // Customize footer hides it (docs/host-facts.md, Sidebar footer).
   app.experimental_sidebarFooter.register({
     kind: "disclosure",
     id: "limits",

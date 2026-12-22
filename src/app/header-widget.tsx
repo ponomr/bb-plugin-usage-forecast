@@ -7,7 +7,7 @@
 // the worst percent. A press opens the limits card below them. bb has no header slot, so an app overlay moves its
 // own element into the visible page header row, before the header's actions,
 // as the Downshift plugin does; a page without a header row (home) gets the
-// fixed dock that plugins share (AGENTS.md, Host facts, Page header).
+// fixed dock that plugins share (docs/host-facts.md, Page header).
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";

@@ -1,6 +1,6 @@
 // Token totals from BB's `thread/tokenUsage/updated` thread events: the pure
 // core shared by the server counter, the RPC, the CLI and the app. No SDK
-// import. Host facts behind the rules are in AGENTS.md «Token usage».
+// import. Host facts behind the rules are in docs/host-facts.md «Token usage».
 //
 // Each event carries a cumulative `total`. The counter remembers the last
 // total it saw per thread and adds the growth to the hour (UTC) the event was

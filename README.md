@@ -620,8 +620,8 @@ plugin setting for this: a footer item cannot follow a setting.
 
 ## Development
 
-See [AGENTS.md](AGENTS.md) for the commands, host facts and the release
-contract.
+See [AGENTS.md](AGENTS.md) for the commands and the release contract, and
+[docs/host-facts.md](docs/host-facts.md) for observed bb behaviour.
 
 ## License
 

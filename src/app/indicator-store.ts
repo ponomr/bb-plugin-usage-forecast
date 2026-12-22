@@ -1,6 +1,6 @@
 // The ring's state outside the plugin slot. The host renders a footer item's
-// icon outside the plugin's slot, where SDK hooks throw (see AGENTS.md, Host
-// facts, Sidebar footer), so an app overlay that renders nothing reads the
+// icon outside the plugin's slot, where SDK hooks throw (see
+// docs/host-facts.md, Sidebar footer), so an app overlay that renders nothing reads the
 // snapshot and the settings and writes them here; the icon subscribes.
 
 import { useEffect, useSyncExternalStore } from "react";
