@@ -6,7 +6,7 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Installed
 
-- 0.4.67 is installed on the owner's server host from the git source `^0.4.0`
+- 0.4.68 is installed on the owner's server host from the git source `^0.4.0`
   (checked 2026-12-22 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-19): auto-compact off globally (`autoCompactTiming`
   idle), `summaryClearEnabled` on, `codexContextLimitTokens = 250000`, limit
@@ -35,10 +35,14 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
   later; it still grows downwards by the top list, with nothing below it.
   The price table there was downloaded before LiteLLM listed
   `claude-opus-5-6`, so such threads had no cost; after the update to 0.4.67
-  their lost growth (16 threads) waits in the ledger (KV `tokens:costs`,
-  `unpriced`). Unchecked: that it is booked after the next table download
-  (due 2026-12-22 05:02 UTC), the cost in the band's token line (`showBand`
-  is off there) and the native phone app; tests cover the first two.
+  their lost growth (16 threads) waited in the ledger (KV `tokens:costs`,
+  `unpriced`). It was booked after the next table download (2026-12-22
+  06:08 UTC, under 0.4.68): the list is empty, the header shows the cost of a
+  thread on that model, and all 18 threads with a turn since 0.4.67 have one.
+  Lost for good: the growth from before 0.4.67 of 52 short threads deleted
+  by then and of 2 threads older than the ledger, so totals from 2026-12-21
+  are a little low. Unchecked: the cost in the band's token line (`showBand`
+  is off there; tests cover it) and the native phone app.
 - 2026-12-22, 0.4.66: the plugin loads and `limitNotifyPool` reads `picked`.
   Unchecked: a push for a pool account, as the `account-pool` plugin is
   disabled there; only the tests cover it.

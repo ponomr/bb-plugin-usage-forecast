@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import {
   addOldThread,
   applyEvents,
@@ -12,6 +13,7 @@ import {
   sumSince,
   threadsValue,
   THREAD_DAYS,
+  threadFirstDay,
   THREAD_HOURS_MS,
   threadWindowSums,
   topThreads,
@@ -24,6 +26,7 @@ import {
   type TokenEvent,
   type TokenState,
 } from "../src/shared/tokens";
+import { Storage } from "../src/server/storage";
 import { DAY_MS, HOUR_MS, MIN_MS } from "../src/shared/windows";
 
 const DAY = Date.UTC(2026, 10, 16);
@@ -468,6 +471,26 @@ describe("thread days and top threads", () => {
       { projectId: null, providers: [{ providerId: "codex", all: 5, estimated: false }], threads: 1 },
     ]);
     expect(projectSums([], projectOf)).toEqual([]);
+  });
+
+  it("firstDay: kept once the thread's days drop the day it began, and only when that day is known (UF-40)", async () => {
+    const turn = (state: TokenState, seq: number, day: number) => applyEvents(state, ref(), [ev(seq, seq * 10, DAY + day * DAY_MS)], DAY + day * DAY_MS).state;
+    let state = turn(turn(emptyTokenState(), 1, 0), 2, THREAD_DAYS - 1);
+    expect(state.threads.thr_a).not.toHaveProperty("firstDay");
+    expect(threadFirstDay(state.threads.thr_a!)).toBe(DAY);
+    // Two more turns past the kept days: the first drops the day, the second keeps what the first noted.
+    state = turn(turn(state, 3, THREAD_DAYS), 4, 3 * THREAD_DAYS);
+    expect(state.threads.thr_a!.days).toHaveLength(1);
+    expect(state.threads.thr_a!.firstDay).toBe(DAY);
+    const storage = new Storage(createFakePluginHost({ pluginId: "usage-forecast" }).bb.storage.kv);
+    await storage.setTokenThreads(state);
+    expect((await storage.tokenState()).threads.thr_a!.firstDay).toBe(DAY);
+
+    // An entry with tokens in no day (from before days were kept) stays unknown.
+    const partial = turn(emptyTokenState(), 1, 0);
+    partial.threads.thr_a!.sumAll += 1;
+    expect(turn(partial, 2, THREAD_DAYS).threads.thr_a).not.toHaveProperty("firstDay");
+    expect(threadFirstDay(partial.threads.thr_a!)).toBeUndefined();
   });
 
   it("lastBefore: the first turn after the thread days began keeps the one before", () => {

@@ -54,6 +54,11 @@ export interface ThreadEntry {
   /** `[utcDayStartMs, all]` of the growth counted per day, ascending, the last `THREAD_DAYS` days; empty before 0.4.39. */
   days: Array<[number, number]>;
   /**
+   * The UTC day the thread's count began, kept once `days` drops that day.
+   * Absent while `days` holds it, and when it is not known.
+   */
+  firstDay?: number;
+  /**
    * The thread's last turn before `threadDaysSince`, kept from its first turn
    * after it; the top-threads estimate counts the growth before then in a
    * period that holds this time. Absent for a thread that had none.
@@ -141,6 +146,12 @@ function addThreadDay(days: readonly [number, number][], at: number, all: number
   const next = days.filter(([d]) => d >= oldest).map(([d, a]): [number, number] => [d, d === day ? a + all : a]);
   if (day >= oldest && !next.some(([d]) => d === day)) next.push([day, all]);
   return next.sort((a, b) => a[0] - b[0]);
+}
+
+/** The UTC day a thread's count began; undefined when some of its tokens are in no known day. */
+export function threadFirstDay(entry: Pick<ThreadEntry, "sumAll" | "days" | "firstDay">): number | undefined {
+  if (entry.firstDay !== undefined) return entry.firstDay;
+  return entry.days.reduce((sum, [, all]) => sum + all, 0) === entry.sumAll ? entry.days[0]?.[0] : undefined;
 }
 
 /** One token-usage event reduced to what the counter needs. */
@@ -246,7 +257,10 @@ export function applyEvents(state: TokenState, thread: ThreadRef, events: readon
       counted = true;
       growth = { work: (growth?.work ?? 0) + work, all: (growth?.all ?? 0) + all, out: (growth?.out ?? 0) + out, at: event.at };
     }
-    const days: Array<[number, number]> = entry?.days ?? [];
+    const oldDays: Array<[number, number]> = entry?.days ?? [];
+    const days: Array<[number, number]> = countsNow && all > 0 ? addThreadDay(oldDays, event.at, all, now) : oldDays;
+    const began: number | undefined = entry === undefined ? undefined : threadFirstDay(entry);
+    const firstDay: number | undefined = began !== undefined && !days.some(([day]) => day === began) ? began : undefined;
     const hours: Array<[number, number]> = countsNow && all > 0 ? addThreadHour(entry?.hours ?? [], event.at, all, now) : (entry?.hours ?? []);
     const lastBefore: number | undefined = entry?.lastBefore ?? (entry !== undefined && daysSince !== null && entry.updatedAt < daysSince ? entry.updatedAt : undefined);
     entry = {
@@ -258,7 +272,8 @@ export function applyEvents(state: TokenState, thread: ThreadRef, events: readon
       sumAll: (entry?.sumAll ?? 0) + all,
       updatedAt: event.at,
       seq: event.seq,
-      days: countsNow && all > 0 ? addThreadDay(days, event.at, all, now) : days,
+      days,
+      ...(firstDay === undefined ? {} : { firstDay }),
       ...(lastBefore === undefined ? {} : { lastBefore }),
       ...(hours.length === 0 ? {} : { hours }),
     };
