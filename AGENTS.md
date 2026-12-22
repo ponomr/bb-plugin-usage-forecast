@@ -37,8 +37,8 @@ auto-compact without open clients.
   and the date read are in its header, update them together).
 - `src/server/` — poller (with `pollHost` for one host, `pollMinutes` for
   the idle slowdown) and the poll of a
-  thread's host after its turn (`turn-poll.ts`), KV storage, auto-compact, limit push notifications
-  (through the `push-notifications` plugin), the token counter with its first
+  thread's host after its turn (`turn-poll.ts`), KV storage, auto-compact, limit push
+  notifications for hosts and pool accounts (through the `push-notifications` plugin), the token counter with its first
   collection and the `tokenThreads` (titles from `threads.get`, cached),
   `tokenProjects` (projects from `threads.list` and `projects.list`, cached) and
   `tokenMarks` answers (`token-counter.ts`), the per-host Codex reset credits cache and

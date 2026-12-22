@@ -29,6 +29,7 @@ export function settingsOf(over: Partial<PluginSettings> = {}): () => Promise<Pl
     limitNotifyPercent: 90,
     limitNotifyPace: true,
     limitNotifyReset: true,
+    limitNotifyPool: "picked",
     language: "en",
     hiddenProviders: [],
     accountPool: "off",

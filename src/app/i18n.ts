@@ -3,7 +3,7 @@
 // lives here; formatters take the table. No app imports, so the server can use it.
 
 import type { CodexResetResult, CompactLogEntry, ContextLimitSource, ProviderStatus, ThreadOverride } from "../shared/contract";
-import type { AccountPool, CardStyle, CompactTiming, FloatStyle, HeaderShow, Lang, LanguageSetting, PercentMode, SidebarShow } from "../shared/setting-enums";
+import type { AccountPool, NotifyPool, CardStyle, CompactTiming, FloatStyle, HeaderShow, Lang, LanguageSetting, PercentMode, SidebarShow } from "../shared/setting-enums";
 import type { PaceState } from "../shared/pace";
 import { SUMMARY_MARKER } from "../shared/summary";
 import type { TokenPeriod } from "./tokens-model";
@@ -360,6 +360,7 @@ export const en = {
   pushTitle: (provider: string, window: string, percent: string, left: boolean) => left ? `${provider}: ${window} limit, ${percent} left` : `${provider}: ${window} limit at ${percent}`,
   pushReachedTitle: (provider: string, window: string) => `${provider}: ${window} limit reached`,
   /** A push title with the hosts it is about, when more than one host is known. */
+  pushPoolAccount: (account: string) => `${account} (pool)`,
   pushOnHosts: (title: string, hosts: string) => `${title} on ${hosts}`,
   pushPaceTitle: (provider: string, window: string) => `${provider}: ${window} limit won't last`,
   /** The run-out from now and its lead on the reset, both as spans. */
@@ -629,6 +630,7 @@ export const ru: Strings = {
   previewOff: "выкл.",
   pushTitle: (provider, window, percent, left) => left ? `${provider}: лимит «${window}» — осталось ${percent}` : `${provider}: лимит «${window}» — ${percent}`,
   pushReachedTitle: (provider, window) => `${provider}: лимит «${window}» исчерпан`,
+  pushPoolAccount: (account) => `${account} (пул)`,
   pushOnHosts: (title, hosts) => `${title} на ${hosts}`,
   pushPaceTitle: (provider, window) => `${provider}: лимит «${window}» не дотянет до сброса`,
   pushPaceBody: (runOutIn, beforeReset) => `При таком темпе кончится через ${runOutIn}, за ${beforeReset} до сброса.`,
@@ -702,6 +704,10 @@ const FORM_EN = {
   accountPool: { label: "Account Pooler",
     description: "Limits of bb's account pool. First tab: the card opens on it; band, header, ring and widget show the account for new chats, else the freest. After machines: last tab.",
     options: { off: "Off", first: "First tab", after: "After machines" } satisfies Record<AccountPool, string>,
+  },
+  limitNotifyPool: { label: "Push for pool accounts",
+    description: "While Account Pooler is shown and pushes are on. Accounts for new chats: the ones the pool gives new chats; needs bb 0.52.",
+    options: { off: "Off", picked: "Accounts for new chats", all: "All accounts" } satisfies Record<NotifyPool, string>,
   },
   contextLimitTokens: { label: "CONTEXT · Limit, tokens", description: (min: string, max: string) => `Working size for the bar and auto-compact, ${min}–${max}, when no provider limit applies.`, },
   claudeContextLimit: { label: "Claude Code context limit", description: "0 = where Claude Code compacts itself." },
@@ -777,6 +783,10 @@ export const FORM: Record<Lang, FormStrings> = {
     accountPool: { label: "Пул аккаунтов",
       description: "Лимиты пула аккаунтов bb. Первой вкладкой: карточка на пуле; полоса, шапка, кольцо и виджет — аккаунт для новых чатов, иначе самый свободный. После машин: последней.",
       options: { off: "Выключено", first: "Первой вкладкой", after: "После машин" },
+    },
+    limitNotifyPool: { label: "Уведомлять об аккаунтах пула",
+      description: "Когда пул показан и уведомления включены. Аккаунты для новых чатов: те, что пул отдаёт новым чатам; нужен bb 0.52.",
+      options: { off: "Выключено", picked: "Для новых чатов", all: "Все аккаунты" },
     },
     contextLimitTokens: { label: "КОНТЕКСТ · Лимит, токены", description: (min, max) => `Рабочий размер для полосы и авто-компакта, ${min}–${max}, когда лимита провайдера нет.`, },
     claudeContextLimit: { label: "Лимит контекста Claude Code", description: "0 — там, где Claude Code сжимает контекст сам." },

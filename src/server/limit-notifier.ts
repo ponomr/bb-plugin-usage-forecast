@@ -25,17 +25,27 @@
 // sent for a period when any member's key holds it, so a member going offline
 // does not repeat the push. The legacy owner's key is the bare window key, as
 // before per-host polling, so pushes remembered then are not repeated.
+//
+// Account Pooler accounts are checked after the pool's own poll
+// (`checkPool`), each on its own: never grouped with one another or with a
+// host. Their keys start with `pool~<accountId>` and the push names the
+// provider and the account's number, as the limits card does, no e-mail or id.
+// `limitNotifyPool` chooses the accounts: the ones the pool gives new chats,
+// all, or none. The pool moves on from an account that runs out, so an account
+// a push was sent about is followed until that push is cleared.
+// The host and the pool polls share one stored record, so checks run one at a time.
 
 import { accountGroups, hostName } from "../shared/accounts";
 import { isNewWindow } from "../shared/forecast";
 import { isHidden } from "../shared/hidden-providers";
+import { STALE_AFTER_MS } from "../shared/headroom";
 import { formatPercent } from "../shared/thresholds";
 import { windowKey } from "../shared/windows";
 import { formatResetIn, formatSpan, limitPercent, showsLeft, providerName, windowLabel } from "../app/format";
 import { MIN_MS } from "../shared/windows";
 import { STRINGS } from "../app/i18n";
 import { cleanMessage } from "./messages";
-import type { Notified, Storage, StoredProvider } from "./storage";
+import { poolScope, type Notified, type Storage, type StoredProvider } from "./storage";
 import type { PluginSettings } from "./threads";
 
 export interface PushMessage {
@@ -62,6 +72,18 @@ export interface NotifyHost {
   /** False for a host that did not answer this poll: its values are not checked. */
   answered: boolean;
   latest: { providers: readonly StoredProvider[] };
+}
+
+/** One pool account's answer, as the pool poller hands it over after a poll. */
+export interface NotifyAccount {
+  accountId: string;
+  /** Its number among the provider's accounts and how many there are. */
+  number: number;
+  count: number;
+  /** Whether the pool gives it to new chats, now or at the previous poll. */
+  picked: boolean;
+  /** Its limits; null when this poll did not read them. */
+  provider: StoredProvider | null;
 }
 
 /** The KV key of one host's window. */
@@ -96,6 +118,22 @@ function groupsOf(hosts: readonly NotifyHost[]): Group[] {
 }
 
 type Window = StoredProvider["windows"][number];
+type Sent = Record<string, Notified>;
+
+/** What one check walks: a host account group or a pool account. */
+interface Target {
+  provider: StoredProvider;
+  /** The provider's name in the push. */
+  name: string;
+  /** The keys a window's pushes are remembered under. */
+  keysOf: (window: string) => string[];
+  /** The push title with the hosts named, where that is needed. */
+  titled: (title: string) => string;
+}
+
+/** Every pool key starts with this; a host id is never `pool~…`. */
+const POOL_KEYS = poolScope("");
+const poolKey = (accountId: string, key: string) => `${poolScope(accountId)}|${key}`;
 
 /** When a pace push applies: the run-out, far enough before the reset. */
 function paceRunOut(w: Window): number | null {
@@ -112,7 +150,12 @@ function levelOf(w: Window, settings: PluginSettings): Level | null {
   return null;
 }
 
+type Texts = (typeof STRINGS)[keyof typeof STRINGS] & { percentMode: PluginSettings["percentMode"] };
+
 export class LimitNotifier {
+  /** The last check; the next one starts after it, so neither overwrites the other's record. */
+  private last: Promise<void> = Promise.resolve();
+
   constructor(private readonly deps: LimitNotifierDeps) {}
 
   /** Checks the windows of one host's poll. Never throws. */
@@ -121,89 +164,139 @@ export class LimitNotifier {
   }
 
   /** Checks the windows of one poll across hosts, once per account group. Never throws. */
-  async checkHosts(hosts: readonly NotifyHost[], now: number): Promise<void> {
-    try {
-      const settings = await this.deps.settings();
-      if (!settings.limitNotifyEnabled) return;
-      const s = { ...STRINGS[settings.language], percentMode: settings.percentMode };
-      const sent = await this.deps.storage.notified();
-      const namedHosts = hosts.length > 1;
-      let changed = false;
+  checkHosts(hosts: readonly NotifyHost[], now: number): Promise<void> {
+    return this.run(now, (_settings, s) =>
+      groupsOf(hosts).map(({ provider, members }) => ({
+        provider,
+        name: providerName(s, provider.providerId),
+        keysOf: (key) => members.map((m) => notifyKey(m, key)),
+        titled: (title) => (hosts.length > 1 ? s.pushOnHosts(title, members.map((m) => hostName(m)).join(", ")) : title),
+      })),
+    );
+  }
 
-      for (const { provider, members } of groupsOf(hosts)) {
-        if (provider.status !== "ok") continue;
-        for (const w of provider.windows) {
-          // A window whose reset has passed shows stale numbers.
-          if (w.resetsAt !== null && w.resetsAt <= now) continue;
-          const key = windowKey(provider.providerId, w.label);
-          const memberKeys = members.map((m) => notifyKey(m, key));
-          const provName = providerName(s, provider.providerId);
-          const window = windowLabel(s, w.label, w.model);
-          const named = (title: string) => (namedHosts ? s.pushOnHosts(title, members.map((m) => hostName(m)).join(", ")) : title);
-          const hidden = isHidden(settings.hiddenProviders, provider.providerId);
-          const level = levelOf(w, settings);
+  /**
+   * Checks the windows of one pool poll, account by account; `accounts` is the
+   * pool's whole list, so what is remembered of any other account is dropped.
+   * Never throws.
+   */
+  checkPool(accounts: readonly NotifyAccount[], now: number): Promise<void> {
+    return this.run(now, (settings, s, sent) => {
+      const listed = new Set(accounts.map((a) => poolScope(a.accountId)));
+      for (const key of Object.keys(sent)) {
+        if (key.startsWith(POOL_KEYS) && !listed.has(key.split("|", 1)[0]!)) delete sent[key];
+      }
+      if (settings.limitNotifyPool === "off") return [];
+      const targets: Target[] = [];
+      for (const { accountId, number, count, picked, provider } of accounts) {
+        // bb may answer from an old reading: its numbers are no news.
+        if (provider === null || provider.measuredAt === null || now - provider.measuredAt > STALE_AFTER_MS) continue;
+        const followed = picked || Object.keys(sent).some((key) => key.startsWith(poolKey(accountId, "")));
+        if (settings.limitNotifyPool === "picked" && !followed) continue;
+        const name = providerName(s, provider.providerId);
+        targets.push({
+          provider,
+          name: s.pushPoolAccount(count > 1 ? `${name} ${number}` : name),
+          keysOf: (key) => [poolKey(accountId, key)],
+          titled: (title) => title,
+        });
+      }
+      return targets;
+    });
+  }
 
-          // A window that ran out in its last period and is back below 100 %.
-          const ranOut = memberKeys.some((k) => {
-            const entry = sent[k];
-            return entry?.level === "reached" && isNewWindow(entry.resetsAt, w.resetsAt) && (entry.resetsAt === null || now - entry.resetsAt <= RESET_PUSH_MAX_LATE_MS);
-          });
-          if (ranOut && level !== "reached") {
-            const what = `${provider.providerId} ${w.label} reset`;
-            if (!settings.limitNotifyReset) this.deps.log.info(`limit push skipped, reset pushes off (${what})`);
-            else if (hidden) this.deps.log.info(`limit push skipped, provider hidden (${what})`);
-            else await this.send({ title: named(s.pushResetTitle(provName, window)), body: s.pushResetBody }, what);
-            for (const k of memberKeys) delete sent[k];
-            changed = true;
-          }
+  /** Runs one check after the previous one ended. */
+  private run(now: number, targetsOf: (settings: PluginSettings, s: Texts, sent: Sent) => Target[]): Promise<void> {
+    this.last = this.last.then(async () => {
+      try {
+        const settings = await this.deps.settings();
+        if (!settings.limitNotifyEnabled) return;
+        const s = { ...STRINGS[settings.language], percentMode: settings.percentMode };
+        const sent = await this.deps.storage.notified();
+        const before = Object.keys(sent).length;
+        const targets = targetsOf(settings, s, sent);
+        let changed = Object.keys(sent).length !== before;
+        for (const target of targets) {
+          if (await this.checkTarget(target, settings, s, sent, now)) changed = true;
+        }
+        if (changed) await this.deps.storage.setNotified(sent);
+      } catch (cause) {
+        this.deps.log.warn(`limit notification check failed: ${cleanMessage(cause)}`);
+      }
+    });
+    return this.last;
+  }
 
-          if (level === null) {
-            for (const k of memberKeys) {
-              const entry = sent[k];
-              // A pace push holds for its period: a pace that calms and turns again stays quiet.
-              if (entry === undefined || (entry.level === "pace" && !isNewWindow(entry.resetsAt, w.resetsAt))) continue;
-              delete sent[k];
-              changed = true;
-            }
-            continue;
-          }
-          // The highest level any member already sent for this period.
-          let previous: Notified | undefined;
-          for (const k of memberKeys) {
-            const entry = sent[k];
-            if (entry === undefined || isNewWindow(entry.resetsAt, w.resetsAt)) continue;
-            if (previous === undefined || LEVEL_RANK[entry.level] > LEVEL_RANK[previous.level]) previous = entry;
-          }
-          if (previous !== undefined && LEVEL_RANK[previous.level] >= LEVEL_RANK[level]) continue;
+  /** Checks one target's windows and updates `sent`; true when it changed. */
+  private async checkTarget({ provider, name, keysOf, titled }: Target, settings: PluginSettings, s: Texts, sent: Sent, now: number): Promise<boolean> {
+    let changed = false;
+    if (provider.status !== "ok") return changed;
+    for (const w of provider.windows) {
+      // A window whose reset has passed shows stale numbers.
+      if (w.resetsAt !== null && w.resetsAt <= now) continue;
+      const key = windowKey(provider.providerId, w.label);
+      const memberKeys = keysOf(key);
+      const window = windowLabel(s, w.label, w.model);
+      const hidden = isHidden(settings.hiddenProviders, provider.providerId);
+      const level = levelOf(w, settings);
 
-          const runOutAt = level === "pace" ? paceRunOut(w) : null;
-          const message: PushMessage =
-            level === "pace" && runOutAt !== null && w.resetsAt !== null
-              ? {
-                  title: named(s.pushPaceTitle(provName, window)),
-                  body: s.pushPaceBody(formatSpan(s, Math.max(0, runOutAt - now)), formatSpan(s, w.resetsAt - runOutAt)),
-                }
-              : {
-                  title: named(
-                    level === "reached"
-                      ? s.pushReachedTitle(provName, window)
-                      : s.pushTitle(provName, window, formatPercent(limitPercent(s, w.usedPercent)), showsLeft(s)),
-                  ),
-                  body: s.pushBody(formatResetIn(s, w.resetsAt, now)),
-                };
-          const what = `${provider.providerId} ${w.label} ${level}`;
-          // A hidden provider passes its steps as usual and only stays silent,
-          // so un-hiding it sends nothing for steps already passed.
-          if (hidden) this.deps.log.info(`limit push skipped, provider hidden (${what})`);
-          else await this.send(message, what);
-          for (const k of memberKeys) sent[k] = { resetsAt: w.resetsAt, level, at: now };
+      // A window that ran out in its last period and is back below 100 %.
+      const ranOut = memberKeys.some((k) => {
+        const entry = sent[k];
+        return entry?.level === "reached" && isNewWindow(entry.resetsAt, w.resetsAt) && (entry.resetsAt === null || now - entry.resetsAt <= RESET_PUSH_MAX_LATE_MS);
+      });
+      if (ranOut && level !== "reached") {
+        const what = `${provider.providerId} ${w.label} reset`;
+        if (!settings.limitNotifyReset) this.deps.log.info(`limit push skipped, reset pushes off (${what})`);
+        else if (hidden) this.deps.log.info(`limit push skipped, provider hidden (${what})`);
+        else await this.send({ title: titled(s.pushResetTitle(name, window)), body: s.pushResetBody }, what);
+        for (const k of memberKeys) delete sent[k];
+        changed = true;
+      }
+
+      if (level === null) {
+        for (const k of memberKeys) {
+          const entry = sent[k];
+          // A pace push holds for its period: a pace that calms and turns again stays quiet.
+          if (entry === undefined || (entry.level === "pace" && !isNewWindow(entry.resetsAt, w.resetsAt))) continue;
+          delete sent[k];
           changed = true;
         }
+        continue;
       }
-      if (changed) await this.deps.storage.setNotified(sent);
-    } catch (cause) {
-      this.deps.log.warn(`limit notification check failed: ${cleanMessage(cause)}`);
+      // The highest level any member already sent for this period.
+      let previous: Notified | undefined;
+      for (const k of memberKeys) {
+        const entry = sent[k];
+        if (entry === undefined || isNewWindow(entry.resetsAt, w.resetsAt)) continue;
+        if (previous === undefined || LEVEL_RANK[entry.level] > LEVEL_RANK[previous.level]) previous = entry;
+      }
+      if (previous !== undefined && LEVEL_RANK[previous.level] >= LEVEL_RANK[level]) continue;
+
+      const runOutAt = level === "pace" ? paceRunOut(w) : null;
+      const message: PushMessage =
+        level === "pace" && runOutAt !== null && w.resetsAt !== null
+          ? {
+              title: titled(s.pushPaceTitle(name, window)),
+              body: s.pushPaceBody(formatSpan(s, Math.max(0, runOutAt - now)), formatSpan(s, w.resetsAt - runOutAt)),
+            }
+          : {
+              title: titled(
+                level === "reached"
+                  ? s.pushReachedTitle(name, window)
+                  : s.pushTitle(name, window, formatPercent(limitPercent(s, w.usedPercent)), showsLeft(s)),
+              ),
+              body: s.pushBody(formatResetIn(s, w.resetsAt, now)),
+            };
+      const what = `${provider.providerId} ${w.label} ${level}`;
+      // A hidden provider passes its steps as usual and only stays silent,
+      // so un-hiding it sends nothing for steps already passed.
+      if (hidden) this.deps.log.info(`limit push skipped, provider hidden (${what})`);
+      else await this.send(message, what);
+      for (const k of memberKeys) sent[k] = { resetsAt: w.resetsAt, level, at: now };
+      changed = true;
     }
+    return changed;
   }
 
   private async send(message: PushMessage, what: string): Promise<void> {

@@ -90,6 +90,14 @@ export type CardStyle = (typeof CARD_STYLE.values)[number];
 export const ACCOUNT_POOL = setting(["off", "first", "after"], "off");
 export type AccountPool = (typeof ACCOUNT_POOL.values)[number];
 
+/**
+ * Which Account Pooler accounts get limit pushes while the pool is shown:
+ * none, the ones the pool gives new chats (`picked`), or all. bb before 0.52
+ * does not say which it gives, so there `picked` sends nothing.
+ */
+export const NOTIFY_POOL = setting(["off", "picked", "all"], "picked");
+export type NotifyPool = (typeof NOTIFY_POOL.values)[number];
+
 /** When auto-compact runs once a thread at its threshold goes idle; see `compact-timing.ts`. */
 export const COMPACT_TIMING = setting(["idle", "cache"], "idle");
 export type CompactTiming = (typeof COMPACT_TIMING.values)[number];
