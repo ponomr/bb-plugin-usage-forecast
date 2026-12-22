@@ -63,6 +63,37 @@ describe("home Tokens widget", () => {
     expect(bounds).toEqual(dayBounds(Date.now()));
   });
 
+  it("arrows, Home and End change a switch; each switch is one Tab stop", async () => {
+    const b = backend({ snapshot: snapshot([]), tokenDays: async (input) => answer(input) });
+    render(HostSection, {}, b);
+    const group = within(await screen.findByTestId("token-periods"));
+    const picked = () => group.getAllByRole("radio").filter((r) => r.getAttribute("aria-checked") === "true");
+    const names = group.getAllByRole("radio").map((r) => r.textContent);
+    fireEvent.click(group.getByRole("radio", { name: "30d" }));
+    const press = (key: string) => {
+      const from = picked()[0]!;
+      from.focus();
+      fireEvent.keyDown(from, { key });
+      expect(picked()).toHaveLength(1);
+      expect(document.activeElement).toBe(picked()[0]);
+      expect(group.getAllByRole("radio").filter((r) => r.tabIndex === 0)).toEqual(picked());
+      return picked()[0]!.textContent;
+    };
+    expect(names).toEqual(["All time", "30d", "7d", "Today"]);
+    expect(press("ArrowRight")).toBe("7d");
+    expect(press("ArrowUp")).toBe("30d");
+    expect(press("End")).toBe("Today");
+    expect(press("ArrowDown")).toBe("All time");
+    expect(press("End")).toBe("Today");
+    expect(press("Home")).toBe("All time");
+    for (const id of ["tokens-view", "top-view", "top-scope"]) {
+      const el = screen.queryByTestId(id);
+      if (el !== null) expect(within(el).getAllByRole("radio").filter((r) => r.tabIndex === 0), id).toHaveLength(1);
+    }
+    // The period outlives the view: back to the default for the next test.
+    fireEvent.click(group.getByRole("radio", { name: "30d" }));
+  });
+
   it("the period switch changes the total, and in/out hide when output is counted only from later", async () => {
     const b = backend({ snapshot: limits, tokenDays: async (input) => answer(input, { outSince: input.bounds.at(-2)! }) });
     render(HostSection, {}, b);

@@ -97,13 +97,14 @@ function GearIcon() {
 function IconButton({
   label,
   onClick,
-  disabled,
+  busy = false,
   testId,
   children,
 }: {
   label: string;
   onClick: () => void;
-  disabled?: boolean;
+  /** Presses do nothing, but the button keeps the focus, which a disabled one would drop. */
+  busy?: boolean;
   testId?: string;
   children: ReactNode;
 }) {
@@ -113,9 +114,9 @@ function IconButton({
       data-testid={testId}
       title={label}
       aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className={`inline-flex ${ICON_BUTTON} shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground ${CONTROL_HOVER} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60`}
+      aria-disabled={busy || undefined}
+      onClick={busy ? undefined : onClick}
+      className={`inline-flex ${ICON_BUTTON} shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground ${CONTROL_HOVER} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring aria-disabled:cursor-default aria-disabled:opacity-60`}
     >
       {children}
     </button>
@@ -158,7 +159,7 @@ export function CardActions({
         >
           {text}
         </span>
-        <IconButton label={s.refreshLimits} onClick={refresh} disabled={pending}>
+        <IconButton label={s.refreshLimits} onClick={refresh} busy={pending}>
           <RefreshIcon spinning={pending} />
         </IconButton>
         <IconButton

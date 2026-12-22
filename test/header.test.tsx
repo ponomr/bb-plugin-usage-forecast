@@ -230,9 +230,66 @@ describe("HeaderLimits", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("header-limits-card")).toBeNull());
   });
+
+  it("from the keyboard: the card takes the focus, arrows change the host, Tab stays inside, Escape returns to the pill", async () => {
+    headerRow();
+    const windows = [win("Current session", 42)];
+    const hosts = [host("h1", [provider("claude-code", windows)]), host("h2", [provider("codex", windows)])];
+    render(HeaderLimits, {}, backend({ snapshot: snapshot([], { hosts }) }));
+    const pill = await screen.findByTestId("header-limits");
+    fireEvent.click(pill);
+    const card = await screen.findByTestId("header-limits-card");
+    const [first, second] = within(card).getAllByRole("tab");
+    const chosen = () => within(card).getAllByRole("tab").map((t) => [t.getAttribute("aria-selected"), t.tabIndex]);
+    await waitFor(() => expect(document.activeElement).toBe(first));
+    expect(chosen()).toEqual([["true", 0], ["false", -1]]);
+
+    fireEvent.keyDown(first!, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(second);
+    expect(chosen()).toEqual([["false", -1], ["true", 0]]);
+    expect(within(card).getByText("Codex")).toBeTruthy();
+    // Alt+arrow is the browser's; past the last tab comes the first.
+    fireEvent.keyDown(second!, { key: "ArrowLeft", altKey: true });
+    expect(document.activeElement).toBe(second);
+    fireEvent.keyDown(second!, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(first);
+
+    const settings = within(card).getByRole("button", { name: en.openSettings });
+    fireEvent.keyDown(first!, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(settings);
+    fireEvent.keyDown(settings, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+
+    fireEvent.keyDown(first!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("header-limits-card")).toBeNull());
+    expect(document.activeElement).toBe(pill);
+  });
+
+  it("a card without host tabs takes the focus itself", async () => {
+    headerRow();
+    render(HeaderLimits, {}, backend({ snapshot: snapshot([], { hosts: [host(null, [provider("codex", [win("Current session", 42)])])] }) }));
+    fireEvent.click(await screen.findByTestId("header-limits"));
+    const card = await screen.findByTestId("header-limits-card");
+    await waitFor(() => expect(document.activeElement).toBe(card));
+    fireEvent.keyDown(card, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(within(card).getByRole("button", { name: en.openSettings }));
+  });
 });
 
 describe("CardActions", () => {
+  it("the refresh button keeps the focus while it polls and ignores presses", async () => {
+    const b = backend({ refresh: () => new Promise<never>(() => {}) });
+    render(CardActions, { polledAt: Date.now(), now: Date.now() }, b);
+    const refresh = (await screen.findByRole("button", { name: en.refreshLimits })) as HTMLButtonElement;
+    refresh.focus();
+    fireEvent.click(refresh);
+    await waitFor(() => expect(refresh.getAttribute("aria-disabled")).toBe("true"));
+    fireEvent.click(refresh);
+    expect(refresh.disabled).toBe(false);
+    expect(document.activeElement).toBe(refresh);
+    expect(callsTo(b, "refresh")).toHaveLength(1);
+  });
+
   it("refreshes the limits and opens the plugin settings", async () => {
     const b = backend();
     let navigated = 0;

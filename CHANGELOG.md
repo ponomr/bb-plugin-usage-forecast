@@ -4,6 +4,21 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.75 — 2026-12-22
+
+### Changed
+
+- The limits card under the header works from the keyboard. It takes the focus
+  when it opens (it was 46 presses of Tab away), the arrow keys, Home and End
+  change the host tab, Tab stays inside the card, and Escape closes it and
+  returns the focus to the header limits.
+- The arrow keys, Home and End also change the switches of the Tokens widget;
+  each switch is one Tab stop.
+
+### Fixed
+
+- The refresh button keeps the focus while the limits are being polled.
+
 ## 0.4.74 — 2026-12-22
 
 ### Changed

@@ -133,6 +133,8 @@ export function threadState(over: Partial<ThreadState> = {}): ThreadState {
 
 export interface Backend {
   snapshot: LimitsSnapshot;
+  /** The `refresh` answer; the snapshot at once by default. */
+  refresh?: () => Promise<LimitsSnapshot>;
   thread: ThreadState;
   compact: () => Promise<CompactResult>;
   hideProvider: (input: { providerId: string }) => Promise<{ hiddenProviders: string[] }>;
@@ -154,9 +156,10 @@ export interface Backend {
   overrides: ThreadOverride[];
 }
 
-export function backend(over: Partial<Pick<Backend, "snapshot" | "thread" | "compact" | "hideProvider" | "tokens" | "tokenDays" | "tokenThreads" | "tokenProjects" | "tokenMarks" | "codexReset" | "setCardStyle">> = {}): Backend {
+export function backend(over: Partial<Pick<Backend, "snapshot" | "refresh" | "thread" | "compact" | "hideProvider" | "tokens" | "tokenDays" | "tokenThreads" | "tokenProjects" | "tokenMarks" | "codexReset" | "setCardStyle">> = {}): Backend {
   return {
     snapshot: over.snapshot ?? snapshot([provider("claude-code", [win("Current session", 40)])]),
+    refresh: over.refresh,
     thread: over.thread ?? threadState(),
     compact: over.compact ?? (async () => ({ ok: true, message: null, entry: null })),
     hideProvider: over.hideProvider ?? (async (input) => ({ hiddenProviders: [input.providerId] })),
@@ -198,7 +201,7 @@ export function render<P extends object>(
     settings: { percentMode: "used", ...(options.settings ?? { autoCompactEnabled: false, autoCompactThresholdPercent: 80, pollIntervalMinutes: 2 }) },
     rpc: {
       snapshot: log("snapshot", () => b.snapshot),
-      refresh: log("refresh", () => b.snapshot),
+      refresh: log("refresh", () => b.refresh?.() ?? b.snapshot),
       thread: log("thread", () => b.thread),
       compact: log("compact", () => b.compact()),
       hideProvider: log("hideProvider", (input: { providerId: string }) => b.hideProvider(input)),

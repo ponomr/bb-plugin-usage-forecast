@@ -21,6 +21,7 @@ import { headerProviders, headerView, worstWindowOf } from "./header-model";
 import { providerStaleAt, staleNote } from "./indicator";
 import { useHeaderShow, useHiddenProviders, useNow, usePathThreadId, useSnapshot, useStrings, useThreadCost, useThreadState } from "./hooks";
 import type { Strings } from "./i18n";
+import { loopTab } from "./keys";
 import { windowView, type WindowView } from "./model";
 import { LimitsCard } from "./sidebar-card";
 import { Bar, Ink, PHONE_EDGE_32, SURFACE, SURFACE_HOVER } from "./ui";
@@ -305,7 +306,9 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
       if (!button.current?.contains(target) && !card.current?.contains(target)) setOpen(false);
     };
     const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
     };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", escape);
@@ -369,7 +372,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
   );
 }
 
-/** The limits card, fixed below the pill and kept inside the viewport. */
+/** The limits card, fixed below the pill and kept inside the viewport. It takes the focus when it opens: on the chosen host tab, else on itself. */
 function Popover({ anchor, cardRef, onClose }: { anchor: HTMLElement | null; cardRef: React.RefObject<HTMLDivElement | null>; onClose: () => void }) {
   const s = useStrings();
   const pluginId = experimental_usePluginId();
@@ -387,6 +390,12 @@ function Popover({ anchor, cardRef, onClose }: { anchor: HTMLElement | null; car
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
   }, [anchor]);
+  const placed = place !== null;
+  useEffect(() => {
+    if (!placed) return;
+    const card = cardRef.current;
+    (card?.querySelector<HTMLElement>("[role=tab][aria-selected=true]") ?? card)?.focus({ preventScroll: true });
+  }, [placed, cardRef]);
   if (place === null) return null;
   return createPortal(
     <div
@@ -394,9 +403,11 @@ function Popover({ anchor, cardRef, onClose }: { anchor: HTMLElement | null; car
       data-bb-plugin={pluginId}
       data-bb-plugin-root=""
       role="dialog"
+      tabIndex={-1}
+      onKeyDown={loopTab}
       aria-label={s.indicatorLabel}
       data-testid="header-limits-card"
-      className={`fixed z-[100] w-[min(22rem,calc(100vw-16px))] overflow-hidden rounded-lg shadow-lg ${SURFACE}`}
+      className={`fixed z-[100] w-[min(22rem,calc(100vw-16px))] overflow-hidden rounded-lg shadow-lg outline-none ${SURFACE}`}
       style={{ top: place.top, right: place.right }}
     >
       <LimitsCard onNavigate={onClose} className="max-h-[min(24rem,70dvh)] overflow-y-auto overscroll-contain" />
