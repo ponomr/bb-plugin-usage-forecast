@@ -62,8 +62,8 @@ Schedules and lifecycle:
   `schedule "<name>" is already registered`; the first registration stays.
   Back-off therefore skips ticks inside one schedule, and a new interval
   applies after `bb plugin reload`.
-- A tick fires about 10 s after the minute (8 s on 0.52). A throwing tick shows as
-  `running (schedule <name> failed: …)` in `bb plugin list`, with
+- A tick fires about 10 s after the minute (8 s on 0.52). A throwing tick
+  shows as `running (schedule <name> failed: …)` in `bb plugin list`, with
   `last: error (…)` on the schedule row.
 - Thread plugin metadata (`threads.updatePluginMetadata({threadId, set,
   remove})`) survives `bb plugin reload`. An unknown field such as `metadata`
@@ -94,8 +94,8 @@ Context window:
   token event's time plus that TTL (read in the build and seen on live threads).
 - Claude Code compacts on its own at `autoCompactAtTokens`: the window minus
   the 33 000 buffer (117 000 of 150 000, 167 000 of 200 000, checked
-  2026-11-11; 300 000 of 333 000 on 0.52), not a fixed percent. An auto-compact threshold above that never
-  fires for it. Some idle Claude Code threads have no snapshot at all, so the
+  2026-11-11; 300 000 of 333 000 on 0.52), not a fixed percent. An
+  auto-compact threshold above that never fires for it. Some idle Claude Code threads have no snapshot at all, so the
   plugin remembers the last point per provider and window.
 - Codex reports no compaction point and no `model_auto_compact_token_limit`;
   a 500K model shows `modelContextWindow: 475000` (bb reports the usable
@@ -111,13 +111,14 @@ Context window:
   `modelContextWindow` only (200 000 for OpenCode, 500 000 for Hermes).
 - `threads.clearContext({threadId})` (checked 2026-11-15 on an OpenCode
   thread) needs an idle or errored thread with no pending interaction, else
-  409 (0.52: `{ok: true, progress: "complete"}`; an active Codex thread got
-  «Context can only be cleared when the thread is idle or failed», and Claude
-  Code and Codex both forgot a code word). It stops the provider runtime and writes a `system/operation` event
+  409. It stops the provider runtime and writes a `system/operation` event
   `context_clear`; the history stays visible. Until the next turn
   `threads.context` returns `usage: null`. After it the agent did not know
   a code word from before the clear, and knew it again once a message with
-  the summary was sent.
+  the summary was sent. On 0.52 the call answers
+  `{ok: true, progress: "complete"}`, an active Codex thread got 409 «Context
+  can only be cleared when the thread is idle or failed», and both Claude Code
+  and Codex forgot a code word.
 - Summary and clear on Hermes Porfyry (`acp-porfyry`, 2026-11-15, a dev copy
   of 0.4.5): the manual compact (the compact failed as unsupported, then the
   fallback) and auto-compact on `thread.idle` each took about 30 s from the
