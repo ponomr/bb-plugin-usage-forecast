@@ -6,7 +6,7 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Installed
 
-- 0.4.66 is installed on the owner's server host from the git source `^0.4.0`
+- 0.4.67 is installed on the owner's server host from the git source `^0.4.0`
   (checked 2026-12-22 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-19): auto-compact off globally (`autoCompactTiming`
   idle), `summaryClearEnabled` on, `codexContextLimitTokens = 250000`, limit
@@ -26,6 +26,19 @@ known limits are in «Limits» of the README and «Host facts» of `AGENTS.md`.
 
 ## Checked live
 
+- 2026-12-22, 0.4.65 and 0.4.67, in a browser on the server: the thread's
+  cost stands beside the header limits at 1440 and 1024 px (at 1024 px with
+  the sidebar open the title is cut to about 100 px) and is hidden at 390 px;
+  no overflow. After a switch the previous thread's cost stays for about
+  0.2 s. From the second load on, the home Tokens widget shows its stored
+  numbers together with the card, and the fresh ones replace them 0.3–0.9 s
+  later; it still grows downwards by the top list, with nothing below it.
+  The price table there was downloaded before LiteLLM listed
+  `claude-opus-5-6`, so such threads had no cost; after the update to 0.4.67
+  their lost growth (16 threads) waits in the ledger (KV `tokens:costs`,
+  `unpriced`). Unchecked: that it is booked after the next table download
+  (due 2026-12-22 05:02 UTC), the cost in the band's token line (`showBand`
+  is off there) and the native phone app; tests cover the first two.
 - 2026-12-22, 0.4.66: the plugin loads and `limitNotifyPool` reads `picked`.
   Unchecked: a push for a pool account, as the `account-pool` plugin is
   disabled there; only the tests cover it.
