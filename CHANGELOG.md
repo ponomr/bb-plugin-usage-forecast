@@ -4,6 +4,28 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.76 — 2026-12-22
+
+### Changed
+
+- The expanded band is a little over a third as tall, with far fewer words.
+  Each window is one line, as in the limits card: label, bar, percent, time to
+  the reset; the pace note is the line's tooltip. The context is one line that
+  opens its breakdown and the thread's limit.
+- The headline names the window that runs out: «Fable runs out Sat 2:06 AM.»
+  instead of «Runs out before Sunday's reset.» Another window that runs out
+  says when under its line.
+- Providers that are not installed or give no limits are behind one grey row,
+  «No data: 3», under the names bb gives them. An expired sign-in or an error
+  keeps its own amber line.
+- The band's tokens are the thread's own, with their cost. Today, the month and
+  the chart are in the Tokens widget on the home page.
+
+### Removed
+
+- The second Collapse button, the «Auto compact: off» line under the switch
+  that shows it, and the «k» after the thread limit's field.
+
 ## 0.4.75 — 2026-12-22
 
 ### Changed

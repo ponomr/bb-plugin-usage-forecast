@@ -3,7 +3,6 @@ import {
   cachedPercent,
   dayBounds,
   HEAT_WEEKS,
-  lastDays,
   payback,
   perPercent,
   periodFrom,
@@ -164,21 +163,12 @@ describe("weekly limit: tokens per percent", () => {
   });
 });
 
-describe("periodFrom and lastDays", () => {
+describe("periodFrom", () => {
   it("a period starts at its first local midnight; all has no start", () => {
     const bounds = dayBounds(NOW);
     expect(periodFrom(bounds, "all")).toBeNull();
     expect(periodFrom(bounds, "today")).toBe(new Date(2026, 11, 16).getTime());
     expect(periodFrom(bounds, "d7")).toBe(new Date(2026, 11, 10).getTime());
-  });
-
-  it("the last 30 days of a provider, padded with zeros in front", () => {
-    const days = lastDays(data(), "claude-code", 30);
-    expect(days).toHaveLength(30);
-    expect(days.at(-1)).toBe(100);
-    expect(days.at(-10)).toBe(400);
-    expect(lastDays(data({}, 3), "codex", 5)).toEqual([0, 0, 0, 0, 60]);
-    expect(lastDays(undefined, "codex", 2)).toEqual([0, 0]);
   });
 });
 

@@ -1,10 +1,10 @@
-// Limit rows shared by the collapsed and expanded composer band.
+// Limit rows of the collapsed and expanded composer band; the limits card shares the window row.
 
-import type { ProviderLimits, ThreadState } from "../shared/contract";
+import type { LimitWindow, ProviderLimits, ProviderStatus, ThreadState } from "../shared/contract";
 import { planText } from "../shared/plan";
 import { formatPercent } from "../shared/thresholds";
-import { contextPercent, formatClock, formatCost, limitPercent, formatResetAt, formatSpan, providerName, shortWindowLabel, statusText, usedOfLimit, windowLabel } from "./format";
-import { useStrings } from "./hooks";
+import { contextPercent, formatClock, formatCost, limitPercent, formatResetAt, formatRunOut, formatSpan, shortWindowLabel, statusText, usedOfLimit, windowLabel } from "./format";
+import { useProviderName, useStrings } from "./hooks";
 import { contextView, paceDetails, windowBudget, windowNote, windowView, type WindowView } from "./model";
 import { ResetCreditsRow } from "./reset-credits";
 import { Bar, Ink, SegmentBar, Toned } from "./ui";
@@ -90,51 +90,76 @@ export function CollapsedRow({ provider, state, now }: { provider: ProviderLimit
   );
 }
 
-/** A note in the window's colour: one with a pace state that is not calm. Others stay muted. */
-const paceToned = (v: WindowView) => v.pace !== null && v.tone !== "normal";
-
-export function WindowList({ provider, now }: { provider: ProviderLimits; now: number }) {
+/**
+ * One window on one line: its short label, bar, percent and time to the reset;
+ * the pace note is the tooltip. A window that runs out before its reset says
+ * when under the line, unless the band's headline has said it (`said`). The
+ * limits card and the expanded band share it; `band` adds the bar's ticks, a
+ * bold label and the window's cost.
+ */
+export function WindowRow({ window: w, now, band = false, said = false }: { window: LimitWindow; now: number; band?: boolean; said?: boolean }) {
   const s = useStrings();
+  const v = windowView(w, now);
+  const title = [windowNote(s, v, now), windowBudget(s, v, now), paceDetails(s, w)].filter((line) => line != null).join("\n");
+  // A label with no short form ("Fable") stays whole: its first letter says nothing here.
+  const label = Object.hasOwn(s.shortWindow, w.label) ? shortWindowLabel(s, w.label, w.model) : windowLabel(s, w.label, w.model);
+  // A window nobody has used since its last reset has no reset yet: a dash, not 100% left or 0% used.
+  const notStarted = w.resetsAt === null && w.usedPercent === 0;
+  const runOut = v.status === "out" && v.runOutAt !== null && !said ? formatRunOut(s, v.runOutAt, now) : null;
   return (
-    <ul className="flex flex-col gap-2">
-      {provider.windows.map((w) => {
-        const v = windowView(w, now);
-        const budget = windowBudget(s, v, now);
-        const note = windowNote(s, v, now);
-        return (
-          <li key={`${w.label}:${w.model ?? ""}`} className="flex flex-col gap-0.5" data-window={w.label} title={paceDetails(s, w)}>
-            <span className="flex items-center gap-2">
-              <span className="w-20 shrink-0 font-semibold">{windowLabel(s, w.label, w.model)}</span>
-              <WindowBar view={v} className="flex-1" />
-              <WindowPercent view={v} className="w-9 text-right font-medium tabular-nums" />
-            </span>
-            <span className={paceToned(v) ? "" : "text-muted-foreground"}>
-              {paceToned(v) ? <Toned tone={v.tone}>{note}</Toned> : note}
-              {w.cost ? <span className="text-muted-foreground"> · {formatCost(s, w.cost)}</span> : null}
-            </span>
-            {budget === null ? null : (
-              <span className="text-muted-foreground" data-testid="window-budget">
-                {budget}
-              </span>
-            )}
-          </li>
-        );
-      })}
+    <li className="flex flex-col" data-window={w.label} title={title}>
+      <span className="flex items-center gap-2">
+        <span className={cn("w-12 shrink-0 truncate", band ? "font-semibold" : "text-muted-foreground")}>{label}</span>
+        <WindowBar view={v} ticks={band} className="min-w-0 flex-1" />
+        {notStarted ? (
+          <span className="w-9 shrink-0 text-right text-muted-foreground" data-testid="window-not-started">
+            —
+          </span>
+        ) : (
+          <WindowPercent view={v} className="w-9 shrink-0 text-right font-medium tabular-nums" />
+        )}
+        {/* The time left to the reset ("4d 17h"); its tooltip has the local time. */}
+        <span className="w-14 shrink-0 whitespace-nowrap text-right" data-testid="window-reset">
+          {w.resetsAt === null ? null : <ResetTime resetsAt={w.resetsAt} now={now} className="" />}
+        </span>
+      </span>
+      {runOut === null ? null : (
+        <Toned tone={v.tone}>
+          <span data-testid="window-runs-out">{s.runsOutShort(runOut.time, runOut.weekday)}</span>
+        </Toned>
+      )}
+      {band && w.cost ? <span className="text-muted-foreground">{formatCost(s, w.cost)}</span> : null}
+    </li>
+  );
+}
+
+/** `said`: the window whose run-out the headline names. */
+export function WindowList({ provider, now, said }: { provider: ProviderLimits; now: number; said?: LimitWindow }) {
+  return (
+    <ul className="flex flex-col gap-1">
+      {provider.windows.map((w) => (
+        <WindowRow key={`${w.label}:${w.model ?? ""}`} window={w} now={now} band said={said !== undefined && said.label === w.label && said.model === w.model} />
+      ))}
     </ul>
   );
 }
 
-export function ProviderHeader({ provider, now }: { provider: ProviderLimits; now: number }) {
+/** Statuses that ask nothing of the user: the provider is not set up here or gives no limits. An expired sign-in or an error does. */
+export const quietStatus = (status: ProviderStatus) => status !== "expired" && status !== "error";
+
+/** The provider's name with its plan as the tooltip, and why it has no fresh data unless the header has said it (`said`). */
+export function ProviderHeader({ provider, now, said = false }: { provider: ProviderLimits; now: number; said?: boolean }) {
   const s = useStrings();
-  const reason = statusText(s, provider.status, provider.message);
+  const nameOf = useProviderName();
+  const reason = said ? null : statusText(s, provider.status, provider.message);
   // Windows kept from an earlier answer while the latest poll failed.
   const keptFrom = provider.status === "ok" || provider.windows.length === 0 ? null : provider.measuredAt;
-  const plan = planText(provider.planLabel, provider.planMultiplier);
   return (
     <span className="flex flex-wrap items-baseline gap-x-2">
-      <span className="font-semibold">{providerName(s, provider.providerId)}</span>
-      {plan === null ? null : <span className="text-muted-foreground">{plan}</span>}
-      {reason === null ? null : <Toned tone="amber">{reason}</Toned>}
+      <span className="font-semibold" title={planText(provider.planLabel, provider.planMultiplier) ?? undefined}>
+        {nameOf(provider.providerId)}
+      </span>
+      {reason === null ? null : <Toned tone={quietStatus(provider.status) ? "muted" : "amber"}>{reason}</Toned>}
       {keptFrom === null ? null : <span className="text-muted-foreground">{s.dataFrom(formatClock(s, keptFrom, now))}</span>}
     </span>
   );
@@ -145,11 +170,12 @@ export function Credits({ provider, hostId, now }: { provider: ProviderLimits; h
   return provider.providerId === "codex" ? <ResetCreditsRow credits={provider.resetCredits} hostId={hostId} now={now} /> : null;
 }
 
-export function ProviderBlock({ provider, hostId, now }: { provider: ProviderLimits; hostId: string | null; now: number }) {
+/** The thread's provider in the expanded band; its status is in the band's header. */
+export function ProviderBlock({ provider, hostId, now, said }: { provider: ProviderLimits; hostId: string | null; now: number; said?: LimitWindow }) {
   return (
     <section className="flex flex-col gap-1" data-provider={provider.providerId}>
-      <ProviderHeader provider={provider} now={now} />
-      {provider.windows.length === 0 ? null : <WindowList provider={provider} now={now} />}
+      <ProviderHeader provider={provider} now={now} said />
+      {provider.windows.length === 0 ? null : <WindowList provider={provider} now={now} said={said} />}
       <Credits provider={provider} hostId={hostId} now={now} />
     </section>
   );

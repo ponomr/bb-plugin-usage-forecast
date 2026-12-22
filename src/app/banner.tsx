@@ -1,31 +1,30 @@
 // Composer band of a thread, after the band of claude-code-usage-quota-mod
 // (see NOTICE). The header has the headline, the auto-compact switch with the
 // threshold it acts at and the compact button; the collapsed row has a bar per limit
-// window and the context bar; the expanded view has each window with its pace
-// note, the context breakdown and the other providers. On a phone the
-// expanded part scrolls inside a capped height, so the header with the
-// collapse button never leaves the screen.
+// window and the context bar. The expanded view keeps words for the headline:
+// one line per window, for the context and per other provider, then a foot row
+// with the past compacts, the providers without data, the thread's tokens and
+// the refresh. Details open on tap (the context's, another provider's windows) or
+// are tooltips (the pace notes). On a phone the expanded part scrolls inside a
+// capped height, so the header with the collapse button never leaves the screen.
 
 import { useState, type ReactNode } from "react";
-import type { ProviderLimits, ThreadState } from "../shared/contract";
+import type { LimitsSnapshot, ProviderLimits, ThreadState } from "../shared/contract";
 import { planText } from "../shared/plan";
 import { formatPercent } from "../shared/thresholds";
-import { CompactButton, ContextPanel } from "./context-row";
+import { CompactButton, ContextPanel, ContextSummary } from "./context-row";
 import { threadCostTitle, contextPercent, formatClock, formatSpan, formatTokens, providerName, shortWindowLabel, statusText } from "./format";
 import { autoCompactNext } from "./auto-compact-next";
-import { useCompact, useComposerThreadId, useExpanded, useHiddenProviders, useHideProvider, useNow, useSetOverride, useSnapshot, useThreadState, useTokens, type CompactState, useBandShown, useStrings } from "./hooks";
+import { useCompact, useComposerThreadId, useExpanded, useHiddenProviders, useHideProvider, useNow, useProviderName, useSetOverride, useSnapshot, useThreadState, useTokens, type CompactState, useBandShown, useStrings } from "./hooks";
 import { bannerView, bandAlert, contextView, headline, threadHost, windowView, type BannerView } from "./model";
 import { formatUsd } from "../shared/costs";
 import { formatTokenCount, type TokenPair } from "../shared/tokens";
-import { TokenSpark } from "./tokens-panel";
 import { RecentCompacts } from "./settings-section";
 import { CardActions } from "./card-actions";
 import { headerProviders } from "./header-model";
 import { CONTROL_HEIGHT, CONTROL_HOVER, ICON_BUTTON, Ink, PHONE_EDGE_36, SMALL_BUTTON, Switch, Toned } from "./ui";
 import { Button } from "../../components/ui/button";
-import { CollapsedRow, WindowList, WindowPercent, ProviderHeader, Credits, ProviderBlock } from "./banner-windows";
-
-export { ResetTime, WindowBar, WindowPercent } from "./banner-windows";
+import { CollapsedRow, WindowList, WindowPercent, ProviderHeader, Credits, ProviderBlock, quietStatus } from "./banner-windows";
 
 function Status({ view, now }: { view: BannerView; now: number }) {
   const s = useStrings();
@@ -123,20 +122,18 @@ function AutoCompactControls({
   );
 }
 
-/** Why auto-compact has not run yet, or when it will; nothing while it is off. */
+/** Why auto-compact has not run yet, or when it will; nothing while it is off or the context is below its threshold, which the context's percent shows. */
 function NextText({ state, enabled, now }: { state: ThreadState; enabled: boolean; now: number }) {
   const s = useStrings();
   const next = autoCompactNext(state, enabled, now);
-  if (next === null || next.kind === "unknown") return null;
+  if (next === null || next.kind === "unknown" || next.kind === "below") return null;
   const t = s.autoCompactNext;
   const text =
     next.kind === "planned"
       ? t.planned(formatSpan(s, next.at - now))
       : next.kind === "cooldown"
         ? t.cooldown(formatClock(s, next.until, now))
-        : next.kind === "below"
-          ? t.below(formatPercent(next.percent))
-          : t[next.kind];
+        : t[next.kind];
   return (
     <span className="text-muted-foreground" data-testid="auto-compact-next" data-next={next.kind}>
       · {text}
@@ -160,17 +157,18 @@ function Disclosure({ summary, children, ...rest }: { summary: ReactNode; childr
         <span aria-hidden className="w-3 shrink-0 text-muted-foreground">
           {open ? "▾" : "▸"}
         </span>
-        <span className="min-w-0">{summary}</span>
+        <span className="min-w-0 flex-1">{summary}</span>
       </button>
       {open ? <div className="pl-4">{children}</div> : null}
     </section>
   );
 }
 
-/** Another provider: its name and each window's percent on one line, the full windows on tap. */
 /**
- * `canHide` is false for the thread's own provider, which the band always shows.
- * Codex's reset credits stay in view under the line, outside the closed windows.
+ * Another provider on one line: its name and each window's percent, the windows
+ * on tap. Without windows only the reason. `canHide` is false for the thread's
+ * own provider, which the band always shows. Codex's reset credits stay in view
+ * under the line, outside the closed windows.
  */
 function OtherProvider({ provider, hostId, now, canHide }: { provider: ProviderLimits; hostId: string | null; now: number; canHide: boolean }) {
   const s = useStrings();
@@ -214,16 +212,83 @@ function OtherProvider({ provider, hostId, now, canHide }: { provider: ProviderL
   );
 }
 
+/** One of the foot row's choices; its content opens under the row. */
+function FootToggle({ open, onClick, children }: { open: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className={`inline-flex cursor-pointer items-center gap-1.5 text-muted-foreground hover:text-foreground ${CONTROL_HEIGHT}`}
+      aria-expanded={open}
+      onClick={onClick}
+    >
+      <span aria-hidden>{open ? "▾" : "▸"}</span>
+      <span>{children}</span>
+    </button>
+  );
+}
+
+/** The expanded band's last row: past compacts and providers without data (each opens under it), the thread's tokens, the data's age, refresh and settings. */
+function FootRow({
+  compactions,
+  noData,
+  threadId,
+  providerId,
+  hostId,
+  polledAt,
+  now,
+}: {
+  compactions: LimitsSnapshot["recentCompactions"];
+  noData: ProviderLimits[];
+  threadId: string;
+  providerId: string | null;
+  hostId: string | null;
+  polledAt: number | null;
+  now: number;
+}) {
+  const s = useStrings();
+  const [open, setOpen] = useState<"compacts" | "noData" | null>(null);
+  const flip = (part: "compacts" | "noData") => setOpen(open === part ? null : part);
+  return (
+    <div className="flex flex-col gap-1 border-t pt-1" data-testid="band-foot">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {compactions.length === 0 ? null : (
+          <FootToggle open={open === "compacts"} onClick={() => flip("compacts")}>
+            {s.compactsCount(compactions.length)}
+          </FootToggle>
+        )}
+        {noData.length === 0 ? null : (
+          <FootToggle open={open === "noData"} onClick={() => flip("noData")}>
+            {s.noDataCount(noData.length)}
+          </FootToggle>
+        )}
+        <TokensLine threadId={threadId} providerId={providerId} />
+        <div className="ml-auto">
+          <CardActions polledAt={polledAt} now={now} short />
+        </div>
+      </div>
+      {open === "compacts" && compactions.length > 0 ? <RecentCompacts entries={compactions} now={now} heading={false} /> : null}
+      {open === "noData" && noData.length > 0 ? (
+        <div className="flex flex-col gap-1" data-testid="no-data">
+          {noData.map((p) => (
+            <OtherProvider key={p.providerId} provider={p} hostId={hostId} now={now} canHide />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** Hides another provider here, in the sidebar sign and in pushes (the `hiddenProviders` setting). */
 function HideButton({ providerId }: { providerId: string }) {
   const s = useStrings();
+  const name = useProviderName()(providerId);
   const hideProvider = useHideProvider();
   return (
     <button
       type="button"
       className={`inline-flex items-center text-muted-foreground underline-offset-2 hover:underline ${CONTROL_HEIGHT}`}
-      aria-label={s.hideProviderLabel(providerName(s, providerId))}
-      title={s.hideProviderLabel(providerName(s, providerId))}
+      aria-label={s.hideProviderLabel(name)}
+      title={s.hideProviderLabel(name)}
       data-testid="hide-provider"
       onClick={() => hideProvider(providerId)}
     >
@@ -235,33 +300,24 @@ function HideButton({ providerId }: { providerId: string }) {
 const fullPair = (p: TokenPair) => `${formatTokens(p.work)} (${formatTokens(p.all)})`;
 
 /**
- * UF-12 R8: "Tokens: thread 86k · today 310k · month 4.2M". "today" and
- * "month" are the thread's provider across its BB threads. No line without
- * data, and none while the query loads or after it failed.
+ * UF-12 R8: the thread's own total and cost, "Thread: 86k · ≈ $4.20"; the
+ * tooltip adds its provider's sums for today and the month. No line without
+ * the thread's data, and none while the query loads or after it failed.
  */
 function TokensLine({ threadId, providerId }: { threadId: string; providerId: string | null }) {
   const s = useStrings();
   const data = useTokens(threadId).data;
-  if (data === undefined) return null;
+  if (data === undefined || data.thread === null) return null;
   const sums = providerId === null ? undefined : data.providers.find((p) => p.providerId === providerId);
-  if (data.thread === null && sums === undefined) return null;
-  const short = (p: TokenPair | undefined) => (p === undefined ? null : formatTokenCount(p.work, s.lang));
-  const full = (p: TokenPair | undefined) => (p === undefined ? null : fullPair(p));
-  const thread = data.thread ?? undefined;
-  const cost = thread?.cost;
-  const threadText = cost === undefined ? short(thread) : `${short(thread)} (≈ ${formatUsd(cost.usd)})`;
-  const title = s.tokensTitle(full(thread), full(sums?.today), full(sums?.month));
+  const { cost } = data.thread;
+  const title = s.tokensTitle(fullPair(data.thread), sums === undefined ? null : fullPair(sums.today), sums === undefined ? null : fullPair(sums.month));
   return (
-    <span className="inline-flex items-center gap-2">
-      <span className="text-muted-foreground" data-testid="tokens-line" title={cost === undefined ? title : `${title} ${threadCostTitle(s, cost)}`}>
-        {s.tokensLine(threadText, short(sums?.today), short(sums?.month))}
-      </span>
-      {providerId === null ? null : <TokenSpark providerId={providerId} />}
+    <span className="text-muted-foreground tabular-nums" data-testid="tokens-line" title={cost === undefined ? title : `${title} ${threadCostTitle(s, cost)}`}>
+      {s.tokensThread(formatTokenCount(data.thread.work, s.lang), cost === undefined ? null : formatUsd(cost.usd))}
     </span>
   );
 }
 
-/** The band, unless the `showBand` setting is off. */
 /** The calm band without a thread, for the settings page preview: the header's first provider. */
 export function BandPreview() {
   const now = useNow();
@@ -273,6 +329,7 @@ export function BandPreview() {
   );
 }
 
+/** The band, unless the `showBand` setting is off. */
 export function Banner() {
   return useBandShown() ? <Band /> : null;
 }
@@ -294,6 +351,11 @@ function Band() {
   const host = snapshot.data === undefined ? null : threadHost(snapshot.data.hosts, state?.hostId);
   const ownHost = host === null || typeof host === "string" ? null : host;
   const primary = view.kind === "limits" ? view.primary : null;
+  const said = primary === null ? undefined : headline(s, primary.windows.map((w) => windowView(w, now)), now)?.runsOut;
+  const own = state?.providerId ?? null;
+  const others = view.kind === "limits" ? view.others : [];
+  // A provider that is not set up here or gives no limits goes behind «No data»; one that needs the user (an expired sign-in, an error) keeps its line, and so does the thread's own.
+  const listed = others.filter((p) => p.windows.length > 0 || p.providerId === own || !quietStatus(p.status));
   const ctx = state?.context ? contextView(state.context) : null;
   const asking = askAt !== null && ctx !== null && Math.round(ctx.percent) >= askAt;
   const data = snapshot.data;
@@ -385,40 +447,32 @@ function Band() {
       {expanded ? (
         <div
           // On a phone the last row's invisible edge needs room, or it would make the box scroll.
-          className="flex max-h-[45dvh] flex-col gap-3 overflow-y-auto overscroll-contain border-t pt-2 max-md:pointer-coarse:pb-1"
+          className="flex max-h-[45dvh] flex-col gap-1.5 overflow-y-auto overscroll-contain border-t pt-2 max-md:pointer-coarse:pb-1"
           data-testid="banner-details"
         >
-          <div className="flex flex-wrap gap-4">
-            {primary === null ? null : (
-              <div className="min-w-[14rem] flex-1">
-                <ProviderBlock provider={primary} hostId={ownHost?.hostId ?? null} now={now} />
-              </div>
-            )}
-            {state === undefined ? null : (
-              <div className="min-w-[14rem] flex-1">
-                <ContextPanel state={state} />
-              </div>
-            )}
-          </div>
-          {view.kind === "limits" && view.others.length > 0 ? (
-            <div className="flex flex-col gap-1">
-              {view.others.map((p) => (
-                <OtherProvider key={p.providerId} provider={p} hostId={ownHost?.hostId ?? null} now={now} canHide={p.providerId !== (state?.providerId ?? null)} />
+          <div className="grid gap-x-7 gap-y-1 @2xl:grid-cols-2">
+            {primary === null ? null : <ProviderBlock provider={primary} hostId={ownHost?.hostId ?? null} now={now} said={said} />}
+            <div className="flex min-w-0 flex-col gap-1">
+              {state === undefined ? null : (
+                <Disclosure summary={<ContextSummary state={state} />}>
+                  <ContextPanel state={state} band />
+                </Disclosure>
+              )}
+              {listed.map((p) => (
+                <OtherProvider key={p.providerId} provider={p} hostId={ownHost?.hostId ?? null} now={now} canHide={p.providerId !== own} />
               ))}
             </div>
-          ) : null}
-          <TokensLine threadId={threadId} providerId={state?.providerId ?? null} />
+          </div>
           {ownHost?.pollError && view.kind !== "error" ? <Toned tone="amber">{s.pollFailed(ownHost.pollError)}</Toned> : null}
-          {data === undefined || data.recentCompactions.length === 0 ? null : (
-            <Disclosure summary={<span className="font-medium">{s.recentCompactsCount(data.recentCompactions.length)}</span>}>
-              <RecentCompacts entries={data.recentCompactions} now={now} heading={false} />
-            </Disclosure>
-          )}
-          <CardActions polledAt={ownHost?.polledAt ?? null} now={now}>
-            <Button size="sm" variant="ghost" className={SMALL_BUTTON} onClick={() => setExpanded(false)}>
-              ▲ {s.collapse}
-            </Button>
-          </CardActions>
+          <FootRow
+            compactions={data?.recentCompactions ?? []}
+            noData={others.filter((p) => !listed.includes(p))}
+            threadId={threadId}
+            providerId={own}
+            hostId={ownHost?.hostId ?? null}
+            polledAt={ownHost?.polledAt ?? null}
+            now={now}
+          />
         </div>
       ) : null}
     </div>

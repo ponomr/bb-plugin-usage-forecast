@@ -4,7 +4,6 @@
 // `tokenDays` (src/server/token-counter.ts); model: tokens-model.ts.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from "react";
-import { experimental_useProviders } from "@get-bb/plugin-sdk/app";
 import { cn } from "../../lib/utils";
 import { providerColors, type ProviderColor } from "../shared/provider-colors";
 import type { TokenProjects, TokenThreads } from "../shared/contract";
@@ -19,6 +18,7 @@ import {
   threadPath,
   useHiddenProviders,
   useNow,
+  useProviderDirectory,
   useSettingsLoaded,
   useSnapshot,
   useStrings,
@@ -49,7 +49,6 @@ import {
   tokensModel,
   type HeatCell,
   type TokenPeriod,
-  lastDays,
   type PerPercent,
   type TokenRow,
   weeklyWindows,
@@ -193,12 +192,6 @@ function useWeeksThatFit() {
     return () => observer.disconnect();
   }, []);
   return { ref, weeks };
-}
-
-/** bb's provider names and icon tints; empty while the directory loads. */
-function useDirectory() {
-  const { providers } = experimental_useProviders();
-  return useMemo(() => new Map(providers.map((p) => [p.id, p])), [providers]);
 }
 
 const fmt = (s: Strings, n: number) => formatTokenCount(n, s.lang);
@@ -645,54 +638,6 @@ function ProjectRows({ s, data, hidden, open, total }: { s: Strings; data: Token
   });
 }
 
-const SPARK_DAYS = 30;
-const SPARK_BAR = 2;
-const SPARK_GAP = 1;
-const SPARK_HEIGHT = 12;
-
-/** The band's 30-day chart of one provider's tokens, in the provider's colour; today is the last bar. */
-export function TokenSpark({ providerId }: { providerId: string }) {
-  const s = useStrings();
-  const dark = useDark();
-  const directory = useDirectory();
-  const data = useTokenDays().query.data;
-  const days = lastDays(data, providerId, SPARK_DAYS);
-  const max = Math.max(0, ...days);
-  if (data === undefined || max === 0) return null;
-  const color = providerColors([providerId], (id) => directory.get(id)?.strings?.iconTint).get(providerId)!;
-  const total = days.reduce((a, b) => a + b, 0);
-  const width = SPARK_DAYS * (SPARK_BAR + SPARK_GAP) - SPARK_GAP;
-  return (
-    <svg
-      role="img"
-      aria-label={s.tokensSparkTitle(fmt(s, total))}
-      width={width}
-      height={SPARK_HEIGHT}
-      viewBox={`0 0 ${width} ${SPARK_HEIGHT}`}
-      className="shrink-0"
-      data-testid="token-spark"
-    >
-      <title>{s.tokensSparkTitle(fmt(s, total))}</title>
-      {days.map((v, i) => {
-        // An empty day keeps a 1px stub, so the 30 days read as a row.
-        const h = v === 0 ? 1 : Math.max(1.5, (v / max) * SPARK_HEIGHT);
-        return (
-          <rect
-            key={i}
-            x={i * (SPARK_BAR + SPARK_GAP)}
-            y={SPARK_HEIGHT - h}
-            width={SPARK_BAR}
-            height={h}
-            rx={0.5}
-            fill={v === 0 ? "currentColor" : dark ? color.dark : color.light}
-            opacity={v === 0 ? 0.25 : 1}
-          />
-        );
-      })}
-    </svg>
-  );
-}
-
 export function TokensPanel() {
   const s = useStrings();
   const dark = useDark();
@@ -707,7 +652,7 @@ export function TokensPanel() {
   const view = useSyncExternalStore(viewStore.subscribe, viewStore.get, viewStore.get);
   const { query, bounds } = useTokenDays();
   const snapshot = useSnapshot().data;
-  const directory = useDirectory();
+  const directory = useProviderDirectory();
   const lastData = useMemo(() => (last === null ? undefined : rebaseDays(last.data, last.bounds, bounds)), [last, bounds]);
   const data = query.data ?? (query.error ? undefined : lastData);
   const planSource = snapshot ?? last?.snapshot;

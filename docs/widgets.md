@@ -8,11 +8,12 @@ auto-compact switch and Compact are in view.
 
 ![The band above the composer with the headline, the auto-compact switch, the Compact button and one bar per window](screenshots/band.png)
 
-The expanded band: every window of the thread's provider with its pace note,
-the context breakdown, the other providers, the token totals with the last
-30 days' spark, the recent compacts and the refresh and settings buttons.
+The expanded band: one line per window of the thread's provider, the context
+(opened here to its breakdown and the thread's limit), the other providers,
+and a last row with the past compacts, the providers without data, the
+thread's tokens and the refresh and settings buttons.
 
-![The expanded band with limit windows, the context breakdown and token totals](screenshots/expanded.png)
+![The expanded band with one line per limit window, the opened context breakdown and the thread's tokens](screenshots/expanded.png)
 
 The header limits and the limits card a press on them opens: one tab per
 host, one line per window with bar, percent and the time to reset, Codex's

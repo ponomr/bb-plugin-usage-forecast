@@ -22,9 +22,12 @@ export const en = {
   unit: { d: "d", h: "h", m: "m" },
   // Headline
   limitReached: (at: string | null) => (at === null ? "Limit reached." : `Limit reached. Back ${at}.`),
-  willRunOut: (reset: string) => `Runs out before ${reset}.`,
+  /** A window as the headline's subject; any other goes by its label ("Fable"). */
+  windowSubject: { "Current session": "5-hour limit", "Weekly limit": "Weekly limit" } as Readonly<Record<string, string>>,
+  /** A window that runs out before its reset; `when` from runsOutShort. */
+  willRunOut: (window: string, when: string) => `${window} ${when}.`,
   /** A window that runs out within a tenth of its length: the span until then. */
-  runOutIn: (span: string) => `Runs out in ${span}.`,
+  runOutIn: (window: string, span: string) => `${window} runs out in ${span}.`,
   /** A window that lasts with little to spare: the projected percent used at the reset. */
   tightHeadline: (p: number, reset: string, left: boolean) => `Tight: ~${p}%${left ? " left" : ""} by ${reset}.`,
   onTrack: (reset: string) => `On track to ${reset}.`,
@@ -38,7 +41,7 @@ export const en = {
   shortWindow: { "Current session": "5H", "Weekly limit": "W" } as Readonly<Record<string, string>>,
   fullWindow: { "Current session": "5 Hour", "Weekly limit": "Weekly" } as Readonly<Record<string, string>>,
   hitNote: (reset: string | null) => (reset === null ? "Limit reached" : `Limit reached – ${reset}`),
-  /** The sidebar card's one-line form of `runsOut`. */
+  /** The one-line form of `runsOut`: under a window's row and in the headline. */
   runsOutShort: (time: string, day: string | null) => `runs out ${day === null ? `at ${time}` : `${day} ${time}`}`,
   /** The header's forecast for a window that runs out today: "out 14:20". */
   headerOut: (time: string) => `out ${time}`,
@@ -104,8 +107,9 @@ export const en = {
   /** The button that hides another provider in the band, the sign and pushes. */
   hideProvider: "Hide",
   hideProviderLabel: (provider: string) => `Hide ${provider} here and in notifications`,
-  collapse: "Collapse",
-  recentCompactsCount: (n: number) => `Recent compacts (${n})`,
+  compactsCount: (n: number) => `Compacts: ${n}`,
+  /** The band's providers without limits, behind one row. */
+  noDataCount: (n: number) => `No data: ${n}`,
   // Context
   context: "Context",
   /** The context label in the collapsed row. */
@@ -143,14 +147,13 @@ export const en = {
   /** The button's title when it summarises and clears. */
   summaryClearTitle: "Ask the agent for a summary, clear the context and send the summary back",
   autoCompact: "Auto compact",
-  autoCompactAt: (p: string) => `Auto compact at ${p}`,
+  autoCompactAt: (p: string) => `Auto compact ${p}`,
   autoCompactHint: "Auto compact for this thread. Threshold: settings or context card.",
   /** What auto-compact does next, after its threshold in the band. */
   autoCompactNext: {
     unsupported: "this agent cannot compact",
     planned: (span: string) => `compacts in ${span}, before the cache expires`,
     cooldown: (time: string) => `waits until ${time} after the last try`,
-    below: (p: string) => `now ${p}`,
     afterTurn: "compacts after this turn",
     nextTurn: "compacts after the next turn",
   },
@@ -197,13 +200,8 @@ export const en = {
   /** Next to a shared account's provider: the other hosts signed in to it. */
   alsoOn: (hosts: string) => `also ${hosts}`,
   // Token totals (UF-12)
-  /** The band's line: "Tokens: thread 86k · today 310k · month 4.2M"; null parts are left out. */
-  tokensLine: (thread: string | null, today: string | null, month: string | null) =>
-    `Tokens: ${[thread === null ? null : `thread ${thread}`, today === null ? null : `today ${today}`, month === null ? null : `month ${month}`]
-      .filter((p) => p !== null)
-      .join(" · ")}`,
-  /** The card's text per provider: "today 310k · month 4.2M". */
-  tokensTodayMonth: (today: string, month: string) => `today ${today} · month ${month}`,
+  /** The band's line: "Thread: 86k · ≈ $4.20"; `cost` is null without a price. */
+  tokensThread: (tokens: string, cost: string | null) => `Thread: ${tokens}${cost === null ? "" : ` · ≈ ${cost}`}`,
   /** The line's tooltip: full sums without cache reads, with them in brackets; null parts are left out. */
   tokensTitle: (thread: string | null, today: string | null, month: string | null) =>
     [
@@ -293,8 +291,6 @@ export const en = {
   tokensThreadsFrom: (date: string) => `Threads are counted by day from ${date}; before that a thread counts in full if its last turn falls in the period (≈, an estimate).`,
   /** Tooltip of a top thread's estimated count. */
   tokensEstimated: "Estimate: includes the thread's tokens from before daily counting began.",
-  /** The band's 30-day chart: "Last 30 days: 2.1B". */
-  tokensSparkTitle: (total: string) => `Last 30 days: ${total}`,
   // Settings section
   /** `claude` and `codex` are null when their limit is auto. */
   settingsSummary: (on: boolean, t: number, i: number, limit: string, claude: string | null, codex: string | null) =>
@@ -390,8 +386,9 @@ export const ru: Strings = {
   percentLeft: (p) => `осталось ${p}`,
   unit: { d: "д", h: "ч", m: "м" },
   limitReached: (at) => (at === null ? "Лимит исчерпан." : `Лимит исчерпан. Снова ${at}.`),
-  willRunOut: (reset) => `Кончится до ${reset}.`,
-  runOutIn: (span) => `Кончится через ${span}.`,
+  windowSubject: { "Current session": "Лимит 5 часов", "Weekly limit": "Недельный лимит" },
+  willRunOut: (window, when) => `${window} ${when}.`,
+  runOutIn: (window, span) => `${window} кончится через ${span}.`,
   tightHeadline: (p, reset, left) => (left ? `Впритык: останется ~${p}% до ${reset}.` : `Впритык: ~${p}% до ${reset}.`),
   onTrack: (reset) => `Хватит до ${reset}.`,
   resetAtTime: (time) => `сброса в ${time}`,
@@ -445,8 +442,8 @@ export const ru: Strings = {
   hideDetails: "Свернуть",
   hideProvider: "Скрыть",
   hideProviderLabel: (provider) => `Скрыть ${provider} здесь и в уведомлениях`,
-  collapse: "Свернуть",
-  recentCompactsCount: (n) => `Последние сжатия (${n})`,
+  compactsCount: (n) => `Сжатия: ${n}`,
+  noDataCount: (n) => `Без данных: ${n}`,
   context: "Контекст",
   contextShort: "Конт",
   contextTitle: (limit, window) => limit < window ? `Контекст: занято из лимита ${limit.toLocaleString("ru-RU")} (окно ${window.toLocaleString("ru-RU")})` : "Контекст",
@@ -477,13 +474,12 @@ export const ru: Strings = {
   compactDidNotStart: "Сжатие не запустилось",
   summaryClearTitle: "Попросить агента о пересказе, очистить контекст и отправить пересказ обратно",
   autoCompact: "Авто-компакт",
-  autoCompactAt: (p) => `Авто-компакт на ${p}`,
+  autoCompactAt: (p) => `Авто-компакт ${p}`,
   autoCompactHint: "Авто-компакт треда. Порог — в настройках или карточке контекста.",
   autoCompactNext: {
     unsupported: "этот агент не умеет сжиматься",
     planned: (span) => `сожмётся через ${span}, до конца кэша`,
     cooldown: (time) => `ждёт до ${time} после прошлой попытки`,
-    below: (p) => `сейчас ${p}`,
     afterTurn: "сожмётся после этого хода",
     nextTurn: "сожмётся после следующего хода",
   },
@@ -520,11 +516,7 @@ export const ru: Strings = {
   paceStateName: { calm: "в норме", tight: "впритык", short: "не хватит до сброса", critical: "критично", hit: "лимит исчерпан" },
   noLimitsData: "Нет данных о лимитах",
   alsoOn: (hosts) => `также ${hosts}`,
-  tokensLine: (thread, today, month) =>
-    `Токены: ${[thread === null ? null : `тред ${thread}`, today === null ? null : `сегодня ${today}`, month === null ? null : `месяц ${month}`]
-      .filter((p) => p !== null)
-      .join(" · ")}`,
-  tokensTodayMonth: (today, month) => `сегодня ${today} · месяц ${month}`,
+  tokensThread: (tokens, cost) => `Тред: ${tokens}${cost === null ? "" : ` · ≈ ${cost}`}`,
   tokensTitle: (thread, today, month) =>
     [
       "Токены без чтения кэша (с ним — в скобках).",
@@ -584,7 +576,6 @@ export const ru: Strings = {
   tokensUntitled: "Тред без названия",
   tokensThreadsFrom: (date) => `Треды считаются по дням с ${date}; до этого тред засчитан целиком, если его последний ход попал в период (≈ — оценка).`,
   tokensEstimated: "Оценка: включает токены треда до начала подсчёта по дням.",
-  tokensSparkTitle: (total) => `За 30 дней: ${total}`,
   settingsSummary: (on, t, i, limit, claude, codex) =>
     `Лимит контекста: Claude Code ${claude ?? "авто"}, Codex ${codex ?? "авто"}, остальные ${limit} токенов. Авто-компакт: ${
       on ? `вкл, порог ${t}% от лимита` : "выкл"

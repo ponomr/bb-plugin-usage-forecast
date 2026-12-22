@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { TokenDaysInput, Tokens } from "../src/shared/contract";
+import type { Tokens } from "../src/shared/contract";
 import { worstProvider } from "../src/app/model";
 import { backend, callsTo, forecastOf, provider, render, snapshot, T, threadState, win } from "./app-fixtures";
 import { Banner, twoProviders, findWindow, providerBlock } from "./banner-fixtures";
@@ -14,7 +14,7 @@ describe("band, Russian", () => {
     expect((await screen.findByTestId("headline")).textContent).toMatch(/^Впритык: ~92% до сброса .+\.$/);
     expect(await screen.findByRole("button", { name: "Сжать" })).toBeTruthy();
     expect(screen.getByRole("switch", { name: "Авто-компакт" })).toBeTruthy();
-    expect((await screen.findByTestId("context-details")).textContent).toContain("Контекст занято 60%");
+    expect((await screen.findByTestId("context-summary")).textContent).toBe("Контекст60%90k / 150k");
   });
 });
 
@@ -34,9 +34,9 @@ describe("band, pace state", () => {
     expect(fill(session)).toContain("bg-[#22b856]");
     await expand();
     const row = await findWindow("Current session", providerBlock("claude-code"));
-    const note = within(row).getByText(/Lasts, ~83% used/);
-    expect(note.getAttribute("data-tone")).toBeNull();
-    expect(note.className).toContain("text-muted-foreground");
+    expect(row.title).toContain("Lasts, ~83% used");
+    expect(within(row).getByText("80%").getAttribute("data-tone")).toBe("normal");
+    expect(fill(row)).toContain("bg-[#22b856]");
   });
 
   it("AE3: a tight window at 92 % is amber, its note too", async () => {
@@ -46,7 +46,8 @@ describe("band, pace state", () => {
     expect(fill(session)).toContain("bg-[#ea8a0c]");
     await expand();
     const row = await findWindow("Current session", providerBlock("claude-code"));
-    expect(within(row).getByText(/^Tight, ~94% used/).getAttribute("data-tone")).toBe("amber");
+    expect(row.title).toMatch(/^Tight, ~94% used/);
+    expect(within(row).getByText("92%").getAttribute("data-tone")).toBe("amber");
   });
 
   it("a held will-not-last window stays amber while its note says it lasts", async () => {
@@ -55,8 +56,9 @@ describe("band, pace state", () => {
     await expand();
     expect((await screen.findByTestId("headline")).textContent).toMatch(/^On track/);
     const row = await findWindow("Current session", providerBlock("claude-code"));
-    expect(within(row).getByText(/Lasts, ~80% used/).getAttribute("data-tone")).toBe("amber");
-    expect(screen.queryByTestId("window-budget")).toBeNull();
+    expect(row.title).toMatch(/^Lasts, ~80% used/);
+    expect(row.title).not.toContain("to last");
+    expect(within(row).getByText("40%").getAttribute("data-tone")).toBe("amber");
   });
 
   it("a held will-not-last window whose run-out is now close is red with the critical headline", async () => {
@@ -64,7 +66,7 @@ describe("band, pace state", () => {
     render(Banner, {}, backend({ snapshot: one(w) }));
     expect(within(await findWindow("Current session")).getByText("50%").getAttribute("data-tone")).toBe("red");
     const head = await screen.findByTestId("headline");
-    expect(head.textContent).toBe("Runs out in 20m.");
+    expect(head.textContent).toBe("5-hour limit runs out in 20m.");
     expect(head.firstElementChild!.getAttribute("data-tone")).toBe("red");
   });
 
@@ -72,7 +74,7 @@ describe("band, pace state", () => {
     const { pace: _pace, ...old } = win("Current session", 40, { forecast: runsOut(200, 90 * 60_000) });
     render(Banner, {}, backend({ snapshot: one(old as ReturnType<typeof win>) }));
     expect(within(await findWindow("Current session")).getByText("40%").getAttribute("data-tone")).toBe("amber");
-    expect((await screen.findByTestId("headline")).textContent).toMatch(/^Runs out before/);
+    expect((await screen.findByTestId("headline")).textContent).toMatch(/^5-hour limit runs out/);
   });
 
   it("without a thread provider shows the one with the worst state, not the highest projection", () => {
@@ -122,6 +124,44 @@ describe("hidden providers (UF-11)", () => {
   });
 });
 
+describe("providers without data", () => {
+  const expand = async () => fireEvent.click(await screen.findByRole("button", { name: "Show details" }));
+
+  it("go behind one grey row that opens their names and reasons", async () => {
+    const s = snapshot([
+      provider("claude-code", [win("Current session", 40)]),
+      provider("acp-opencode", [], { status: "unauthenticated" }),
+      provider("acp-grok", [], { status: "not_installed" }),
+    ]);
+    const providers = { status: "ready" as const, providers: [{ id: "acp-grok", displayName: "Grok Build" }] };
+    render(Banner, {}, backend({ snapshot: s }), { providers: providers as never });
+    await expand();
+    const row = await screen.findByRole("button", { name: "No data: 2" });
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    expect(providerBlock("acp-grok")()).toBeNull();
+    fireEvent.click(row);
+    // bb's own name where it has one; the reason asks for nothing, so it is grey.
+    expect(providerBlock("acp-grok")()!.textContent).toBe("Grok Buildnot installedHide");
+    expect(within(providerBlock("acp-opencode")()!).getByText("no usage access").getAttribute("data-tone")).toBe("muted");
+    fireEvent.click(row);
+    expect(providerBlock("acp-grok")()).toBeNull();
+  });
+
+  it("an expired sign-in or an error keeps its own amber line", async () => {
+    const s = snapshot([
+      provider("claude-code", [win("Current session", 40)]),
+      provider("codex", [], { status: "expired" }),
+      provider("acp-opencode", [], { status: "error", message: "timeout" }),
+    ]);
+    render(Banner, {}, backend({ snapshot: s }));
+    await expand();
+    await waitFor(() => expect(providerBlock("codex")()).not.toBeNull());
+    expect(within(providerBlock("codex")()!).getByText("sign-in expired").getAttribute("data-tone")).toBe("amber");
+    expect(within(providerBlock("acp-opencode")()!).getByText("error: timeout").getAttribute("data-tone")).toBe("amber");
+    expect(screen.queryByRole("button", { name: /No data/ })).toBeNull();
+  });
+});
+
 describe("Hide button (UF-11 U4)", () => {
   const expand = async () => fireEvent.click(await screen.findByRole("button", { name: "Show details" }));
   const three = () =>
@@ -131,10 +171,13 @@ describe("Hide button (UF-11 U4)", () => {
       provider("acp-opencode", [], { status: "unauthenticated" }),
     ]);
 
+  const openNoData = async (name = "No data: 1") => fireEvent.click(await screen.findByRole("button", { name }));
+
   it("hides another provider at once and saves it (AE6)", async () => {
     const b = backend({ snapshot: three() });
     render(Banner, {}, b);
     await expand();
+    await openNoData();
     const hide = await screen.findByRole("button", { name: "Hide acp-opencode here and in notifications" });
     expect(hide.textContent).toBe("Hide");
     expect(hide.parentElement!.closest("button")).toBeNull();
@@ -175,6 +218,7 @@ describe("Hide button (UF-11 U4)", () => {
     const b = backend({ snapshot: three(), hideProvider: async () => Promise.reject(new Error("settings write failed")) });
     render(Banner, {}, b);
     await expand();
+    await openNoData();
     fireEvent.click(await screen.findByRole("button", { name: "Hide acp-opencode here and in notifications" }));
     await waitFor(() => expect(callsTo(b, "hideProvider")).toHaveLength(1));
     await waitFor(() => expect(providerBlock("acp-opencode")()).not.toBeNull());
@@ -184,6 +228,7 @@ describe("Hide button (UF-11 U4)", () => {
   it("speaks Russian", async () => {
     render(Banner, {}, backend({ snapshot: three() }), { settings: { language: "ru" } });
     fireEvent.click(await screen.findByRole("button", { name: "Подробнее" }));
+    await openNoData("Без данных: 1");
     const hide = await screen.findByRole("button", { name: "Скрыть acp-opencode здесь и в уведомлениях" });
     expect(hide.textContent).toBe("Скрыть");
   });
@@ -199,15 +244,14 @@ describe("band, token line (UF-12)", () => {
     backfillDone: true,
   });
 
-  it("shows the thread, today and month of the thread's provider, below the limit windows", async () => {
+  it("shows the thread's own tokens in the foot row", async () => {
     const b = backend({ tokens: counted });
     render(Banner, {}, b);
     expect(screen.queryByTestId("tokens-line")).toBeNull();
     await expand();
     const line = await screen.findByTestId("tokens-line");
-    expect(line.textContent).toBe("Tokens: thread 86k · today 310k · month 4.2M");
-    const details = screen.getByTestId("banner-details");
-    expect(details.contains(line)).toBe(true);
+    expect(line.textContent).toBe("Thread: 86k");
+    expect(screen.getByTestId("band-foot").contains(line)).toBe(true);
     const input = callsTo(b, "tokens")[0]!.input as { threadId: string; dayStart: number; monthStart: number };
     expect(input.threadId).toBe(T);
     expect(input.monthStart).toBeLessThanOrEqual(input.dayStart);
@@ -218,7 +262,7 @@ describe("band, token line (UF-12)", () => {
     render(Banner, {}, backend({ tokens: priced }));
     await expand();
     const line = await screen.findByTestId("tokens-line");
-    expect(line.textContent).toBe("Tokens: thread 86k (≈ $4.20) · today 310k · month 4.2M");
+    expect(line.textContent).toBe("Thread: 86k · ≈ $4.20");
     expect(line.getAttribute("title")).toContain("This thread: ≈ $4.20 at API prices, up to its last finished turn. An estimate");
   });
 
@@ -240,40 +284,16 @@ describe("band, token line (UF-12)", () => {
   it("speaks Russian", async () => {
     render(Banner, {}, backend({ tokens: counted }), { settings: { language: "ru" } });
     await expand("Подробнее");
-    expect((await screen.findByTestId("tokens-line")).textContent).toBe("Токены: тред 86 тыс. · сегодня 310 тыс. · месяц 4,2 млн");
+    expect((await screen.findByTestId("tokens-line")).textContent).toBe("Тред: 86 тыс.");
   });
 
-  it("draws the provider's last 30 days next to the line, today last", async () => {
-    const tokenDays = async ({ bounds }: TokenDaysInput) => {
-      const n = bounds.length - 1;
-      const days = Array.from({ length: n }, (_, i): [number, number, number] => [0, i === n - 1 ? 2_000 : i === n - 3 ? 1_000 : 0, 0]);
-      return { providers: [{ providerId: "claude-code", days, before: { work: 0, all: 0, out: 0 } }], outSince: 0, since: bounds[0]!, backfillDone: true };
-    };
-    render(Banner, {}, backend({ tokens: counted, tokenDays }));
-    await expand();
-    const spark = await screen.findByTestId("token-spark");
-    expect(spark.getAttribute("aria-label")).toBe("Last 30 days: 3k");
-    const bars = Array.from(spark.querySelectorAll("rect")).map((r) => Number(r.getAttribute("height")));
-    expect(bars).toHaveLength(30);
-    expect(bars.at(-1)).toBe(12);
-    expect(bars.at(-3)).toBe(6);
-    expect(bars[0]).toBe(1);
-  });
-
-  it("has no chart while the provider counted nothing in 30 days", async () => {
-    const b = backend({ tokens: counted });
+  it("without the thread's own total has no line", async () => {
+    const b = backend({ tokens: async () => ({ thread: null, providers: [claude], backfillDone: false }) });
     render(Banner, {}, b);
     await expand();
-    await screen.findByTestId("tokens-line");
-    await waitFor(() => expect(callsTo(b, "tokenDays").length).toBeGreaterThan(0));
+    await waitFor(() => expect(callsTo(b, "tokens")).toHaveLength(1));
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect(screen.queryByTestId("token-spark")).toBeNull();
-  });
-
-  it("without the thread's own total shows today and month only", async () => {
-    render(Banner, {}, backend({ tokens: async () => ({ thread: null, providers: [claude], backfillDone: false }) }));
-    await expand();
-    expect((await screen.findByTestId("tokens-line")).textContent).toBe("Tokens: today 310k · month 4.2M");
+    expect(screen.queryByTestId("tokens-line")).toBeNull();
   });
 
   it("AE7: a Hermes thread with no events and no provider sums has no line", async () => {

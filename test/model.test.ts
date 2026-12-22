@@ -159,13 +159,18 @@ describe("pace state", () => {
 
   it("AE2: will not last is amber; thirty minutes before the run-out it is critical and red", () => {
     expect(view(short())).toMatchObject({ status: "out", raw: "short", tone: "amber" });
-    expect(head([short()])).toEqual({ text: `Runs out before the ${formatTime(en, NOW + 4 * HOUR_MS)} reset.`, tone: "amber" });
+    const soon = short();
+    expect(head([soon])).toMatchObject({ text: `5-hour limit runs out at ${formatTime(en, view(soon).runOutAt!)}.`, tone: "amber", runsOut: soon });
     // 90 % after 4 h: 22.5 %/h, out in 27 minutes.
     const w = win("Current session", 90, HOUR_MS, FIVE_HOURS);
     expect(view(w)).toMatchObject({ status: "out", raw: "critical", pace: "critical", tone: "red" });
     expect(note(w)).toMatch(/^Runs out at .+, 33m before reset$/);
-    expect(head([w])).toEqual({ text: "Runs out in 27m.", tone: "red" });
-    expect(head([w], ru)?.text).toBe("Кончится через 27м.");
+    expect(head([w])).toMatchObject({ text: "5-hour limit runs out in 27m.", tone: "red", runsOut: w });
+    expect(head([w], ru)?.text).toBe("Лимит 5 часов кончится через 27м.");
+    // The weekly window has its own name, any other goes by its label.
+    const named = (label: string) => head([{ ...w, label }], ru)?.text;
+    expect(named("Weekly limit")).toBe("Недельный лимит кончится через 27м.");
+    expect(named("Fable")).toBe("Fable кончится через 27м.");
   });
 
   it("P1: without a pace the window is not coloured; only a reached limit is red", () => {
@@ -195,7 +200,7 @@ describe("pace state", () => {
   it("turns critical between polls when the run-out comes within a tenth of the window", () => {
     const w = { ...win("Current session", 90, HOUR_MS, FIVE_HOURS), pace: "short" as const };
     expect(view(w)).toMatchObject({ raw: "critical", pace: "critical", tone: "red" });
-    expect(head([w])?.text).toBe("Runs out in 27m.");
+    expect(head([w])?.text).toBe("5-hour limit runs out in 27m.");
   });
 
   it("AE8: a tight weekly window speaks over a calm session", () => {
@@ -212,8 +217,8 @@ describe("pace state", () => {
     const tight = win("Weekly limit", 87, DAY_MS / 2, WEEK);
     const calm = win("Current session", 20, 3 * HOUR_MS, FIVE_HOURS);
     expect(head([calm, tight, short(), crit, hit])?.text).toMatch(/^Limit reached/);
-    expect(head([calm, tight, short(), crit])?.text).toMatch(/Runs out in/);
-    expect(head([calm, tight, short()])?.text).toMatch(/Runs out before/);
+    expect(head([calm, tight, short(), crit])?.text).toMatch(/runs out in/);
+    expect(head([calm, tight, short()])?.text).toMatch(/runs out at/);
     expect(head([calm, tight])?.text).toMatch(/^Tight/);
     expect(head([calm])?.text).toMatch(/^On track/);
   });
