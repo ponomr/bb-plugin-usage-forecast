@@ -4,6 +4,20 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.65 — 2026-12-22
+
+### Added
+
+- The open thread's cost at API prices in the page header, beside the limits,
+  on screens of 1024 px and wider; the band's token line shows it on every
+  screen. An estimate up to the last finished turn, not a bill; a thread
+  older than the cost count says from which day it counts. The setting
+  «Thread cost in the header» turns the header figure off.
+- The home Tokens widget opens with the numbers it showed last in this
+  browser, and the fresh ones replace them; before, the card was empty for a
+  moment and then jumped to its full height. The browser keeps sums per
+  provider and plan names, no thread titles and no host names.
+
 ## 0.4.64 — 2026-12-21
 
 ### Fixed

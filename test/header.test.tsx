@@ -73,6 +73,40 @@ describe("header model", () => {
   });
 });
 
+describe("the thread's cost in the header", () => {
+  const priced = (since: number | null) => async () => ({ thread: { work: 1, all: 2, cost: { usd: 4.2, since } }, providers: [], backfillDone: true });
+
+  it("stands beside the limits, also with the limits off, and says from when it counts", async () => {
+    const row = headerRow();
+    const view = render(HeaderLimits, {}, backend({ tokens: priced(null) }));
+    const cost = await within(row).findByTestId("header-thread-cost");
+    expect(cost.textContent).toBe("≈ $4.20");
+    expect(within(row).getByTestId("header-limits")).toBeTruthy();
+    view.unmount();
+    render(HeaderLimits, {}, backend({ tokens: priced(new Date(2026, 11, 19).getTime()) }), { settings: { headerShow: "off" } });
+    expect((await within(row).findByTestId("header-thread-cost")).getAttribute("title")).toMatch(/^This thread: ≈ \$4\.20 at API prices from December 19, up to its last finished turn\./);
+    expect(within(row).queryByTestId("header-limits")).toBeNull();
+  });
+
+  it("is absent without a price, with the setting off (nothing asked) and outside a thread", async () => {
+    const row = headerRow();
+    const free = render(HeaderLimits, {}, backend({ tokens: async () => ({ thread: { work: 1, all: 2 }, providers: [], backfillDone: true }) }));
+    await within(row).findByTestId("header-limits");
+    expect(within(row).queryByTestId("header-thread-cost")).toBeNull();
+    free.unmount();
+    const off = backend({ tokens: priced(null) });
+    const view = render(HeaderLimits, {}, off, { settings: { showThreadCost: false } });
+    await within(row).findByTestId("header-limits");
+    expect(callsTo(off, "tokens")).toHaveLength(0);
+    view.unmount();
+    window.history.replaceState(null, "", "/");
+    const home = backend({ tokens: priced(null) });
+    render(HeaderLimits, {}, home);
+    await within(row).findByTestId("header-limits");
+    expect(callsTo(home, "tokens")).toHaveLength(0);
+  });
+});
+
 describe("HeaderLimits", () => {
   it("sits in the header row before its actions: coloured percents and the 5-hour reset", async () => {
     const row = headerRow();

@@ -12,13 +12,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { experimental_ProviderIcon as ProviderIcon, experimental_usePluginId, experimental_useProviders } from "@get-bb/plugin-sdk/app";
-import type { LimitWindow, ProviderLimits } from "../shared/contract";
+import type { LimitWindow, ProviderLimits, ThreadCost } from "../shared/contract";
+import { formatUsd } from "../shared/costs";
 import type { HeaderShow } from "../shared/setting-enums";
 import { formatPercent } from "../shared/thresholds";
-import { formatResetIn, formatRunOut, formatSpan, limitPercent, limitPercentText, providerName, shortWindowLabel, windowLabel } from "./format";
+import { threadCostTitle, formatResetIn, formatRunOut, formatSpan, limitPercent, limitPercentText, providerName, shortWindowLabel, windowLabel } from "./format";
 import { headerProviders, headerView, worstWindowOf } from "./header-model";
 import { providerStaleAt, staleNote } from "./indicator";
-import { useHeaderShow, useHiddenProviders, useNow, usePathThreadId, useSnapshot, useStrings, useThreadState } from "./hooks";
+import { useHeaderShow, useHiddenProviders, useNow, usePathThreadId, useSnapshot, useStrings, useThreadCost, useThreadState } from "./hooks";
 import type { Strings } from "./i18n";
 import { windowView, type WindowView } from "./model";
 import { LimitsCard } from "./sidebar-card";
@@ -255,12 +256,29 @@ function PhoneDot({ view, percent }: { view: WindowView | null; percent: number 
   );
 }
 
-/** The app overlay; renders into the header, or nothing when `headerShow` is off. */
+/** The app overlay; renders into the header: the limits by `headerShow`, the thread's cost by `showThreadCost`. */
 export function HeaderLimits() {
   const style = useHeaderShow();
-  const host = useHeaderHost(style !== "off");
-  if (style === "off" || host === null) return null;
-  return createPortal(<HeaderPill style={style} />, host);
+  const cost = useThreadCost(usePathThreadId());
+  const host = useHeaderHost(style !== "off" || cost !== null);
+  if (host === null) return null;
+  return createPortal(
+    <>
+      {cost === null ? null : <ThreadCostText cost={cost} />}
+      {style === "off" ? null : <HeaderPill style={style} />}
+    </>,
+    host,
+  );
+}
+
+/** The open thread's cost beside the limits. Below 64rem the header has no room: the band's token line has it. */
+function ThreadCostText({ cost }: { cost: ThreadCost }) {
+  const s = useStrings();
+  return (
+    <span className="mr-2 hidden whitespace-nowrap text-[13px] text-muted-foreground tabular-nums leading-none lg:inline" title={threadCostTitle(s, cost)} data-testid="header-thread-cost">
+      ≈ {formatUsd(cost.usd)}
+    </span>
+  );
 }
 
 export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {

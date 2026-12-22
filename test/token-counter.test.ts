@@ -351,6 +351,9 @@ describe("TokenCounter", () => {
     const days = await counter.days([DAY_START, DAY_START + 24 * HOUR_MS]);
     expect(days.costs).toEqual([{ providerId: "claude-code", sums: [expect.closeTo(usd)], before: 0 }]);
     expect(days.costSince).toBe(NOW);
+    // The day costs began holds growth from before them: the thread's cost says from when it counts.
+    expect((await counter.view("thr_a", DAY_START, DAY_START)).thread!.cost).toEqual({ usd: expect.closeTo(usd), since: NOW });
+    expect((await counter.view("thr_b", DAY_START, DAY_START)).thread).not.toHaveProperty("cost");
     const top = await counter.topThreads(null, 5);
     expect(top.threads.map((t) => [t.threadId, t.cost === undefined ? undefined : Math.round(t.cost * 1e6)])).toEqual([
       ["thr_a", Math.round(usd * 1e6)],
@@ -358,6 +361,7 @@ describe("TokenCounter", () => {
     ]);
     // Off: nothing shown, nothing priced.
     enabled = false;
+    expect((await counter.view("thr_a", DAY_START, DAY_START)).thread).not.toHaveProperty("cost");
     expect((await counter.days([DAY_START, DAY_START + 24 * HOUR_MS])).costs).toBeUndefined();
     expect((await counter.topThreads(null, 5)).threads[0]!.cost).toBeUndefined();
   });

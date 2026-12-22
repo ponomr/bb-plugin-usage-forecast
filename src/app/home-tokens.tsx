@@ -5,9 +5,10 @@
 // with `showHomeTokens` off the component hides that host <section> as a whole
 // and shows it again when the setting comes back on.
 
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { PluginHomepageSectionProps } from "@get-bb/plugin-sdk/app";
-import { useHomeTokensShown } from "./hooks";
+import { useHomeTokensShown, useSettingsLoaded } from "./hooks";
+import { clearLast } from "./tokens-last";
 import { TokensPanel } from "./tokens-panel";
 
 /** The id prefix bb gives each plugin home section: `plugin-homepage:<pluginId>:<sectionId>`. */
@@ -17,6 +18,11 @@ const BOX = "w-full min-w-0 rounded-xl border border-border bg-card p-4 text-car
 
 export function HomeTokens(_props: PluginHomepageSectionProps) {
   const shown = useHomeTokensShown();
+  const off = useSettingsLoaded() && !shown;
+  // Else the next page load would flash the stored numbers before the setting arrives.
+  useEffect(() => {
+    if (off) clearLast();
+  }, [off]);
   const marker = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const section = marker.current?.closest(HOME_SECTION);

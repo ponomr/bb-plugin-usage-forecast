@@ -111,6 +111,7 @@ export default async function plugin(bb: BbPluginApi) {
     showBand: { type: "boolean", label: f.showBand.label, description: f.showBand.description, default: true },
     showFloat: { type: "boolean", label: f.showFloat.label, description: f.showFloat.description, default: false },
     showHomeTokens: { type: "boolean", label: f.showHomeTokens.label, description: f.showHomeTokens.description, default: true },
+    showThreadCost: { type: "boolean", label: f.showThreadCost.label, description: f.showThreadCost.description, default: true },
     apiPrices: { type: "boolean", label: f.apiPrices.label, description: f.apiPrices.description, default: true },
     subscriptionPrices: { type: "string", label: f.subscriptionPrices.label, description: f.subscriptionPrices.description, default: "" },
     floatStyle: {

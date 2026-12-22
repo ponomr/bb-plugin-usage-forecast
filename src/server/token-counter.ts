@@ -25,7 +25,8 @@ import {
   type ThreadSum,
   type TokenState,
 } from "../shared/tokens";
-import { addCost, costByBounds, costOf, emptyCostState, threadPeriodCost, type CostState, type Price, type ProviderCosts } from "../shared/costs";
+import { addCost, costByBounds, costOf, emptyCostState, threadCost, threadPeriodCost, type CostState, type Price, type ProviderCosts } from "../shared/costs";
+import type { ThreadCost } from "../shared/contract";
 import { MAX_VALUE_BYTES, type Storage } from "./storage";
 import { readThreadInfo, type ThreadsSdk } from "./threads";
 
@@ -58,7 +59,7 @@ interface TokenCounterDeps {
 }
 
 export interface TokenView {
-  thread: TokenPair | null;
+  thread: (TokenPair & { cost?: ThreadCost }) | null;
   providers: Array<{ providerId: string; today: TokenPair; month: TokenPair }>;
   backfillDone: boolean;
 }
@@ -465,8 +466,10 @@ export class TokenCounter {
         month: sumSince(state.hours, providerId, monthStart),
       }))
       .filter((p) => p.month.all > 0 || p.month.work > 0 || p.today.all > 0);
+    const costs = entry === undefined ? null : await this.shownCosts();
+    const cost = entry === undefined || costs === null ? undefined : threadCost(costs, threadId!, entry);
     return {
-      thread: entry === undefined ? null : { work: entry.sumWork, all: entry.sumAll },
+      thread: entry === undefined ? null : { work: entry.sumWork, all: entry.sumAll, ...(cost === undefined ? {} : { cost }) },
       providers,
       backfillDone: state.backfill.done,
     };

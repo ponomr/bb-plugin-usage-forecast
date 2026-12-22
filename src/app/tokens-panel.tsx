@@ -3,7 +3,7 @@
 // and a table per agent, for the home page widget. Data: RPC
 // `tokenDays` (src/server/token-counter.ts); model: tokens-model.ts.
 
-import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from "react";
 import { experimental_useProviders } from "@get-bb/plugin-sdk/app";
 import { cn } from "../../lib/utils";
 import { providerColors, type ProviderColor } from "../shared/provider-colors";
@@ -19,6 +19,7 @@ import {
   threadPath,
   useHiddenProviders,
   useNow,
+  useSettingsLoaded,
   useSnapshot,
   useStrings,
   useSubscriptionPrices,
@@ -30,6 +31,7 @@ import {
 } from "./hooks";
 import type { Strings } from "./i18n";
 import { createStore } from "./store";
+import { readLast, rebaseDays, writeLast } from "./tokens-last";
 import { useDark } from "./theme";
 import {
   cachedPercent,
@@ -691,17 +693,27 @@ export function TokenSpark({ providerId }: { providerId: string }) {
 export function TokensPanel() {
   const s = useStrings();
   const dark = useDark();
-  const hidden = useHiddenProviders();
-  const prices = useSubscriptionPrices();
+  const loaded = useSettingsLoaded();
+  const hiddenNow = useHiddenProviders();
+  const pricesNow = useSubscriptionPrices();
+  // What the widget showed last stands in for each part until it arrives.
+  const [last] = useState(readLast);
+  const hidden = loaded || last === null ? hiddenNow : last.hidden;
+  const prices = loaded || last === null ? pricesNow : last.prices;
   const period = useSyncExternalStore(periodStore.subscribe, periodStore.get, periodStore.get);
   const view = useSyncExternalStore(viewStore.subscribe, viewStore.get, viewStore.get);
   const { query, bounds } = useTokenDays();
   const snapshot = useSnapshot().data;
   const directory = useDirectory();
-  const data = query.data;
+  const lastData = useMemo(() => (last === null ? undefined : rebaseDays(last.data, last.bounds, bounds)), [last, bounds]);
+  const data = query.data ?? (query.error ? undefined : lastData);
+  const planSource = snapshot ?? last?.snapshot;
+  useEffect(() => {
+    if (query.data !== undefined && snapshot !== undefined && loaded) writeLast({ bounds, data: query.data, snapshot, hidden, prices });
+  }, [query.data, snapshot, loaded, bounds, hidden, prices]);
   const model = useMemo(
-    () => (data === undefined ? null : tokensModel(data, bounds, period, plansByProvider(snapshot), hidden)),
-    [data, bounds, period, snapshot, hidden],
+    () => (data === undefined ? null : tokensModel(data, bounds, period, plansByProvider(planSource), hidden)),
+    [data, bounds, period, planSource, hidden],
   );
   const ids = useMemo(() => data?.providers.map((p) => p.providerId) ?? [], [data]);
   const colors = useMemo(() => providerColors(ids, (id) => directory.get(id)?.strings?.iconTint), [ids, directory]);
@@ -719,7 +731,7 @@ export function TokensPanel() {
   // No cost before the first priced turn: nothing to show yet.
   const priced = periodCost(data, bounds, period, hidden);
   const cost = priced === null || priced.since === null ? null : priced;
-  const subs = subscriptionPrices(prices, snapshot);
+  const subs = subscriptionPrices(prices, planSource);
   const paybacks = payback(data, bounds, period, subs.prices, now, hidden);
   const priceText = (r: PaybackRow) => {
     const plan = subs.plans[r.providerId.toLowerCase()];
@@ -734,7 +746,7 @@ export function TokensPanel() {
   const legend = view === "full" ? model.legend.filter((id) => !model.rows.some((r) => r.providerId === id)) : model.legend;
   const costLine = cost === null ? null : s.tokensCost(cost.partial && cost.since !== null ? dayText(s, cost.since, true) : null);
   return (
-    <div className="@container flex w-full min-w-0 flex-col gap-3 text-sm" data-testid="tokens-panel">
+    <div className="@container flex w-full min-w-0 flex-col gap-3 text-sm" aria-busy={query.data === undefined} data-testid="tokens-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <PeriodSwitch s={s} period={period} />
         <div className="ml-auto flex flex-wrap items-center gap-2">

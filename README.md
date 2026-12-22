@@ -321,8 +321,14 @@ right edge and the two rings in the sidebar footer.
   name that fits several prices («Pro» at ChatGPT, «Ultra» at Google) gives
   none; set it in the setting. The line names the plan, «of Max $100/mo». Three icons at the
   top right pick the view, remembered by the browser: the totals only, the
-  totals with the payback and the heatmap, or everything. The
-  setting «Tokens on the home page» turns the home widget off.
+  totals with the payback and the heatmap, or everything. On a page load the
+  widget shows its last numbers from this browser until the fresh ones
+  arrive. The setting «Tokens on the home page» turns the home widget off.
+- **Thread cost.** The page header (1024 px and wider) and the band's token
+  line show what the open thread would have cost at API prices, up to its last
+  finished turn: an estimate, not a bill. A thread started before costs were
+  counted names the day it counts from in the hover text. The setting «Thread
+  cost in the header» turns the header figure off.
 - **Live context.** The server listens to the thread's context events
   (usage updated, compacted, cleared) and refreshes the open band at once;
   a poll every 30 s while the agent answers is only a backstop.

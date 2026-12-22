@@ -6,11 +6,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HomeTokens } from "../src/app/home-tokens";
 import { COLLAPSED_KEY, storedView, TOP_SCOPE_KEY, TOP_VIEW_KEY, VIEW_KEY } from "../src/app/tokens-panel";
 import { dayBounds } from "../src/app/tokens-model";
+import { LAST_KEY } from "../src/app/tokens-last";
 import type { TokenDays, TokenDaysInput, TokenProjects, TokenThreads } from "../src/shared/contract";
 import { DAY_MS } from "../src/shared/windows";
 import { backend, callsTo, host, provider, render, snapshot, win } from "./app-fixtures";
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  // The widget's last answer would stand in for the next test's.
+  localStorage.removeItem(LAST_KEY);
+});
 
 /** bb's own wrapper of a home section, heading included. */
 function HostSection() {

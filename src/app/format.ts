@@ -1,7 +1,8 @@
 // Formatters for the UI text: provider names, statuses, spans, token counts,
 // times. Each takes the string table of the current language.
 
-import type { CompactLogEntry, ProviderStatus } from "../shared/contract";
+import type { CompactLogEntry, ProviderStatus, ThreadCost } from "../shared/contract";
+import { formatUsd } from "../shared/costs";
 import { formatPercent } from "../shared/thresholds";
 import { DAY_MS, HOUR_MS, MIN_MS, showsModelTag } from "../shared/windows";
 import type { Strings } from "./i18n";
@@ -31,6 +32,12 @@ export function contextPercent(percent: number, estimated: boolean): string {
 /** "~90k / 150k": the fill against the working limit. */
 export function usedOfLimit(usedTokens: number, limitTokens: number, estimated: boolean): string {
   return `${estimated ? "~" : ""}${shortTokens(usedTokens)} / ${shortTokens(limitTokens)}`;
+}
+
+/** The hover text of a thread's cost: the figure, from when it counts, and what it is an estimate of. */
+export function threadCostTitle(s: Strings, { usd, since }: ThreadCost): string {
+  const from = since === null ? null : new Intl.DateTimeFormat(s.locale, { day: "numeric", month: "long" }).format(since);
+  return `${s.threadCostTitle(formatUsd(usd), s.tokensCost(from))} ${s.tokensCostTitle}`;
 }
 
 /** 90000 → "90 000" with a plain space, so the text is the same in every locale build. */
