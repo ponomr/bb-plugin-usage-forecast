@@ -84,7 +84,7 @@ function WindowBig({ window: w, now }: { window: LimitWindow; now: number }) {
           <span className="ml-px text-base font-semibold opacity-80">%</span>
         </Ink>
       )}
-      <span className="max-w-16 truncate text-[10px] leading-3 text-muted-foreground">{label}</span>
+      <span className="max-w-16 truncate text-[11px] leading-[14px] text-muted-foreground">{label}</span>
     </li>
   );
 }
@@ -130,7 +130,7 @@ function ProviderSection({
           {name}
         </span>
         {picked ? (
-          <span className="rounded bg-muted px-1 text-[10px] leading-4 text-muted-foreground" data-testid="pool-pick" title={s.poolPickHint}>
+          <span className="rounded bg-muted px-1 text-[11px] leading-4 text-muted-foreground" data-testid="pool-pick" title={s.poolPickHint}>
             ✓ {s.poolPick}
           </span>
         ) : null}

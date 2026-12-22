@@ -89,7 +89,7 @@ function FloatBig({ s, provider, now }: { s: Strings; provider: ProviderLimits; 
   const { session, weekly } = headerWindows(provider);
   return (
     <span className="flex flex-col items-start" data-provider={provider.providerId}>
-      <span className="text-[10px] leading-3 text-muted-foreground">{briefName(s, provider.providerId)}</span>
+      <span className="text-[11px] leading-[14px] text-muted-foreground">{briefName(s, provider.providerId)}</span>
       <span className="flex items-start gap-2.5">
         {[session, weekly].map((w) =>
           w === null ? null : (
@@ -98,7 +98,7 @@ function FloatBig({ s, provider, now }: { s: Strings; provider: ProviderLimits; 
                 {Math.round(limitPercent(s, w.usedPercent))}
                 <span className="ml-px text-[16px] font-semibold opacity-80">%</span>
               </Ink>
-              <span className="text-[9px] leading-[10px] text-muted-foreground">{shortWindowLabel(s, w.label, w.model)}</span>
+              <span className="text-[11px] leading-[14px] text-muted-foreground">{shortWindowLabel(s, w.label, w.model)}</span>
             </span>
           ),
         )}

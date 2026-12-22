@@ -10,6 +10,7 @@ import { HeaderPill } from "./header-widget";
 import { useBandShown, useFloatShown, useHeaderShow, useStrings } from "./hooks";
 import { RingIcon } from "./ring-icon";
 import { LimitsCard } from "./sidebar-card";
+import { SURFACE } from "./ui";
 
 function Part({ name, off, children }: { name: string; off: boolean; children: ReactNode }) {
   const s = useStrings();
@@ -46,7 +47,7 @@ export function PreviewSection() {
         <FloatPreview />
       </Part>
       <Part name={s.previewCard} off={false}>
-        <div className="w-full max-w-[352px] overflow-hidden rounded-lg border border-border bg-popover">
+        <div className={`w-full max-w-[352px] overflow-hidden rounded-lg ${SURFACE}`}>
           <LimitsCard className="max-h-none" steady={false} />
         </div>
       </Part>

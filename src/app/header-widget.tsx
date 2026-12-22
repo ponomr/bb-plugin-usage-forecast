@@ -396,7 +396,7 @@ function Popover({ anchor, cardRef, onClose }: { anchor: HTMLElement | null; car
       role="dialog"
       aria-label={s.indicatorLabel}
       data-testid="header-limits-card"
-      className="fixed z-[100] w-[min(22rem,calc(100vw-16px))] overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg"
+      className={`fixed z-[100] w-[min(22rem,calc(100vw-16px))] overflow-hidden rounded-lg shadow-lg ${SURFACE}`}
       style={{ top: place.top, right: place.right }}
     >
       <LimitsCard onNavigate={onClose} className="max-h-[min(24rem,70dvh)] overflow-y-auto overscroll-contain" />
