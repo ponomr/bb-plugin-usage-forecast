@@ -3,7 +3,7 @@
 // lives here; formatters take the table. No app imports, so the server can use it.
 
 import type { CodexResetResult, CompactLogEntry, ContextLimitSource, ProviderStatus, ThreadOverride } from "../shared/contract";
-import type { AccountPool, NotifyPool, CardStyle, CompactTiming, FloatStyle, HeaderShow, Lang, LanguageSetting, PercentMode, SidebarShow } from "../shared/setting-enums";
+import type { AccountPool, CardStyle, CompactTiming, FloatStyle, HeaderShow, Lang, LanguageSetting, NotifyPool, PercentMode, SidebarShow } from "../shared/setting-enums";
 import type { PaceState } from "../shared/pace";
 import { SUMMARY_MARKER } from "../shared/summary";
 import type { TokenPeriod } from "./tokens-model";
@@ -359,8 +359,9 @@ export const en = {
   /** Push title when a limit window crosses the notify threshold or runs out. */
   pushTitle: (provider: string, window: string, percent: string, left: boolean) => left ? `${provider}: ${window} limit, ${percent} left` : `${provider}: ${window} limit at ${percent}`,
   pushReachedTitle: (provider: string, window: string) => `${provider}: ${window} limit reached`,
-  /** A push title with the hosts it is about, when more than one host is known. */
+  /** An Account Pooler account in a push title, in place of the provider's name. */
   pushPoolAccount: (account: string) => `${account} (pool)`,
+  /** A push title with the hosts it is about, when more than one host is known. */
   pushOnHosts: (title: string, hosts: string) => `${title} on ${hosts}`,
   pushPaceTitle: (provider: string, window: string) => `${provider}: ${window} limit won't last`,
   /** The run-out from now and its lead on the reset, both as spans. */
