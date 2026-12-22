@@ -126,6 +126,10 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.74: controls are 36 px on a phone and 24 px with a mouse (the owner's
+  choice; 44 px visible buttons would make the card too large, so the rest of
+  the 44 px pressed area is invisible). Links to threads in the Tokens widget
+  stay text-sized.
 - 0.4.73: one fill for the header limits, the card under them and the floating
   widget (the owner asked whether the three should match). The sidebar card's
   panel is drawn by bb, so the others follow it. The card under the header no

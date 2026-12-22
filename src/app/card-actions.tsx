@@ -6,7 +6,7 @@
 import type { ReactNode } from "react";
 import { formatAgo, formatSpan } from "./format";
 import { useCardStyleChoice, useCardStyleFailed, useOpenSettings, useRefreshLimits, useStrings } from "./hooks";
-import { CONTROL_HOVER, SELECTED, Toned } from "./ui";
+import { CONTROL_HOVER, ICON_BUTTON, PHONE_EDGE_32, SELECTED, Toned } from "./ui";
 import { cn } from "../../lib/utils";
 
 const ICON = "size-3.5";
@@ -64,7 +64,9 @@ function StyleSwitch() {
             aria-pressed={on}
             onClick={() => choose(option)}
             className={cn(
-              "inline-flex h-5 w-6 cursor-pointer items-center justify-center rounded-[5px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              "inline-flex h-6 w-7 cursor-pointer items-center justify-center rounded-[5px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              "max-md:pointer-coarse:h-8 max-md:pointer-coarse:w-10",
+              PHONE_EDGE_32,
               on ? SELECTED : cn("text-muted-foreground hover:text-foreground", CONTROL_HOVER),
             )}
           >
@@ -113,7 +115,7 @@ function IconButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground ${CONTROL_HOVER} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60`}
+      className={`inline-flex ${ICON_BUTTON} shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground ${CONTROL_HOVER} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60`}
     >
       {children}
     </button>
@@ -149,7 +151,8 @@ export function CardActions({
       <div className="flex items-center gap-1">
         {styleToggle ? <StyleSwitch /> : null}
         <span
-          className={cn("min-w-0 flex-1 truncate text-muted-foreground", short && "text-right tabular-nums")}
+          // A phone's larger buttons leave less room: there the age wraps instead of being cut.
+          className={cn("min-w-0 flex-1 truncate text-muted-foreground max-md:pointer-coarse:whitespace-normal", short && "text-right tabular-nums")}
           title={short ? full : undefined}
           data-testid="card-age"
         >
