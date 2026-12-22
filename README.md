@@ -589,9 +589,10 @@ e-mail addresses in error texts are masked.
   hour of its last turn: the day and month of the first collection also hold
   what a long-running thread spent before them. For Claude Code that total
   covers only the provider's latest runtime run of the thread (it restarts
-  its count with each run), so a thread's own total is a lower bound. From then on each idle thread adds what it grew; a count that
-  dropped is a new run and counts in full, but a run that ends above the
-  count remembered from the run before is counted only for the excess.
+  its count with each run), so a thread's own total is a lower bound. From then on each idle
+  thread adds what it grew, and a new run counts in full. Only a new run that
+  passed the remembered count over several turns the plugin did not see is
+  still counted for the excess alone.
   Hourly sums and threads are kept for 40 days, under 200 KB each.
 
 ## Built-in provider usage
