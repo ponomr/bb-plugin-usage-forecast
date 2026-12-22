@@ -124,8 +124,9 @@ right edge and the two rings in the sidebar footer.
   bb's own header buttons, the open thread's provider shows its 5-hour and
   weekly windows (on a page without a thread: the provider of the worst
   window) in a pill: «5H 4h 41m 97%  W 61%», each percent in its window's
-  colour, with the time to the 5-hour reset. «Numbers and bars» adds a
-  horizontal bar with the pace ticks to each window. «Forecast first» shows
+  colour, with the time to the 5-hour reset. «Numbers and bars» puts the
+  label and that time over a horizontal bar, with the percent beside it.
+  «Forecast first» shows
   the numbers while all is calm; once a window is on course to run out
   before its reset, it goes first with when: «5H 82% · out 14:20», or on a
   later day «W 74% · short by 1d 6h». «All providers» shows every provider
@@ -386,7 +387,7 @@ in the styles chosen above.
 | --- | --- | --- | --- |
 | DISPLAY · Language | Auto | Auto, English, Русский | Language of the plugin UI. Auto: Russian in a browser set to Russian, else English; pushes and the settings form use the language a browser reported last (English before any) |
 | Percents | Left | Left, Used | What every limit indicator shows: the share of the window left (rings and bars drain) or the share used. Percents, notes, tooltips and limit pushes follow it; the colours do not, so little left is red. Context fill, thresholds and the CLI always speak of the share used |
-| Header | Numbers | Numbers, Numbers and bars, Forecast first, All providers, Off | The limits at the top right of the page. Numbers: the 5-hour and weekly windows as coloured percents with the time to the 5-hour reset; with bars each window also gets a horizontal bar. Forecast first: a window that runs out before its reset goes first, with when. All providers: each provider's worst window by its icon. On a phone every mode but Off is a dot and the worst percent. Off removes them |
+| Header | Numbers | Numbers, Numbers and bars, Forecast first, All providers, Off | The limits at the top right of the page. Numbers: the 5-hour and weekly windows as coloured percents with the time to the 5-hour reset; with bars the label and the time stand over a horizontal bar. Forecast first: a window that runs out before its reset goes first, with when. All providers: each provider's worst window by its icon. On a phone every mode but Off is a dot and the worst percent. Off removes them |
 | Sidebar icon | Two rings | Two rings, One ring | The limits button in the sidebar footer: the 5-hour (outside) and weekly (inside) windows of the worst window's provider, or one ring for the worst window with the even-pace tick. There is no Off: More → Customize footer → Remove Usage limits takes the button out of the footer |
 | Band above the composer | on | on (Auto), off | The limits and context band above the message field. On: one row of bars while all is calm; the headline, the switch and Compact appear when a window runs out or hits its limit, or the context passes 80%. Off: the band and its Compact button are gone; the context card, the sidebar ring, pushes and auto-compact work as before |
 | Floating widget | off | on, off | A panel at the right edge of the window; a press folds it into a round badge with two rings; drag it up or down. The place and the fold are kept per device |

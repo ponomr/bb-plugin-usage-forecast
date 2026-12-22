@@ -17,8 +17,8 @@ thread's tokens and the refresh and settings buttons.
 
 The header limits and the limits card a press on them opens: one tab per
 host, one line per window with bar, percent and the time to reset, Codex's
-reset credits with a Reset button, and the refresh, style and settings
-buttons.
+reset credits with a Reset button while it has any, and the refresh, style
+and settings buttons.
 
 ![The limits in the page header and the limits card below them](screenshots/header.png)
 

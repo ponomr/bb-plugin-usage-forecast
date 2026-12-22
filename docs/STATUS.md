@@ -126,6 +126,11 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.77: the header's «Numbers and bars» has the label over the bar, chosen
+  from two densities. The owner turned down words in place of the bars («▲ out
+  5:48») when a limit will not last: the pill got too long, then lost its bars.
+  So only the colour says it there; the words are in the card. The 5-hour reset
+  must always be in the pill.
 - 0.4.76: the expanded band keeps words to the minimum (the owner's request):
   only the headline speaks, the rest is bars and figures, details open on tap.
   On a phone a calm window's exact forecast is therefore not shown: there are no

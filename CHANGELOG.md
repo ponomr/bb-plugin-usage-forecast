@@ -4,6 +4,19 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.77 — 2026-12-22
+
+### Changed
+
+- The header's «Numbers and bars» is about a quarter shorter: the label and
+  the time to the 5-hour reset stand over the bar in small type, the percent
+  beside it. The bars are longer and all of one length, and the pill is as
+  wide in Russian as in English.
+
+### Removed
+
+- The pace ticks on the header's bars. They stay on the band's.
+
 ## 0.4.76 — 2026-12-22
 
 ### Changed
