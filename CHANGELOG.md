@@ -4,6 +4,16 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.74 — 2026-12-22
+
+### Changed
+
+- Buttons are easier to press. On a phone the buttons, tabs and switches of
+  the limits card, the band and the Tokens widget are 36 px high instead of
+  16–26 (bb's own size; the card style and auto-compact switches are 32 px),
+  and each answers in an area of 44 px. With a mouse the smallest ones, 16–20
+  px, are now 24 px, the auto-compact switch 20 px with a 24 px area.
+
 ## 0.4.73 — 2026-12-22
 
 ### Changed

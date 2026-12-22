@@ -58,7 +58,7 @@ import type { LimitsSnapshot } from "../shared/contract";
 import { DAY_MS, HOUR_MS } from "../shared/windows";
 import { formatUsd } from "../shared/costs";
 import { MONTH_MS } from "../shared/subscription-prices";
-import { CONTROL_HOVER, tabClass, Toned } from "./ui";
+import { CONTROL_HEIGHT, CONTROL_HOVER, tabClass, Toned } from "./ui";
 
 /** The period the user picked last, for every token view on the page. */
 const periodStore = createStore<TokenPeriod>(DEFAULT_TOKEN_PERIOD);
@@ -114,7 +114,7 @@ function ToggleButton({ open, label, testId, onClick, className }: { open: boole
     <button
       type="button"
       aria-expanded={open}
-      className={cn("inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-muted-foreground hover:text-foreground", CONTROL_HOVER, className)}
+      className={cn("inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-muted-foreground hover:text-foreground", CONTROL_HEIGHT, CONTROL_HOVER, className)}
       data-testid={testId}
       onClick={onClick}
     >
@@ -156,7 +156,7 @@ function ViewSwitch({ s, view }: { s: Strings; view: TokensView }) {
           aria-label={s.tokensView[v]}
           title={s.tokensView[v]}
           data-view={v}
-          className={cn(tabClass(v === view), "inline-grid h-6 w-7 place-items-center px-0")}
+          className={cn(tabClass(v === view), "inline-grid h-6 w-7 place-items-center px-0 max-md:pointer-coarse:h-9 max-md:pointer-coarse:w-9")}
           onClick={() => setView(v)}
         >
           <ViewIcon view={v} />

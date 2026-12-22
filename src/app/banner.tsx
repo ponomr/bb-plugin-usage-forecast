@@ -21,7 +21,7 @@ import { TokenSpark } from "./tokens-panel";
 import { RecentCompacts } from "./settings-section";
 import { CardActions } from "./card-actions";
 import { headerProviders } from "./header-model";
-import { CONTROL_HOVER, Ink, SMALL_BUTTON, Switch, Toned } from "./ui";
+import { CONTROL_HEIGHT, CONTROL_HOVER, ICON_BUTTON, Ink, PHONE_EDGE_36, SMALL_BUTTON, Switch, Toned } from "./ui";
 import { Button } from "../../components/ui/button";
 import { CollapsedRow, WindowList, WindowPercent, ProviderHeader, Credits, ProviderBlock } from "./banner-windows";
 
@@ -152,7 +152,7 @@ function Disclosure({ summary, children, ...rest }: { summary: ReactNode; childr
     <section className="flex flex-col gap-1" {...rest}>
       <button
         type="button"
-        className="flex min-w-0 items-baseline gap-1.5 text-left"
+        className={`flex min-w-0 items-baseline gap-1.5 py-[3px] text-left max-md:pointer-coarse:py-2 ${PHONE_EDGE_36}`}
         aria-expanded={open}
         title={open ? s.hideDetails : s.showDetails}
         onClick={() => setOpen(!open)}
@@ -221,7 +221,7 @@ function HideButton({ providerId }: { providerId: string }) {
   return (
     <button
       type="button"
-      className="self-start text-muted-foreground underline-offset-2 hover:underline"
+      className={`inline-flex items-center text-muted-foreground underline-offset-2 hover:underline ${CONTROL_HEIGHT}`}
       aria-label={s.hideProviderLabel(providerName(s, providerId))}
       title={s.hideProviderLabel(providerName(s, providerId))}
       data-testid="hide-provider"
@@ -333,7 +333,7 @@ function Band() {
       <Button
         size="sm"
         variant="ghost"
-        className={`h-6 w-6 px-0 text-xs ${CONTROL_HOVER}`}
+        className={`${ICON_BUTTON} px-0 text-xs ${CONTROL_HOVER}`}
         aria-label={expanded ? s.hideDetails : s.showDetails}
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
@@ -384,7 +384,8 @@ function Band() {
 
       {expanded ? (
         <div
-          className="flex max-h-[45dvh] flex-col gap-3 overflow-y-auto overscroll-contain border-t pt-2"
+          // On a phone the last row's invisible edge needs room, or it would make the box scroll.
+          className="flex max-h-[45dvh] flex-col gap-3 overflow-y-auto overscroll-contain border-t pt-2 max-md:pointer-coarse:pb-1"
           data-testid="banner-details"
         >
           <div className="flex flex-wrap gap-4">

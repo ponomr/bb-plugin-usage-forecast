@@ -56,15 +56,31 @@ export const CONTROL_HOVER = "hover:bg-foreground/10";
  * muted fill is barely seen on SURFACE, and not at all on a dark popover.
  */
 export const SELECTED = "bg-foreground/12 text-foreground";
+/**
+ * Control sizes: 24 px high with a mouse and 36 px on a phone, bb's own size
+ * and test for one (components/ui/coarse-pointer-sizing.ts). On a phone an
+ * invisible edge above and below makes the pressed area 44 px: 4 px for a
+ * 36 px control, 6 px for a 32 px one. Rows of controls stand at least 4 px
+ * apart, so an edge never covers a neighbour.
+ */
+export const PHONE_EDGE_36 =
+  "relative max-md:pointer-coarse:after:absolute max-md:pointer-coarse:after:inset-x-0 max-md:pointer-coarse:after:-inset-y-1 max-md:pointer-coarse:after:content-['']";
+export const PHONE_EDGE_32 =
+  "relative max-md:pointer-coarse:after:absolute max-md:pointer-coarse:after:inset-x-0 max-md:pointer-coarse:after:-inset-y-1.5 max-md:pointer-coarse:after:content-['']";
+/** A text control's height; the text may wrap and make it taller. */
+export const CONTROL_HEIGHT = `min-h-6 max-md:pointer-coarse:min-h-9 ${PHONE_EDGE_36}`;
+/** A square icon button. */
+export const ICON_BUTTON = `size-6 max-md:pointer-coarse:size-9 ${PHONE_EDGE_36}`;
 /** The widgets' small button: pass with a vendored Button of size "sm". */
-export const SMALL_BUTTON = `h-6 px-2 text-xs ${CONTROL_HOVER}`;
+export const SMALL_BUTTON = `h-6 px-2 text-xs max-md:pointer-coarse:h-9 ${PHONE_EDGE_36} ${CONTROL_HOVER}`;
 /**
  * One choice in a row of tabs: the limits card's host tabs and the token
  * views' switches look the same. Plain text; the chosen one is SELECTED.
  */
 export function tabClass(selected: boolean): string {
   return cn(
-    "cursor-pointer rounded-md px-2 py-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+    "inline-flex cursor-pointer items-center justify-center rounded-md px-2 py-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+    CONTROL_HEIGHT,
     selected ? cn("font-semibold", SELECTED) : cn("text-muted-foreground hover:text-foreground", CONTROL_HOVER),
   );
 }
@@ -192,14 +208,16 @@ export function Switch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors disabled:opacity-50",
+        // 20 px with a 24 px pressed area; on a phone 32 and 44.
+        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50",
+        "after:absolute after:inset-x-0 after:-inset-y-0.5 after:content-[''] max-md:pointer-coarse:h-8 max-md:pointer-coarse:w-13 max-md:pointer-coarse:after:-inset-y-1.5",
         checked ? FILL_CLASS.normal : "bg-input",
       )}
     >
       <span
         className={cn(
-          "inline-block size-3 rounded-full bg-white shadow transition-transform",
-          checked ? "translate-x-3.5" : "translate-x-0.5",
+          "inline-block size-4 rounded-full bg-white shadow transition-transform max-md:pointer-coarse:size-7",
+          checked ? "translate-x-4.5 max-md:pointer-coarse:translate-x-5.5" : "translate-x-0.5",
         )}
       />
     </button>

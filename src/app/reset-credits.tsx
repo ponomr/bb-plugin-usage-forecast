@@ -6,12 +6,12 @@ import { useState } from "react";
 import type { ResetCreditsSummary } from "../shared/codex-resets";
 import { formatClock, formatDay } from "./format";
 import { useCodexReset, useStrings } from "./hooks";
-import { CHIP, SMALL_BUTTON, Toned } from "./ui";
+import { CHIP, CONTROL_HEIGHT, SMALL_BUTTON, Toned } from "./ui";
 import { cn } from "../../lib/utils";
 import { Button } from "../../components/ui/button";
 
 /** The credits pill: a chip like the selected host tab, with a lighter fill. */
-const PILL_CLASS = `inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-xs ${CHIP} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`;
+const PILL_CLASS = `inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-xs ${CHIP} ${CONTROL_HEIGHT} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`;
 
 /**
  * Codex's reset credits on this host: a pill with the count and the soonest
