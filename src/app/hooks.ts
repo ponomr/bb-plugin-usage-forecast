@@ -6,11 +6,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   experimental_usePluginId,
+  experimental_useProviders,
   experimental_useRpcMutation,
   experimental_useRpcQuery,
   useComposer,
   useSettings,
 } from "@get-bb/plugin-sdk/app";
+import { providerName } from "./format";
 import { STRINGS, type Strings } from "./i18n";
 import { createStore } from "./store";
 import { threadIdOfPath } from "./header-model";
@@ -595,4 +597,17 @@ export function useOpenSettings(): () => void {
     window.history.pushState(window.history.state, "", pluginSettingsPath(pluginId));
     window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
   }, [pluginId]);
+}
+
+/** bb's provider names and icon tints; empty while the directory loads. */
+export function useProviderDirectory() {
+  const { providers } = experimental_useProviders();
+  return useMemo(() => new Map(providers.map((p) => [p.id, p])), [providers]);
+}
+
+/** A provider's name as bb shows it ("Grok Build"), else the plugin's own. */
+export function useProviderName(): (providerId: string) => string {
+  const s = useStrings();
+  const directory = useProviderDirectory();
+  return (id) => directory.get(id)?.displayName ?? providerName(s, id);
 }

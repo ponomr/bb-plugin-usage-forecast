@@ -126,6 +126,11 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.76: the expanded band keeps words to the minimum (the owner's request):
+  only the headline speaks, the rest is bars and figures, details open on tap.
+  On a phone a calm window's exact forecast is therefore not shown: there are no
+  tooltips there. The context's details stay in the band because a phone has no
+  thread context card.
 - 0.4.75: the header card takes the focus on every opening, by mouse and touch
   too; the browser shows a focus ring only after the keyboard. An arrow picks a
   tab at once, since a tab only shows loaded data.

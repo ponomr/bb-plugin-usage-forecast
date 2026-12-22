@@ -1,6 +1,7 @@
 // The thread's context: the segmented bar with its breakdown, the compact
-// button and the per-thread auto-compact override. The band shows the panel in
-// its expanded view; the thread context card (Mac) adds the full override.
+// button and the per-thread auto-compact override. The expanded band has one row
+// for it (ContextSummary) that opens the rest of the panel; the thread context
+// card (Mac) shows the whole panel and adds the full override.
 
 import { useEffect, useState } from "react";
 import { useSettings } from "@get-bb/plugin-sdk/app";
@@ -15,7 +16,7 @@ import {
   type ThreadState,
 } from "../shared/contract";
 import { formatPercent } from "../shared/thresholds";
-import { contextPercent, formatSpan, formatTokens, providerName, shortTokens } from "./format";
+import { contextPercent, formatSpan, formatTokens, providerName, shortTokens, usedOfLimit } from "./format";
 import { useCompact, useNow, useSetOverride, useThreadState, type CompactState, useStrings } from "./hooks";
 import type { Strings } from "./i18n";
 import { contextView } from "./model";
@@ -92,7 +93,7 @@ function LimitControl({ state }: { state: ThreadState }) {
         title={s.limitRange(CONTEXT_LIMIT_MIN_TOKENS / 1000, CONTEXT_LIMIT_MAX_TOKENS / 1000)}
         placeholder={s.mode.inherit}
         inputMode="numeric"
-        className="h-6 w-36 px-1 text-xs tabular-nums"
+        className="h-6 w-36 px-1 text-xs tabular-nums max-md:pointer-coarse:w-48"
         value={draft}
         disabled={pending}
         onChange={(e) => setDraft(e.target.value)}
@@ -101,7 +102,6 @@ function LimitControl({ state }: { state: ThreadState }) {
           if (e.key === "Enter") commit();
         }}
       />
-      <span className="text-muted-foreground">k</span>
       {parsed === null ? (
         <Toned tone="amber">{s.limitRange(CONTEXT_LIMIT_MIN_TOKENS / 1000, CONTEXT_LIMIT_MAX_TOKENS / 1000)}</Toned>
       ) : null}
@@ -182,8 +182,35 @@ function autoCompactLine(s: Strings, state: ThreadState, now: number): string {
   return s.autoOn(formatPercent(a.thresholdPercent), actsAt, atTokens, forThread, paused);
 }
 
-/** The context bar, fill, free space and breakdown, the limit, then the compact notes. */
-export function ContextPanel({ state }: { state: ThreadState }) {
+/** The context on the expanded band's one line: the bar, the percent and the tokens of the limit. */
+export function ContextSummary({ state }: { state: ThreadState }) {
+  const s = useStrings();
+  const ctx = state.context;
+  const view = ctx === null ? null : contextView(ctx);
+  return (
+    <span className="flex items-center gap-2" title={ctx === null ? undefined : s.contextTitle(ctx.limitTokens, ctx.windowTokens)} data-testid="context-summary">
+      <span className="shrink-0 font-semibold">{s.context}</span>
+      {ctx === null || view === null ? (
+        <span className="text-muted-foreground">{s.notMeasured}</span>
+      ) : (
+        <>
+          <SegmentBar view={view} className="min-w-0 flex-1" />
+          <Ink tone={view.tone} className="shrink-0 font-medium tabular-nums">
+            {contextPercent(view.percent, view.estimated)}
+          </Ink>
+          <span className="shrink-0 text-muted-foreground tabular-nums">{usedOfLimit(ctx.usedTokens, ctx.limitTokens, false)}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The context bar, fill, free space and breakdown, the limit, then the compact
+ * notes. `band`: opened under ContextSummary, without what that row and the
+ * band's auto-compact switch already show.
+ */
+export function ContextPanel({ state, band = false }: { state: ThreadState; band?: boolean }) {
   const s = useStrings();
   const now = useNow();
   const ctx = state.context;
@@ -191,26 +218,32 @@ export function ContextPanel({ state }: { state: ThreadState }) {
   return (
     <div className="flex flex-col gap-1.5" data-testid="context-details">
       {ctx === null || view === null ? (
-        <span className="text-muted-foreground">
-          {s.context}: {s.notMeasured}
-        </span>
+        band ? null : (
+          <span className="text-muted-foreground">
+            {s.context}: {s.notMeasured}
+          </span>
+        )
       ) : (
         <>
-          <SegmentBar view={view} />
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <span>
-              <span className="font-medium">{s.context}</span>{" "}
-              <Ink tone={view.tone} className="font-medium tabular-nums">
-                {s.contextUsed(contextPercent(view.percent, view.estimated))}
-              </Ink>
-            </span>
-            <span
-              className="text-muted-foreground tabular-nums"
-              title={`${ctx.estimated ? "~" : ""}${formatTokens(ctx.usedTokens)} / ${formatTokens(ctx.limitTokens)}`}
-            >
-              {s.freeOf(shortTokens(view.freeTokens), shortTokens(view.limitTokens))}
-            </span>
-          </div>
+          {band ? null : (
+            <>
+              <SegmentBar view={view} />
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <span>
+                  <span className="font-medium">{s.context}</span>{" "}
+                  <Ink tone={view.tone} className="font-medium tabular-nums">
+                    {s.contextUsed(contextPercent(view.percent, view.estimated))}
+                  </Ink>
+                </span>
+                <span
+                  className="text-muted-foreground tabular-nums"
+                  title={`${ctx.estimated ? "~" : ""}${formatTokens(ctx.usedTokens)} / ${formatTokens(ctx.limitTokens)}`}
+                >
+                  {s.freeOf(shortTokens(view.freeTokens), shortTokens(view.limitTokens))}
+                </span>
+              </div>
+            </>
+          )}
           <div className="text-muted-foreground" data-testid="context-limit">
             {s.limitLine(
               shortTokens(ctx.limitTokens),
@@ -242,7 +275,7 @@ export function ContextPanel({ state }: { state: ThreadState }) {
       {state.compactSupported ? null : (
         <div className="text-muted-foreground">{state.summaryClear ? s.summaryClearNote : s.compactUnsupported}</div>
       )}
-      <div className="text-muted-foreground">{autoCompactLine(s, state, now)}</div>
+      {band && !state.autoCompact.enabled ? null : <div className="text-muted-foreground">{autoCompactLine(s, state, now)}</div>}
       <LimitControl state={state} />
     </div>
   );

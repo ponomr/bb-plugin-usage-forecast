@@ -367,10 +367,3 @@ export function perPercent(windows: readonly WeeklyWindow[], marks: TokenMarks |
   });
   return rows;
 }
-
-/** The last `n` days of a provider, oldest first: the band's chart. */
-export function lastDays(data: TokenDays | undefined, providerId: string, n = 30): number[] {
-  const days = data?.providers.find((p) => p.providerId === providerId)?.days ?? [];
-  const tail = days.slice(Math.max(0, days.length - n)).map((d) => d[1]);
-  return [...Array<number>(Math.max(0, n - tail.length)).fill(0), ...tail];
-}

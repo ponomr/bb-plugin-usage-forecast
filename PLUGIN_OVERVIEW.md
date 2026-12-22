@@ -4,7 +4,7 @@ Your Claude Code and Codex limits wherever you look in bb, each coloured by whet
 
 - **Page header.** The open thread's 5-hour and weekly windows at the top right, with the time to the 5-hour reset: «5H 4h 41m 97%  W 61%». Styles: numbers, bars, forecast first («out 14:20») or every provider by its icon. On a phone: a dot and the worst percent.
 - **Sidebar icon.** Two rings (5-hour outside, weekly inside) or one ring for the worst window.
-- **Band above the composer.** One row of bars while all is calm. When a window will not last or the context passes 80%, a headline, an auto-compact switch and a Compact button join it. Expanded: every window with a pace note, the context breakdown, other providers and token totals.
+- **Band above the composer.** One row of bars while all is calm. When a window will not last or the context passes 80%, a headline, an auto-compact switch and a Compact button join it. Expanded: a line per window, the context, other providers and the thread's tokens; details on tap.
 - **Floating widget.** Optional panel at the right: big numbers or a line per provider, folds to a badge.
 - **Limits card.** The header and the sidebar icon open a card with every provider's windows, one tab per host: rows with bars, or big numbers. Refresh, style, settings.
 - **Codex reset credits.** The limits card and the band show how many Codex limit-reset credits are left and redeem one only after you confirm.

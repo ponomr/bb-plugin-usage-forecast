@@ -50,9 +50,10 @@ describe("band per host", () => {
     await waitFor(() => expect(document.querySelector('[data-window="Weekly limit"]')?.textContent).toContain("5%"));
     fireEvent.click(screen.getByRole("button", { name: "Show details" }));
     const band = await bandText();
-    await waitFor(() => expect(band.textContent).toContain("Plus"));
+    // The plan is the provider name's tooltip.
+    await waitFor(() => expect(band.querySelector('[title="Plus"]')).not.toBeNull());
     expect(band.textContent).not.toContain("57%");
-    expect(band.textContent).not.toContain("Pro");
+    expect(band.querySelector('[title="Pro"]')).toBeNull();
     expect(band.textContent).not.toContain("server");
     expect(band.textContent).not.toContain("MacBook");
   });
@@ -94,7 +95,8 @@ describe("band per host", () => {
     render(Banner, {}, backend({ snapshot: s, thread: codexThread("host_mac") }));
     fireEvent.click(await screen.findByRole("button", { name: "Show details" }));
     const band = await bandText();
-    await waitFor(() => expect(band.textContent).toContain("Plus"));
+    // The plan is the provider name's tooltip.
+    await waitFor(() => expect(band.querySelector('[title="Plus"]')).not.toBeNull());
     expect(band.textContent).not.toContain("boom");
     expect(screen.queryByTestId("stale")).toBeNull();
   });

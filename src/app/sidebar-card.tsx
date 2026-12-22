@@ -13,10 +13,9 @@ import type { HostLimits, LimitWindow } from "../shared/contract";
 import type { ResetCreditsSummary } from "../shared/codex-resets";
 import { ResetCreditsRow } from "./reset-credits";
 import { planText } from "../shared/plan";
-import { ResetTime, WindowBar, WindowPercent } from "./banner";
-import { formatClock, formatRunOut, limitPercent, providerName, shortWindowLabel, statusText, windowLabel } from "./format";
+import { WindowRow } from "./banner-windows";
+import { formatClock, limitPercent, providerName, shortWindowLabel, statusText, windowLabel } from "./format";
 import { errorText, useCardStyle, useHiddenProviders, useNow, useSnapshot, useStrings } from "./hooks";
-import type { Strings } from "./i18n";
 import { choiceKeys } from "./keys";
 import { indicatorView, type IndicatorProvider } from "./indicator";
 import { hostStale, paceDetails, windowNote, windowView } from "./model";
@@ -24,46 +23,6 @@ import { cn } from "../../lib/utils";
 import { CardActions } from "./card-actions";
 import { isPoolAccount, poolStaleAt } from "./pool";
 import { Ink, tabClass, Toned } from "./ui";
-
-function runOutParts(s: Strings, at: number, now: number): [string, string | null] {
-  const { time, weekday } = formatRunOut(s, at, now);
-  return [time, weekday];
-}
-
-function WindowRow({ window: w, now }: { window: LimitWindow; now: number }) {
-  const s = useStrings();
-  const v = windowView(w, now);
-  const note = windowNote(s, v, now);
-  const details = paceDetails(s, w);
-  // A label with no short form ("Fable") stays whole: its first letter says nothing here.
-  // A window nobody has used since its last reset has no reset yet: a dash, not 100% left or 0% used.
-  const notStarted = w.resetsAt === null && w.usedPercent === 0;
-  const label = Object.hasOwn(s.shortWindow, w.label) ? shortWindowLabel(s, w.label, w.model) : windowLabel(s, w.label, w.model);
-  return (
-    <li className="flex flex-col" data-window={w.label} title={details === undefined ? note : `${note}\n${details}`}>
-      <span className="flex items-center gap-2">
-        <span className="w-12 shrink-0 truncate text-muted-foreground">{label}</span>
-        <WindowBar view={v} ticks={false} className="min-w-0 flex-1" />
-        {notStarted ? (
-          <span className="w-9 shrink-0 text-right text-muted-foreground" data-testid="window-not-started">
-            —
-          </span>
-        ) : (
-          <WindowPercent view={v} className="w-9 shrink-0 text-right font-medium tabular-nums" />
-        )}
-        {/* The time left to the reset ("4d 17h"); its tooltip has the local time. */}
-        <span className="w-14 shrink-0 whitespace-nowrap text-right" data-testid="window-reset">
-          {w.resetsAt === null ? null : <ResetTime resetsAt={w.resetsAt} now={now} className="" />}
-        </span>
-      </span>
-      {v.status === "out" && v.runOutAt !== null ? (
-        <Toned tone={v.tone}>
-          <span data-testid="window-runs-out">{s.runsOutShort(...runOutParts(s, v.runOutAt, now))}</span>
-        </Toned>
-      ) : null}
-    </li>
-  );
-}
 
 /** Big numbers: the window's percent in large type over its short label. */
 function WindowBig({ window: w, now }: { window: LimitWindow; now: number }) {

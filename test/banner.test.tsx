@@ -43,7 +43,7 @@ describe("band, collapsed", () => {
     const weekly = await findWindow("Weekly limit");
     expect(weekly.querySelector("[data-marker]")!.getAttribute("data-marker")).toBe("100");
     const head = await screen.findByTestId("headline");
-    expect(head.textContent).toMatch(/^Runs out before the .+ reset\.$/);
+    expect(head.textContent).toMatch(/^Weekly limit runs out .+\.$/);
     expect(head.firstElementChild!.getAttribute("data-tone")).toBe("amber");
   });
 
@@ -129,7 +129,7 @@ describe("band, auto compact", () => {
     const sw = await toggle();
     expect(sw.getAttribute("aria-checked")).toBe("false");
     // The fixture's 80 % lands at 76 % below the provider's own point; the band names where it acts.
-    expect(await actsAt()).toBe("Auto compact at 76%");
+    expect(await actsAt()).toBe("Auto compact 76%");
     fireEvent.click(sw);
     await waitFor(() => expect(b.overrides).toEqual([{ autoCompact: "on", thresholdPercent: 80 }]));
     await waitFor(async () => expect((await toggle()).getAttribute("aria-checked")).toBe("true"));
@@ -156,14 +156,15 @@ describe("band, auto compact", () => {
     const autoCompact = { enabled: true, thresholdPercent: 70, effectiveThresholdPercent: 70, effectiveThresholdTokens: 105_000, source: "settings" as const };
     render(Banner, {}, backend({ thread: threadState({ autoCompact }) }));
     expect((await toggle()).getAttribute("aria-checked")).toBe("true");
-    expect(await actsAt()).toBe("Auto compact at 70%");
+    expect(await actsAt()).toBe("Auto compact 70%");
   });
 
-  it("says what auto-compact does next: below the threshold, planned before the cache expires, nothing while off", async () => {
+  it("says what auto-compact does next: planned before the cache expires, nothing while off or below the threshold", async () => {
     const autoCompact = { enabled: true, thresholdPercent: 70, effectiveThresholdPercent: 70, effectiveThresholdTokens: 105_000, source: "settings" as const };
     render(Banner, {}, backend({ thread: threadState({ autoCompact }) }));
-    // The fixture's context is at 60 %.
-    expect((await screen.findByTestId("auto-compact-next")).textContent).toBe("· now 60%");
+    // The fixture's context is at 60 %: its own row shows that.
+    await toggle();
+    expect(screen.queryByTestId("auto-compact-next")).toBeNull();
     cleanup();
     render(Banner, {}, backend({ thread: threadState({ autoCompact: { ...autoCompact, effectiveThresholdPercent: 50, plannedAt: Date.now() + 12 * 60_000 } }) }));
     expect((await screen.findByTestId("auto-compact-next")).textContent).toBe("· compacts in 12m, before the cache expires");
@@ -248,29 +249,30 @@ describe("band, compact button", () => {
 describe("band, expanded", () => {
   const expand = async () => fireEvent.click(await screen.findByRole("button", { name: "Show details" }));
 
-  it("AE1: lists both providers with their pace notes, cost and the last 5 compacts", async () => {
+  it("AE1: lists both providers, one line a window with its pace note as the tooltip, cost and the last 5 compacts", async () => {
     const s = twoProviders();
     s.recentCompactions = [0, 1, 2, 3, 4].map((i) => entry(i));
     render(Banner, {}, backend({ snapshot: s }));
     await expand();
     const claude = providerBlock("claude-code");
-    expect(claude()!.textContent).toContain("Max");
-    expect((await findWindow("Current session", claude)).textContent).toContain("5 Hour40%");
-    expect((await findWindow("Weekly limit", claude)).textContent).toContain("Tight, ~92% used, resets in 3d");
+    expect(within(claude()!).getByText("Claude Code").title).toBe("Max");
+    expect(claude()!.textContent).not.toContain("Max");
+    expect((await findWindow("Current session", claude)).textContent).toBe("5H40%2h");
+    const weekly = await findWindow("Weekly limit", claude);
+    expect(weekly.textContent).toBe("W92%3d");
+    expect(weekly.title).toContain("Tight, ~92% used, resets in 3d");
     const codex = providerBlock("codex");
     fireEvent.click(within(codex()!).getByRole("button"));
     const session = await findWindow("Current session", codex);
-    expect(session.textContent).toContain("Lasts, ~20% used, resets in 2h");
-    expect(session.textContent).toContain("$1.25 of $20.00");
-    expect(session.title).toBe("Current pace: 20% by reset (main forecast)\nUsual pace (3 past windows): 130%");
-    expect(screen.queryByTestId("window-budget")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Recent compacts (5)" }));
+    expect(session.textContent).toBe("5H10%2h$1.25 of $20.00");
+    expect(session.title).toBe("Lasts, ~20% used, resets in 2h\nCurrent pace: 20% by reset (main forecast)\nUsual pace (3 past windows): 130%");
+    fireEvent.click(screen.getByRole("button", { name: "Compacts: 5" }));
     expect(within(screen.getByRole("list", { name: "Recent compacts" })).getAllByRole("listitem")).toHaveLength(5);
     expect(screen.getAllByText(/\(Codex\), auto: 85% → 30%, compacted/)).toHaveLength(5);
     expect(screen.queryByTestId("collapsed-row")).toBeNull();
   });
 
-  it("shows the plan multiplier in the provider headers (UF-11 AE1, AE2)", async () => {
+  it("names the plan with its multiplier in the provider's tooltip (UF-11 AE1, AE2)", async () => {
     const s = snapshot([
       provider("claude-code", [win("Current session", 40)], { planLabel: "Max", planMultiplier: 5 }),
       provider("codex", [win("Current session", 10)], { planLabel: "Plus", planMultiplier: 1 }),
@@ -278,30 +280,43 @@ describe("band, expanded", () => {
     render(Banner, {}, backend({ snapshot: s }));
     await expand();
     await waitFor(() => expect(providerBlock("claude-code")()).not.toBeNull());
-    expect(within(providerBlock("claude-code")()!).getByText("Max 5×")).toBeTruthy();
-    expect(within(providerBlock("codex")()!).getByText("Plus")).toBeTruthy();
-    expect(providerBlock("codex")()!.textContent).not.toContain("×");
+    expect(within(providerBlock("claude-code")()!).getByText("Claude Code").title).toBe("Max 5×");
+    expect(within(providerBlock("codex")()!).getByText("Codex").title).toBe("Plus");
   });
 
-  it("says when a window will run out before the reset, and the budget that lasts", async () => {
+  it("the headline says which window runs out and when; its row only turns amber, the rest is its tooltip", async () => {
     const forecast = { status: "running" as const, current: { projectedPercent: 160, runOutAt: Date.now() + HOUR_MS }, learned: null, main: "current" as const, early: false, warning: true };
     render(Banner, {}, backend({ snapshot: snapshot([provider("claude-code", [win("Current session", 70, { forecast })])]) }));
     await expand();
+    expect((await screen.findByTestId("headline")).textContent).toMatch(/^5-hour limit runs out (at|\w{3}) .+\.$/);
     const session = await findWindow("Current session", providerBlock("claude-code"));
-    expect(session.textContent).toMatch(/Runs out (at|\w{3}) .+, 1h before reset/);
     // Runs out in 1 h, more than a tenth of five hours: will not last, amber.
-    expect(within(session).getByText(/Runs out/).getAttribute("data-tone")).toBe("amber");
+    expect(within(session).getByText("70%").getAttribute("data-tone")).toBe("amber");
+    expect(within(session).queryByTestId("window-runs-out")).toBeNull();
     // 30 % left over 2 h.
-    expect(within(session).getByTestId("window-budget").textContent).toBe("≤15% an hour to last");
+    expect(session.title).toMatch(/^Runs out (at|\w{3}) .+, 1h before reset\n≤15% an hour to last\n/);
+  });
+
+  it("a second window that runs out names its time under its own row", async () => {
+    const out = (ms: number) => ({ status: "running" as const, current: { projectedPercent: 160, runOutAt: Date.now() + ms }, learned: null, main: "current" as const, early: false, warning: true });
+    const windows = [win("Current session", 70, { forecast: out(HOUR_MS) }), win("Fable", 60, { forecast: out(20 * HOUR_MS), resetsAt: Date.now() + 48 * HOUR_MS })];
+    render(Banner, {}, backend({ snapshot: snapshot([provider("claude-code", windows)]) }));
+    await expand();
+    expect((await screen.findByTestId("headline")).textContent).toMatch(/^5-hour limit runs out/);
+    const fable = await findWindow("Fable", providerBlock("claude-code"));
+    const note = within(fable).getByTestId("window-runs-out");
+    expect(note.textContent).toMatch(/^runs out /);
+    expect(note.parentElement!.getAttribute("data-tone")).toBe("amber");
+    expect(screen.getAllByTestId("window-runs-out")).toHaveLength(1);
   });
 
   it("reads a forecast from an older server without main as before", async () => {
     const forecast = { status: "running" as const, current: { projectedPercent: 160, runOutAt: Date.now() + HOUR_MS }, learned: null, warning: true };
     const w = win("Current session", 70, { forecast: forecast as never });
     render(Banner, {}, backend({ snapshot: snapshot([provider("claude-code", [w])]) }));
-    expect((await screen.findByTestId("headline")).textContent).toMatch(/^Runs out before/);
+    expect((await screen.findByTestId("headline")).textContent).toMatch(/^5-hour limit runs out/);
     await expand();
-    expect((await findWindow("Current session", providerBlock("claude-code"))).textContent).toContain("1h before reset");
+    expect((await findWindow("Current session", providerBlock("claude-code"))).title).toContain("1h before reset");
   });
 
   it("AE4: does not warn while early, whatever the usual pace says", async () => {
@@ -320,10 +335,10 @@ describe("band, expanded", () => {
     expect((await screen.findAllByText("Claude Code")).length).toBeGreaterThan(0);
     expect(screen.queryByTestId("headline")).toBeNull();
     const session = await findWindow("Current session", providerBlock("claude-code"));
-    expect(session.textContent).toContain("Too early, usually ~100%, resets in 4h 54m");
+    expect(session.textContent).toBe("5H3%4h 54m");
+    expect(session.title).toContain("Too early, usually ~100%, resets in 4h 54m");
     expect(within(session).getByText("3%").getAttribute("data-tone")).toBe("muted");
     expect(session.querySelector("[data-marker]")).toBeNull();
-    expect(screen.queryByTestId("window-budget")).toBeNull();
   });
 
   it("speaks Russian for a window that runs out", async () => {
@@ -333,8 +348,8 @@ describe("band, expanded", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Подробнее" }));
     const session = await findWindow("Current session", providerBlock("claude-code"));
-    expect(session.textContent).toMatch(/Кончится в .+, за 1ч до сброса/);
-    expect(within(session).getByTestId("window-budget").textContent).toBe("≤15% в час, чтобы хватило");
+    expect((await screen.findByTestId("headline")).textContent).toMatch(/^Лимит 5 часов кончится в .+\.$/);
+    expect(session.title).toMatch(/Кончится в .+, за 1ч до сброса\n≤15% в час, чтобы хватило/);
   });
 
   it("marks windows kept from an earlier answer", async () => {
@@ -345,12 +360,18 @@ describe("band, expanded", () => {
     await waitFor(() => expect(providerBlock("codex")()?.textContent).toMatch(/error: timeout.*data from .+/));
   });
 
-  it("shows the context panel with free space and breakdown", async () => {
+  it("shows the context on one line; a press opens its breakdown and the thread's limit", async () => {
     render(Banner, {}, backend());
     await expand();
+    const row = (await screen.findByTestId("context-summary")).closest("button")!;
+    expect(row.textContent).toBe("▸Context60%90k / 150k");
+    expect(screen.queryByTestId("context-details")).toBeNull();
+    fireEvent.click(row);
     const details = await screen.findByTestId("context-details");
-    expect(details.textContent).toContain("Context 60% used");
-    expect(details.textContent).toContain("60k free of 150k");
+    // The row above has the fill, the switch has the mode.
+    expect(details.textContent).not.toContain("used");
+    expect(details.textContent).not.toContain("Auto compact");
+    expect(within(details).getByRole("textbox", { name: "Thread limit, k tokens" })).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Context breakdown" })).getByRole("listitem").textContent).toBe("Messages90k");
     expect(details.textContent).toContain("The provider compacts on its own at 117k (78% of the window)");
   });
@@ -374,23 +395,26 @@ describe("band, expanded", () => {
     s.recentCompactions = [entry(1)];
     render(Banner, {}, backend({ snapshot: s }));
     await expand();
-    const row = await screen.findByRole("button", { name: "Recent compacts (1)" });
+    const row = await screen.findByRole("button", { name: "Compacts: 1" });
     expect(screen.queryByRole("list", { name: "Recent compacts" })).toBeNull();
     fireEvent.click(row);
     expect(within(screen.getByRole("list", { name: "Recent compacts" })).getAllByRole("listitem")).toHaveLength(1);
     cleanup();
     render(Banner, {}, backend({ snapshot: twoProviders() })); // still expanded: the state is kept per device
     await screen.findByTestId("banner-details");
-    expect(screen.queryByRole("button", { name: /Recent compacts/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Compacts/ })).toBeNull();
   });
 
-  it("scrolls the details inside a capped height and collapses from the bottom", async () => {
+  it("scrolls the details inside a capped height; the one collapse button is in the header, outside them", async () => {
     render(Banner, {}, backend({ snapshot: twoProviders() }));
     await expand();
     const details = await screen.findByTestId("banner-details");
     expect(details.className).toContain("max-h-[45dvh]");
     expect(details.className).toContain("overflow-y-auto");
-    fireEvent.click(within(details).getByRole("button", { name: "▲ Collapse" }));
+    const collapse = screen.getAllByRole("button", { name: /Hide details|Collapse/ });
+    expect(collapse).toHaveLength(1);
+    expect(details.contains(collapse[0]!)).toBe(false);
+    fireEvent.click(collapse[0]!);
     expect(screen.queryByTestId("banner-details")).toBeNull();
     expect(await screen.findByTestId("collapsed-row")).toBeTruthy();
     expect(localStorage.getItem("usage-forecast:banner-expanded")).toBe("0");
@@ -412,7 +436,7 @@ describe("band, expanded", () => {
   it("C2: a window that runs out opens the band to the headline and Compact at any width", async () => {
     const forecast = { ...forecastOf(160)!, current: { projectedPercent: 160, runOutAt: Date.now() + HOUR_MS } };
     render(Banner, {}, backend({ snapshot: snapshot([provider("claude-code", [win("Current session", 70, { forecast })])]) }));
-    expect((await screen.findByTestId("headline")).textContent).toMatch(/^Runs out/);
+    expect((await screen.findByTestId("headline")).textContent).toMatch(/^5-hour limit runs out/);
     expect(screen.getByTestId("usage-banner").getAttribute("data-band")).toBe("alert");
     expect(await screen.findByTestId("collapsed-row")).toBeTruthy();
     expect((await screen.findByTestId("controls")).className.split(" ")).not.toContain("hidden");

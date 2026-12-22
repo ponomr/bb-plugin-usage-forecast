@@ -27,14 +27,13 @@ right edge and the two rings in the sidebar footer.
 ## What it does
 
 - **Band above the composer.** Its design follows the band of
-  `claude-code-usage-quota-mod`. The header has a headline («On track…»,
-  «Tight. At this pace about 92% will be used by …», «At this pace you'll run
-  out before the … reset.», «At this pace you'll run out in 20m.», «Limit
-  reached…»), an
+  `claude-code-usage-quota-mod`. The header has a headline («On track to
+  Thursday's reset.», «Tight: ~8% left by …», «Fable runs out Sat 2:06 AM.»,
+  «5-hour limit runs out in 20m.», «Limit reached…»), an
   auto-compact switch that names the threshold it acts at and, while on,
-  what it does next («now 64%», «compacts after this turn», «compacts in
-  12m, before the cache expires», «waits until 14:20 after the last try»,
-  «this agent cannot compact»), and a Compact button. The collapsed
+  what it does next («compacts after this turn», «compacts in 12m, before the
+  cache expires», «waits until 14:20 after the last try», «this agent cannot
+  compact»), and a Compact button. The collapsed
   row has a bar per limit window of the thread's provider (or of the worst
   provider) with time to reset, percent used and a marker where the pace ends
   at the reset, plus a context bar split into messages, tools and other.
@@ -48,14 +47,19 @@ right edge and the two rings in the sidebar footer.
   provider error such as an expired sign-in, keeps the header too, for its
   note. In a narrow band the bars shrink, then the
   reset times and bars drop out.
-  Expanded, it lists every window with a pace note («At this pace lasts to
-  reset – about 8% left, resets in 3d», or «At this pace runs out Thu 4:00
-  AM – 8h before reset» with a budget line «to last: up to 13% a day») and the
-  context breakdown; the other providers are
-  one line each («Codex · 5H 6% · W 56%») and the latest compacts one row,
-  both opening on tap. The expanded part scrolls inside about half the screen
-  height, so the header with its collapse button stays in view on a phone;
-  there is a Collapse button at its bottom too. The expanded or collapsed state
+  Expanded, words are left to the headline. Every window of the thread's
+  provider is one line, as in the limits card: label, bar, percent and time to
+  the reset; its pace note («Lasts, ~8% left, resets in 3d») and the rate that
+  would last are the line's tooltip. The headline names the window that runs out
+  first and when; any other that runs out says so under its line. The context is
+  one line («64% 191k / 300k») that opens its breakdown and the thread's limit,
+  each other provider one line («Codex 5H 6% W 56%») that opens its windows. A
+  last row has the past compacts («Compacts: 5»), the providers without limits
+  («No data: 3»), both opening on tap, the thread's tokens with their cost at API
+  prices, the age of the data, Refresh and Settings. A provider whose sign-in
+  expired or whose poll failed keeps a line of its own. The expanded part
+  scrolls inside about half the screen height, so the header with its collapse
+  button stays in view on a phone. The expanded or collapsed state
   is kept per device. Percents are the share left or used, by the «Percents»
   setting. A reset reads as the time left («3d», «resets in 3d»); its tooltip
   gives the local time. Every limit bar has a thin line where an even
@@ -168,9 +172,10 @@ right edge and the two rings in the sidebar footer.
   The widget hides on the plugin's own settings page, where «How it looks»
   draws it.
 - **Plan multiplier.** When bb reports a plan multiplier above 1 (the
-  host's `plan.multiplier`), the band, the tooltip of the provider name in
-  the limits card and the CLI show it after the plan name: «Claude Code · Max 5×». A label that already names a
-  multiplier is left as it is. On bb 0.49.0 no provider sent one yet, so the
+  host's `plan.multiplier`), the tooltip of the provider name in the expanded
+  band and in the limits card, the band's header while it has no forecast to
+  tell, and the CLI show it after the plan name: «Claude Code · Max 5×». A
+  label that already names a multiplier is left as it is. On bb 0.49.0 no provider sent one yet, so the
   plan name shows alone.
 - **Codex reset credits.** Codex can grant credits that reset its weekly
   and 5-hour windows at once. When a host's Codex has any, the limits card
@@ -191,8 +196,8 @@ right edge and the two rings in the sidebar footer.
   band's other providers, the sidebar ring and its card, the header, the
   floating widget, limit pushes and
   `bb usage-forecast headroom`; a thread's own provider is always shown.
-  Each other provider in the expanded band has a Hide button that adds it
-  to the setting; to show it again, remove the id in the settings. Limits
+  Each other provider in the expanded band has, once opened, a Hide button that
+  adds it to the setting; to show it again, remove the id in the settings. Limits
   are still polled, and `bb usage-forecast status` lists every provider,
   hidden ones marked `[hidden]`.
 - **Account Pooler accounts as a source.** The «Account Pooler» setting
@@ -249,13 +254,11 @@ right edge and the two rings in the sidebar footer.
   separate source, so the same limit can then push twice.
 - **Token totals.** The server counts the tokens of every BB thread from
   bb's own token-usage events: per thread, and per provider for the local day
-  and month. The expanded band has one line below the limit windows,
-  «Tokens: thread 86k · today 310k · month 4.2M», where today and month are
-  the thread's provider across all its BB threads; the tooltip gives the full
-  sums with cache reads. Next to the line a small chart shows the
-  provider's last 30 days, today last. The main number leaves cache reads out (they
-  dominate long threads); the number in brackets is the provider's
-  `totalTokens`. Only BB threads are counted: use of the same account outside
+  and month. The expanded band's last row has the thread's own total with its
+  cost at API prices, «Thread: 86k · ≈ $4.20»; its tooltip adds the sums of
+  the thread's provider for today and the month across all its BB threads. The
+  main number leaves cache reads out (they dominate long threads); the number
+  in brackets, in the tooltip, is the provider's `totalTokens`. Only BB threads are counted: use of the same account outside
   BB is not, and Hermes ACP agents write no token events. After the first
   start the server walks every thread once (archived and hidden included)
   and from then on counts each thread when it goes idle.

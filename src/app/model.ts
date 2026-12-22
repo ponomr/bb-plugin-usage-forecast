@@ -9,7 +9,7 @@ import { lastingBudget, mainProjection } from "../shared/forecast";
 import { paceRank, paceStateTone, rawPaceState, worsePace, type PaceState } from "../shared/pace";
 import { DAY_MS } from "../shared/windows";
 import { isHidden } from "../shared/hidden-providers";
-import { formatClock, formatResetIn, formatRunOut, formatSpan, formatTime, limitPercent, providerName, showsLeft, statusText } from "./format";
+import { formatClock, formatResetIn, formatRunOut, formatSpan, formatTime, limitPercent, providerName, showsLeft, statusText, windowLabel } from "./format";
 import type { Strings } from "./i18n";
 import { isPoolAccount, poolStaleAt, sourceHosts } from "./pool";
 
@@ -278,7 +278,11 @@ export function paceDetails(s: Strings, window: LimitWindow): string | undefined
 export interface Headline {
   text: string;
   tone: Tone;
+  /** The window whose run-out the text names, so its row need not repeat it. */
+  runsOut?: LimitWindow;
 }
+
+const windowSubject = (s: Strings, w: LimitWindow) => (Object.hasOwn(s.windowSubject, w.label) && w.model === null ? s.windowSubject[w.label]! : windowLabel(s, w.label, w.model));
 
 /** "the 4:30 PM reset" within a day, else "Wednesday's reset". */
 export function resetName(s: Strings, at: number, now: number): string {
@@ -308,10 +312,14 @@ export function headline(s: Strings, views: readonly WindowView[], now: number):
   const critical = firstOut(withReset("critical"));
   if (critical !== undefined) {
     const left = Math.max(0, (critical.runOutAt ?? now) - now);
-    return { text: s.runOutIn(formatSpan(s, left)), tone: critical.tone };
+    return { text: s.runOutIn(windowSubject(s, critical.window), formatSpan(s, left)), tone: critical.tone, runsOut: critical.window };
   }
   const short = firstOut(withReset("short"));
-  if (short !== undefined) return { text: s.willRunOut(resetName(s, short.window.resetsAt!, now)), tone: short.tone };
+  if (short !== undefined) {
+    // A projection above 100 % always has a run-out time; the reset guards a malformed forecast.
+    const { time, weekday } = formatRunOut(s, short.runOutAt ?? short.window.resetsAt!, now);
+    return { text: s.willRunOut(windowSubject(s, short.window), s.runsOutShort(time, weekday)), tone: short.tone, runsOut: short.window };
+  }
   const tight = [...withReset("tight")].sort((a, b) => b.projected! - a.projected!)[0];
   if (tight !== undefined) {
     const percent = Math.round(limitPercent(s, Math.min(100, tight.projected!)));
