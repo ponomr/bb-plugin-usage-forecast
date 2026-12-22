@@ -18,9 +18,9 @@ function contrast(a: string, b: string): number {
 }
 
 describe("palette", () => {
-  // The header pill's muted fill over a white page, the darker of the two bb
-  // themes measured on 2026-12-22.
-  it.each(["#ffffff", "#ededed"])("light-theme text keeps 4.5:1 on %s", (background) => {
+  // A card, then the header pill in bb's default light theme and in a tinted one
+  // (both measured on 2026-12-22).
+  it.each(["#ffffff", "#f0f0f0", "#e6f0e8"])("light-theme text keeps 4.5:1 on %s", (background) => {
     for (const tone of ["normal", "amber", "red"] as const) {
       const light = /^text-\[(#[0-9a-f]{6})\]/.exec(INK_CLASS[tone])?.[1];
       expect(contrast(light!, background), tone).toBeGreaterThanOrEqual(4.5);
