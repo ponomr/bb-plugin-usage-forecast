@@ -4,6 +4,17 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.66 — 2026-12-22
+
+### Fixed
+
+- Tokens on a model LiteLLM's price table did not list yet added nothing to
+  the cost at API prices, for good: after a model's release that is up to a
+  day or more of use. They now wait up to 14 days and are priced once the
+  table lists the model, in the hours they were used. Threads that lost
+  their whole cost this way since costs are counted get it back.
+- The cost of a thread shows only when all its counted tokens have a price.
+
 ## 0.4.65 — 2026-12-22
 
 ### Added

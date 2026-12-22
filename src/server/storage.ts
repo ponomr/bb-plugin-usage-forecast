@@ -6,7 +6,7 @@ import { fullWindows, type ClosedWindow } from "../shared/forecast";
 import type { HeldPace } from "../shared/pace";
 import type { CompactLogEntry, ProviderLimits } from "../shared/contract";
 import { LANG, type Lang } from "../shared/setting-enums";
-import { emptyCostState, type CostState, type Price } from "../shared/costs";
+import { emptyCostState, type CostState, type ModelGrowth, type Price } from "../shared/costs";
 import { emptyTokenState, type DayEntry, type HourEntry, type ThreadEntry, type TokenState, threadsValue } from "../shared/tokens";
 
 /** Upper bound for any serialized value, in bytes. */
@@ -628,5 +628,10 @@ function parseCostState(value: unknown): CostState {
   if (v === null || typeof v !== "object") return emptyCostState();
   const threads: Record<string, number> = {};
   if (typeof v.threads === "object" && v.threads !== null) for (const [id, usd] of Object.entries(v.threads)) if (isUsd(usd)) threads[id] = usd;
-  return { since: isUsd(v.since) ? v.since : null, hours: parseCostEntries(v.hours), days: parseCostEntries(v.days), threads };
+  return { since: isUsd(v.since) ? v.since : null, hours: parseCostEntries(v.hours), days: parseCostEntries(v.days), threads, ...(Array.isArray(v.unpriced) ? { unpriced: v.unpriced.filter(isModelGrowth) } : {}) };
+}
+
+function isModelGrowth(value: unknown): value is ModelGrowth {
+  const g = value as Partial<ModelGrowth> | null;
+  return typeof g === "object" && g !== null && [g.model, g.providerId, g.threadId].every((s) => typeof s === "string") && [g.at, g.work, g.all, g.out].every(isUsd);
 }

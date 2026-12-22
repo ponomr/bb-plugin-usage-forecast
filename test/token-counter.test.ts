@@ -366,6 +366,54 @@ describe("TokenCounter", () => {
     expect((await counter.topThreads(null, 5)).threads[0]!.cost).toBeUndefined();
   });
 
+  describe("a model without a price yet", () => {
+    const price = { input: 1e-6, output: 1e-5, cacheRead: 1e-7 };
+    const priced = (threads: FakeThreads, prices: Record<string, typeof price>, kv = createFakePluginHost({ pluginId: "usage-forecast" }).bb.storage.kv) => {
+      const storage = new Storage(kv);
+      const costs = { enabled: async () => true, priceOf: async (model: string) => prices[model] ?? null };
+      const counter = new TokenCounter({ threads, projects: fakeProjects(), storage, invalidate: () => {}, log: { info: () => {}, warn: () => {} }, now: () => NOW, sleep: async () => undefined, costs });
+      return { counter, storage, kv, cost: async (id: string) => (await counter.view(id, DAY_START, DAY_START)).thread!.cost };
+    };
+
+    it("its growth waits, across a restart, and is booked once in its own hour when the price appears", async () => {
+      const threads = threeThreads();
+      threads.turnModel.set("thr_a", "new").set("thr_b", "known");
+      const before = priced(threads, { known: price });
+      await before.counter.onIdle("thr_a");
+      await before.counter.onIdle("thr_b");
+      expect(await before.cost("thr_a")).toBeUndefined();
+      expect(await before.cost("thr_b")).toBeDefined();
+      expect((await before.storage.costState()).unpriced).toHaveLength(1);
+
+      // Another thread's turn is enough to book what waited.
+      threads.tokenEvent("thr_b", NOW, total(6_000, 5_000));
+      const after = priced(threads, { known: price, new: price }, before.kv);
+      await after.counter.onIdle("thr_b");
+      const usd = 3_000 * 1e-6 + 27_000 * 1e-7;
+      expect((await after.cost("thr_a"))!.usd).toBeCloseTo(usd);
+      const state = await after.storage.costState();
+      expect(state.unpriced).toEqual([]);
+      expect(state.hours["claude-code"]).toEqual([[Math.floor((NOW - HOUR_MS) / HOUR_MS) * HOUR_MS, expect.closeTo(usd)]]);
+      threads.tokenEvent("thr_b", NOW + 1, total(7_000, 6_000));
+      await after.counter.onIdle("thr_b");
+      expect((await after.cost("thr_a"))!.usd).toBeCloseTo(usd);
+    });
+
+    it("a ledger from before 0.4.66 gets its threads without a cost back, once, the turn that starts it included", async () => {
+      const threads = threeThreads();
+      threads.turnModel.set("thr_a", "new").set("thr_b", "new");
+      const old = priced(threads, {});
+      await old.counter.onIdle("thr_a");
+      await old.kv.set("tokens:costs", { since: DAY_START, hours: {}, days: {}, threads: {} });
+
+      const now = priced(threads, { new: price }, old.kv);
+      await now.counter.onIdle("thr_b");
+      expect((await now.cost("thr_a"))!.usd).toBeCloseTo(3_000 * 1e-6 + 27_000 * 1e-7);
+      expect((await now.cost("thr_b"))!.usd).toBeCloseTo(1_000 * 1e-6 + 4_000 * 1e-7);
+      expect((await now.storage.costState()).unpriced).toEqual([]);
+    });
+  });
+
   it("tokenThreads with windows: each provider's thread hours from its window start, the hours' start in the answer", async () => {
     const { counter } = setup(threeThreads());
     await counter.backfill();

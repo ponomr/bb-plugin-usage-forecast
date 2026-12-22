@@ -25,7 +25,7 @@ import {
   type ThreadSum,
   type TokenState,
 } from "../shared/tokens";
-import { addCost, costByBounds, costOf, emptyCostState, threadCost, threadPeriodCost, type CostState, type Price, type ProviderCosts } from "../shared/costs";
+import { addCost, costByBounds, costOf, emptyCostState, missedGrowth, threadCost, threadPeriodCost, withUnpriced, type CostState, type ModelGrowth, type Price, type ProviderCosts } from "../shared/costs";
 import type { ThreadCost } from "../shared/contract";
 import { MAX_VALUE_BYTES, type Storage } from "./storage";
 import { readThreadInfo, type ThreadsSdk } from "./threads";
@@ -249,23 +249,49 @@ export class TokenCounter {
     return this.costs;
   }
 
-  /** Prices the growth by the model of the thread's latest turn; a failure only skips the price. */
+  /**
+   * Prices the growth by the model of the thread's latest turn, and any
+   * earlier growth whose model has a price by now; the rest waits in the
+   * ledger. A failure only skips the price.
+   */
   private async bookCost(threadId: string, providerId: string, growth: NonNullable<ReturnType<typeof applyEvents>["growth"]>, tokens: TokenState): Promise<void> {
     const costs = this.deps.costs;
     if (costs === undefined) return;
     try {
       if (!(await costs.enabled())) return;
-      const model = await this.modelOf(threadId);
-      const price = model === null ? null : await costs.priceOf(model);
-      if (price === null) return;
-      const usd = costOf(growth, price);
-      if (!(usd > 0)) return;
-      const next = addCost(await this.loadedCosts(), { providerId, threadId, at: growth.at, usd }, tokens.threads, this.now(), MAX_VALUE_BYTES);
+      let next = await this.loadedCosts();
+      const growths = [...(next.unpriced ?? (await this.missed(next, tokens)))];
+      // The missed growth is read from the token table, which holds this turn already.
+      if (next.unpriced !== undefined || !growths.some((g) => g.threadId === threadId)) {
+        const model = await this.modelOf(threadId);
+        if (model !== null) growths.push({ ...growth, model, providerId, threadId });
+      }
+      if (growths.length === 0 && next.unpriced !== undefined) return;
+      const waiting: ModelGrowth[] = [];
+      for (const g of growths) {
+        const price = await costs.priceOf(g.model);
+        const usd = price === null ? 0 : costOf(g, price);
+        if (price === null) waiting.push(g);
+        else if (usd > 0) next = addCost(next, { providerId: g.providerId, threadId: g.threadId, at: g.at, usd }, tokens.threads, this.now(), MAX_VALUE_BYTES);
+      }
+      next = withUnpriced(next, waiting, this.now());
       await this.deps.storage.setCostState(next);
       this.costs = next;
     } catch (cause) {
       this.deps.log.warn(`token cost skipped for ${threadId}: ${errorClass(cause)}`);
     }
+  }
+
+  /** What a ledger from before 0.4.66 lost (`missedGrowth`), by each thread's model; a thread that cannot be read is left out. */
+  private async missed(costs: CostState, tokens: TokenState): Promise<ModelGrowth[]> {
+    const models = new Map<string, string | null>();
+    const result: ModelGrowth[] = [];
+    for (const g of missedGrowth(costs, tokens.threads)) {
+      if (!models.has(g.threadId)) models.set(g.threadId, await this.modelOf(g.threadId).catch(() => null));
+      const model = models.get(g.threadId);
+      if (typeof model === "string") result.push({ ...g, model });
+    }
+    return result;
   }
 
   /** The model of the thread's newest turn request (`execution.model`), or null. */
