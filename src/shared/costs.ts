@@ -11,7 +11,7 @@
 // input price, an underestimate), cache reads as `all - work`, output as `out`.
 
 import type { ThreadEntry, TokenSums } from "./tokens";
-import { addToBucket, byteLength, dayStart, hourStart, intervalOf, TOKEN_RETENTION_MS, TOKEN_VALUE_BYTES } from "./tokens";
+import { addToBucket, byteLength, dayStart, hourStart, intervalOf, threadFirstDay, TOKEN_RETENTION_MS, TOKEN_VALUE_BYTES } from "./tokens";
 import { DAY_MS } from "./windows";
 
 /** USD per token. */
@@ -243,13 +243,13 @@ export function threadPeriodCost(cost: number | undefined, periodAll: number, su
  * apart. None while part of its growth waits for a price: the sum would be
  * too low without saying so.
  */
-export function threadCost(state: Pick<CostState, "since" | "threads" | "unpriced">, threadId: string, entry: Pick<ThreadEntry, "sumAll" | "days">): { usd: number; since: number | null } | undefined {
+export function threadCost(state: Pick<CostState, "since" | "threads" | "unpriced">, threadId: string, entry: Pick<ThreadEntry, "sumAll" | "days" | "firstDay">): { usd: number; since: number | null } | undefined {
   const usd = state.threads[threadId];
   if (usd === undefined || state.unpriced?.some((g) => g.threadId === threadId)) return undefined;
   const { since } = state;
   if (since === null) return { usd, since: null };
-  const counted = entry.days.reduce((sum, [day, all]) => (day >= since ? sum + all : sum), 0);
-  return { usd, since: counted < entry.sumAll ? since : null };
+  const first = threadFirstDay(entry);
+  return { usd, since: first === undefined || first < since ? since : null };
 }
 
 /** «$0.42», «$12», «$1.2k». */
