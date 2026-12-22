@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LimitNotifier, type PushMessage } from "../src/server/limit-notifier";
+import { LimitNotifier, type NotifyAccount, type PushMessage } from "../src/server/limit-notifier";
 import type { StoredProvider } from "../src/server/storage";
 import type { PluginSettings } from "../src/server/threads";
 import { HOUR_MS } from "../src/shared/windows";
@@ -267,5 +267,89 @@ describe("pace and reset pushes", () => {
       "Claude Code: лимит «5 часов» снова доступен",
     ]);
     expect(sent[0]!.body).toBe("При таком темпе кончится через 1ч, за 1ч до сброса.");
+  });
+});
+
+describe("limit pushes for pool accounts", () => {
+  const codex = (usedPercent: number, resetsAt: number | null = NOW + 2 * HOUR_MS, at = NOW): StoredProvider => ({
+    ...session(usedPercent, resetsAt),
+    providerId: "codex",
+    measuredAt: at,
+  });
+  const account = (number: number, provider: StoredProvider | null, over: Partial<NotifyAccount> = {}): NotifyAccount => ({
+    accountId: `acc${number}`,
+    number,
+    count: 2,
+    picked: false,
+    provider,
+    ...over,
+  });
+
+  it("pushes for the account the pool gives new chats and names it by number only", async () => {
+    const { notifier, sent, storage } = setup();
+    const accounts = [account(1, codex(95)), account(2, codex(92), { picked: true })];
+    await notifier.checkPool(accounts, NOW);
+    await notifier.checkPool(accounts, NOW + 60_000);
+    expect(sent).toEqual([{ title: "Codex 2 (pool): 5 Hour limit at 92%", body: "The limit resets in 2h." }]);
+    expect(Object.keys(await storage.notified())).toEqual(["pool~acc2|codex:Current%20session"]);
+  });
+
+  it("pushes for every account or none, by the setting", async () => {
+    const accounts = [account(1, codex(95)), account(2, codex(100), { picked: true })];
+    const all = setup({ limitNotifyPool: "all" });
+    await all.notifier.checkPool(accounts, NOW);
+    expect(all.sent.map((m) => m.title)).toEqual(["Codex 1 (pool): 5 Hour limit at 95%", "Codex 2 (pool): 5 Hour limit reached"]);
+
+    const silent: Partial<PluginSettings>[] = [
+      { limitNotifyPool: "off" },
+      { limitNotifyPool: "all", limitNotifyEnabled: false },
+      { limitNotifyPool: "all", hiddenProviders: ["codex"] },
+    ];
+    for (const over of silent) {
+      const quiet = setup(over);
+      await quiet.notifier.checkPool(accounts, NOW);
+      expect(quiet.sent).toEqual([]);
+    }
+  });
+
+  it("follows an account it pushed about after the pool moves on from it", async () => {
+    const { notifier, sent } = setup();
+    await notifier.checkPool([account(1, codex(93), { picked: true, count: 1 })], NOW);
+    await notifier.checkPool([account(1, codex(100), { count: 1 })], NOW + 60_000);
+    const later = NOW + 2 * HOUR_MS + 60_000;
+    await notifier.checkPool([account(1, codex(2, NOW + 7 * HOUR_MS, later), { count: 1 })], later);
+    await notifier.checkPool([account(1, codex(95, NOW + 7 * HOUR_MS, later), { count: 1 })], later + 60_000);
+    expect(sent.map((m) => m.title)).toEqual([
+      "Codex (pool): 5 Hour limit at 93%",
+      "Codex (pool): 5 Hour limit reached",
+      "Codex (pool): 5 Hour limit is back",
+    ]);
+  });
+
+  it("skips an account that was not read or whose numbers are old", async () => {
+    const { notifier, sent } = setup({ limitNotifyPool: "all" });
+    await notifier.checkPool([account(1, null), account(2, codex(95, NOW + 2 * HOUR_MS, NOW - HOUR_MS))], NOW);
+    expect(sent).toEqual([]);
+  });
+
+  it("keeps host and pool records apart and forgets an account that left the pool", async () => {
+    const { notifier, sent, storage } = setup({ limitNotifyPool: "all" });
+    // Not awaited one by one: both polls may end together.
+    await Promise.all([notifier.check([codex(95)], NOW), notifier.checkPool([account(1, codex(95)), account(2, codex(95))], NOW)]);
+    expect(sent).toHaveLength(3);
+    expect(Object.keys(await storage.notified()).sort()).toEqual([
+      "codex:Current%20session",
+      "pool~acc1|codex:Current%20session",
+      "pool~acc2|codex:Current%20session",
+    ]);
+    await notifier.checkPool([account(2, codex(95))], NOW + 60_000);
+    expect(Object.keys(await storage.notified()).sort()).toEqual(["codex:Current%20session", "pool~acc2|codex:Current%20session"]);
+    expect(sent).toHaveLength(3);
+  });
+
+  it("writes the account in Russian", async () => {
+    const { notifier, sent } = setup({ language: "ru" });
+    await notifier.checkPool([account(2, codex(100), { picked: true })], NOW);
+    expect(sent[0]!.title).toBe("Codex 2 (пул): лимит «5 часов» исчерпан");
   });
 });

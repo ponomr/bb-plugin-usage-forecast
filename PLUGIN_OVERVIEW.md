@@ -27,7 +27,7 @@ Off by default. With bb's Account Pooler, the limits card gets a Pool tab with e
 
 ## Push notifications
 
-At 90 % of a window used (configurable) the server sends one push through bb's push-notifications plugin, and one more when it runs out. Also when the pace says it won't last, and when it is back. On by default.
+At 90 % of a window used (configurable) you get a push via bb's push-notifications plugin, and another when it runs out. Also when the pace says it won't last or it is back, for pool accounts too. On by default.
 
 ## Auto-compact
 

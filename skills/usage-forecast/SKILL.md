@@ -145,6 +145,7 @@ its section «How it looks» draws every widget in the chosen styles.
 | `cardStyle` | `rows` | `rows`, `big` (the limits card opened from the sidebar icon and the header: one line per window with bar, percent and time to reset, or each window's percent in large type) |
 | `showBand` | `true` | — (the band above the composer; on is Auto: one row of bars while all is calm, the headline and Compact when a window runs out or the context passes 80%; off removes the band and its Compact button, everything else works as before) |
 | `accountPool` | `off` | `off`, `first`, `after` (bb's Account Pooler accounts: `first` puts a Pool tab first in the limits card and draws the band, header, ring and floating widget from each provider's account for new chats, else its freest; `after` adds the Pool tab after the machines) |
+| `limitNotifyPool` | `picked` | `off`, `picked`, `all` (which Account Pooler accounts get limit pushes while `accountPool` is not `off`: the ones the pool gives new chats, all, or none) |
 | `hiddenProviders` | empty | provider ids separated by commas or spaces; left out of the band's other providers, the sidebar icon and card, the header, the floating widget, limit pushes and `headroom` |
 
 The thread's working limit is, in order: the thread's own limit, the provider

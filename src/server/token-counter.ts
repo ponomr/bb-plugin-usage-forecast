@@ -282,7 +282,7 @@ export class TokenCounter {
     }
   }
 
-  /** What a ledger from before 0.4.66 lost (`missedGrowth`), by each thread's model; a thread that cannot be read is left out. */
+  /** What a ledger from before 0.4.67 lost (`missedGrowth`), by each thread's model; a thread that cannot be read is left out. */
   private async missed(costs: CostState, tokens: TokenState): Promise<ModelGrowth[]> {
     const models = new Map<string, string | null>();
     const result: ModelGrowth[] = [];

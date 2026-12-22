@@ -37,8 +37,8 @@ auto-compact without open clients.
   and the date read are in its header, update them together).
 - `src/server/` — poller (with `pollHost` for one host, `pollMinutes` for
   the idle slowdown) and the poll of a
-  thread's host after its turn (`turn-poll.ts`), KV storage, auto-compact, limit push notifications
-  (through the `push-notifications` plugin), the token counter with its first
+  thread's host after its turn (`turn-poll.ts`), KV storage, auto-compact, limit push
+  notifications for hosts and pool accounts (through the `push-notifications` plugin), the token counter with its first
   collection and the `tokenThreads` (titles from `threads.get`, cached),
   `tokenProjects` (projects from `threads.list` and `projects.list`, cached) and
   `tokenMarks` answers (`token-counter.ts`), the per-host Codex reset credits cache and
@@ -121,11 +121,15 @@ an account). Detail: Layout above and `docs/`.
   (about 55-70 s against 85 s: tsc dominates, tests take 18 s). The pre-push hook runs `check:fast`; install it once per clone
   with `scripts/install-hooks.sh`. CI runs the full `check` and `build`; run the full
   `check` yourself before merging.
-- knip is pinned to 5.60.2: newer versions load `oxc-parser`, whose native binding
-  crashes (SIGILL) on clovis. Raise the pin only after `npm run knip` passes there.
+- knip is pinned to 5.60.2: some newer versions load an `oxc-parser` native binding
+  that crashes (SIGILL) on clovis; 5.88.1 passes there
+  (bb-plugin-hermes-dashboard, 2026-12-15). Raise the pin only after `npm run knip` passes there.
 - Biome baseline (rules off, with reasons) is in `biome.jsonc`; knip's in `knip.json`.
 - Live test from the checkout: `npm run build && bb plugin install "$PWD" --yes`,
-  then `bb plugin logs usage-forecast` and `bb plugin list`.
+  then `bb plugin logs usage-forecast` and `bb plugin list`. Where `bb plugin list`
+  shows a `git:` source (clovis), the install is refused until `bb plugin remove`,
+  which deletes the owner's settings: do not remove it without the owner's go-ahead
+  (checked 2026-11-16).
 - RPC from the shell: `bb plugin rpc call usage-forecast <method> --input-file
   <json> --json`.
 - App tests need `// @vitest-environment jsdom` and `cleanup()` in `afterEach`

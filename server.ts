@@ -35,7 +35,7 @@ import { LimitNotifier } from "./src/server/limit-notifier";
 import { Poller, pollMinutes, TICK_CRON } from "./src/server/poller";
 import { ACCOUNT_POOL_PLUGIN_ID, PoolPoller } from "./src/server/pool";
 import { ExtraSources } from "./src/server/extra-sources";
-import { ACCOUNT_POOL, CARD_STYLE, COMPACT_TIMING, FLOAT_STYLE, HEADER_SHOW, LANGUAGE, PERCENT_MODE, resolveLang, SIDEBAR_SHOW } from "./src/shared/setting-enums";
+import { ACCOUNT_POOL, CARD_STYLE, COMPACT_TIMING, FLOAT_STYLE, HEADER_SHOW, LANGUAGE, NOTIFY_POOL, PERCENT_MODE, resolveLang, SIDEBAR_SHOW } from "./src/shared/setting-enums";
 import { createService, hideProvider, setCardStyle } from "./src/server/rpc";
 import { Storage } from "./src/server/storage";
 import { TokenCounter } from "./src/server/token-counter";
@@ -161,6 +161,14 @@ export default async function plugin(bb: BbPluginApi) {
       options: [...ACCOUNT_POOL.values],
       experimental_optionLabels: f.accountPool.options,
       default: ACCOUNT_POOL.default,
+    },
+    limitNotifyPool: {
+      type: "select",
+      label: f.limitNotifyPool.label,
+      description: f.limitNotifyPool.description,
+      options: [...NOTIFY_POOL.values],
+      experimental_optionLabels: f.limitNotifyPool.options,
+      default: NOTIFY_POOL.default,
     },
     contextLimitTokens: {
       type: "number",
@@ -302,6 +310,7 @@ export default async function plugin(bb: BbPluginApi) {
     setting: async () => (await settings()).accountPool,
     intervalMinutes,
     invalidate: invalidateLimits,
+    afterPoll: (accounts, now) => notifier.checkPool(accounts, now),
     log: bb.log,
   });
   // Turning the pool on reads it at once instead of on the next due tick.

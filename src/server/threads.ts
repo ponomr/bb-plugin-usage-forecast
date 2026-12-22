@@ -3,7 +3,7 @@
 // override from plugin metadata, and the effective auto-compact policy.
 // Host answers are parsed here, at the boundary.
 
-import { ACCOUNT_POOL, COMPACT_TIMING, LANGUAGE, PERCENT_MODE, resolveLang, type AccountPool, type CompactTiming, type Lang, type PercentMode } from "../shared/setting-enums";
+import { ACCOUNT_POOL, COMPACT_TIMING, LANGUAGE, NOTIFY_POOL, PERCENT_MODE, resolveLang, type AccountPool, type CompactTiming, type Lang, type NotifyPool, type PercentMode } from "../shared/setting-enums";
 import { z } from "zod";
 import {
   CONTEXT_LIMIT_DEFAULT_TOKENS,
@@ -56,6 +56,7 @@ export interface PluginSettings {
   limitNotifyPace: boolean;
   /** A push when a window that ran out starts its new period. */
   limitNotifyReset: boolean;
+  limitNotifyPool: NotifyPool;
   /** The texts' language: the setting, with `auto` resolved by the client's language. */
   language: Lang;
   /** What limit percents in push texts show. */
@@ -120,6 +121,7 @@ export function parseSettings(raw: Record<string, unknown> | null | undefined, c
     ),
     limitNotifyPace: raw?.limitNotifyPace !== false,
     limitNotifyReset: raw?.limitNotifyReset !== false,
+    limitNotifyPool: NOTIFY_POOL.parse(raw?.limitNotifyPool),
     language: resolveLang(LANGUAGE.parse(raw?.language), client),
     percentMode: PERCENT_MODE.parse(raw?.percentMode),
     hiddenProviders: parseHiddenProviders(raw?.hiddenProviders),

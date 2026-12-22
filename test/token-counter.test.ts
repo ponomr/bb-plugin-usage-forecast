@@ -399,7 +399,7 @@ describe("TokenCounter", () => {
       expect((await after.cost("thr_a"))!.usd).toBeCloseTo(usd);
     });
 
-    it("a ledger from before 0.4.66 gets its threads without a cost back, once, the turn that starts it included", async () => {
+    it("a ledger from before 0.4.67 gets its threads without a cost back, once, the turn that starts it included", async () => {
       const threads = threeThreads();
       threads.turnModel.set("thr_a", "new").set("thr_b", "new");
       const old = priced(threads, {});

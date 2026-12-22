@@ -33,7 +33,7 @@ export interface CostState {
   threads: Record<string, number>;
   /**
    * Growth on models the price table did not list yet, oldest first; booked
-   * once it does. Absent in a ledger from before 0.4.66, which lost it.
+   * once it does. Absent in a ledger from before 0.4.67, which lost it.
    */
   unpriced?: ModelGrowth[];
 }
@@ -69,7 +69,7 @@ export function withUnpriced(state: CostState, list: readonly ModelGrowth[], now
 }
 
 /**
- * The threads a ledger from before 0.4.66 left without any cost though all
+ * The threads a ledger from before 0.4.67 left without any cost though all
  * their tokens came after costs were counted: their models had no price then.
  * Each comes as its growth by hour, work and output in proportion.
  */

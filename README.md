@@ -240,6 +240,13 @@ right edge and the two rings in the sidebar footer.
   out starts its new period, by its reset or a redeemed Codex credit
   («Claude Code: 5 Hour limit is back»). A host polled over an hour after the
   reset sends nothing.
+- **Pushes for pool accounts.** With the «Account Pooler» setting on, its
+  accounts get the same pushes, each on its own, named by number («Codex 2
+  (pool): 5 Hour limit at 91%»). The «Push for pool accounts» setting chooses
+  which: the ones the pool gives new chats (default), all, or none. An account
+  it pushed about is followed until that limit is back, also after the pool
+  moved on to another one. A machine signed in to a pooled account is a
+  separate source, so the same limit can then push twice.
 - **Token totals.** The server counts the tokens of every BB thread from
   bb's own token-usage events: per thread, and per provider for the local day
   and month. The expanded band has one line below the limit windows,
@@ -393,6 +400,7 @@ in the styles chosen above.
 | Check less when idle | on | — | After 30 minutes with no turn in any thread, at most every 10 minutes; the next turn restores the interval. Turn it off when you spend the same limits outside bb, so pushes stay timely |
 | Hidden providers | empty | provider ids, separated by commas or spaces | Providers left out of the band's other providers, the sidebar ring and card, the header, the floating widget, limit pushes and `headroom`; a thread's own provider stays. Case does not matter; an unknown id is ignored. `bb usage-forecast status` prints the ids |
 | Account Pooler | Off | Off, First tab, After machines | Limits of the accounts in bb's Account Pooler. First tab: the card opens on the Pool tab and the band, header, ring and floating widget show per provider the account the pool gives new chats, else the freest one. After machines: the Pool tab comes after the machines' tabs. Needs the built-in `account-pool` plugin |
+| Push for pool accounts | Accounts for new chats | Off, Accounts for new chats, All accounts | Which Account Pooler accounts get the limit pushes above, while «Account Pooler» is not Off. Which accounts new chats get is known from bb 0.52 on; before it that choice sends nothing |
 | CONTEXT · Limit, tokens | 150 000 | 10 000–2 000 000 | The global working limit: used when neither a provider limit nor the provider's own compaction point applies; a smaller model window caps it |
 | Claude Code context limit | 0 (auto) | 0, 10 000–2 000 000 | Working limit for Claude Code threads; auto uses the point where Claude Code compacts on its own, as bb reports it |
 | Codex context limit | 0 (auto) | 0, 10 000–2 000 000 | Working limit for Codex threads; bb reports no compaction point for Codex, so auto uses the global limit. Set it to your `model_auto_compact_token_limit` to measure against where Codex compacts |
