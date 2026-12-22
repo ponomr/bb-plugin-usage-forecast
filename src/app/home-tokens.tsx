@@ -16,6 +16,13 @@ const HOME_SECTION = 'section[id^="plugin-homepage:"]';
 
 const BOX = "w-full min-w-0 rounded-xl border border-border bg-card p-4 text-card-foreground";
 
+/**
+ * On a phone bb 0.52.0 lays a 96 px fade over the content above the composer
+ * and leaves no room for it, so the last section stays dimmed under it. The
+ * room goes to the last visible section only: no visible section follows it.
+ */
+export const FADE_ROOM = "max-md:[section:not(:has(~section:not([hidden])))_&]:pb-24";
+
 export function HomeTokens(_props: PluginHomepageSectionProps) {
   const shown = useHomeTokensShown();
   const off = useSettingsLoaded() && !shown;
@@ -36,8 +43,10 @@ export function HomeTokens(_props: PluginHomepageSectionProps) {
     <>
       <span ref={marker} hidden />
       {shown ? (
-        <div className={BOX} data-testid="home-tokens">
-          <TokensPanel />
+        <div className={FADE_ROOM}>
+          <div className={BOX} data-testid="home-tokens">
+            <TokensPanel />
+          </div>
         </div>
       ) : null}
     </>

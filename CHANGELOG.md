@@ -4,6 +4,14 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.69 — 2026-12-22
+
+### Fixed
+
+- On a phone the end of the Tokens widget on the home page stayed dimmed
+  under bb's fade above the composer. The widget now leaves room below itself
+  when it is the last section there.
+
 ## 0.4.68 — 2026-12-22
 
 ### Fixed
