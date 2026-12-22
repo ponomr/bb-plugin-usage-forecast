@@ -126,6 +126,10 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.71: darker coloured text in the light theme (#137333, #9a4a00,
+  #c01f1f), chosen from two variants of the UI audit of 2026-12-22 as the one
+  that passes 4.5:1 on the header pill too. Bars and the ring stay bright. The
+  audit's other points are decided one by one with the owner.
 - 0.4.29: the card style is switched by a two-way «list / tiles» switch at the
   start of the bottom row. The owner chose it from three variants: a button «1»
   next to «2m» read as part of the timer. A request to bb for settings in

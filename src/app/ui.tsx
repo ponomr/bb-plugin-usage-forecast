@@ -6,18 +6,21 @@ import type { Tone } from "../shared/thresholds";
 import type { ContextView, SegmentKey } from "./model";
 import { cn } from "../../lib/utils";
 
-/** Warnings and errors: plain text in normal tone. */
+/**
+ * Warnings and errors: plain text in normal tone. The light-theme text is
+ * darker than the bars' TONE_HEX, to keep 4.5:1 on the page and on SURFACE.
+ */
 const TONE_CLASS: Record<Tone, string> = {
   muted: "text-muted-foreground",
   normal: "",
-  amber: "text-[#ea8a0c] dark:text-[#fbbf24]",
-  red: "text-[#ef4444] dark:text-[#f87171]",
+  amber: "text-[#9a4a00] dark:text-[#fbbf24]",
+  red: "text-[#c01f1f] dark:text-[#f87171]",
 };
 
 /** Percent figures and the headline: green in normal tone. */
 export const INK_CLASS: Record<Tone, string> = {
   muted: TONE_CLASS.muted,
-  normal: "text-[#16a34a] dark:text-[#4ade80]",
+  normal: "text-[#137333] dark:text-[#4ade80]",
   amber: TONE_CLASS.amber,
   red: TONE_CLASS.red,
 };
