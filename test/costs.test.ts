@@ -1,7 +1,7 @@
 // Cost at API prices: LiteLLM entries, model keys, pricing a growth, the ledger and its sums.
 
 import { describe, expect, it } from "vitest";
-import { addCost, costByBounds, costOf, emptyCostState, formatUsd, modelKeys, priceOfEntry, threadPeriodCost } from "../src/shared/costs";
+import { addCost, costByBounds, costOf, emptyCostState, formatUsd, modelKeys, priceOfEntry, threadCost, threadPeriodCost } from "../src/shared/costs";
 import { TOKEN_RETENTION_MS } from "../src/shared/tokens";
 import { DAY_MS, HOUR_MS } from "../src/shared/windows";
 
@@ -85,6 +85,15 @@ describe("ledger", () => {
   it("sums by bounds: hours by start, days by noon, earlier ones before, later ones dropped", () => {
     const state = { hours: { codex: [[DAY + HOUR_MS, 1], [DAY + DAY_MS + HOUR_MS, 2], [DAY + 3 * DAY_MS, 9]] as Array<[number, number]> }, days: { codex: [[DAY - 5 * DAY_MS, 4]] as Array<[number, number]> } };
     expect(costByBounds(state, [DAY, DAY + DAY_MS, DAY + 2 * DAY_MS])).toEqual([{ providerId: "codex", sums: [1, 2], before: 4 }]);
+  });
+
+  it("a thread's whole cost is partial when some of its tokens came before costs were counted", () => {
+    const state = { since: 5 * DAY_MS, threads: { a: 3 } };
+    const full = { sumAll: 30, days: [[5 * DAY_MS, 10], [6 * DAY_MS, 20]] as Array<[number, number]> };
+    expect(threadCost(state, "a", full)).toEqual({ usd: 3, since: null });
+    expect(threadCost(state, "a", { ...full, sumAll: 31 })).toEqual({ usd: 3, since: 5 * DAY_MS });
+    expect(threadCost({ ...state, since: 5 * DAY_MS + 1 }, "a", full)!.since).toBe(5 * DAY_MS + 1);
+    expect(threadCost(state, "b", full)).toBeUndefined();
   });
 
   it("a thread's period cost is its booked cost in its share of tokens", () => {

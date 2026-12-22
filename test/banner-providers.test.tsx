@@ -213,6 +213,15 @@ describe("band, token line (UF-12)", () => {
     expect(input.monthStart).toBeLessThanOrEqual(input.dayStart);
   });
 
+  it("adds the thread's cost when it has one", async () => {
+    const priced = async (): Promise<Tokens> => ({ ...(await counted()), thread: { ...pair(86_000, 1_234_567), cost: { usd: 4.2, since: null } } });
+    render(Banner, {}, backend({ tokens: priced }));
+    await expand();
+    const line = await screen.findByTestId("tokens-line");
+    expect(line.textContent).toBe("Tokens: thread 86k (≈ $4.20) · today 310k · month 4.2M");
+    expect(line.getAttribute("title")).toContain("This thread: ≈ $4.20 at API prices, up to its last finished turn. An estimate");
+  });
+
   it("puts the full sums with cache reads and the BB-only note in the tooltip", async () => {
     render(Banner, {}, backend({ tokens: counted }));
     await expand();

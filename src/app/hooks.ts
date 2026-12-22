@@ -32,7 +32,7 @@ import { parseSubscriptionPrices } from "../shared/subscription-prices";
 import { parseHiddenProviders } from "../shared/hidden-providers";
 import { localPeriodStarts } from "../shared/tokens";
 import { dayBounds } from "./tokens-model";
-import { normalizeOverride, usageForecastContract, type CodexResetResult, type CompactResult, type ThreadOverride } from "../shared/contract";
+import { normalizeOverride, usageForecastContract, type CodexResetResult, type CompactResult, type ThreadCost, type ThreadOverride } from "../shared/contract";
 
 const SNAPSHOT_REFETCH_MS = 60_000;
 const THREAD_ACTIVE_REFETCH_MS = 30_000;
@@ -250,14 +250,15 @@ export function useThreadState(threadId: string | null) {
  * the local day and month. The starts change only at local midnight, so the
  * query keeps its key between minutes; the server invalidates on every count.
  */
-export function useTokens(threadId: string | null) {
+export function useTokens(threadId: string | null, enabled = true) {
   const { dayStart, monthStart } = localPeriodStarts(useNow());
   const query = experimental_useRpcQuery({
     contract: usageForecastContract,
     method: "tokens",
     input: { threadId, dayStart, monthStart },
+    enabled,
   });
-  useInterval(() => void query.refetch(), TOKENS_REFETCH_MS);
+  useInterval(() => void query.refetch(), enabled ? TOKENS_REFETCH_MS : null);
   return query;
 }
 
@@ -326,6 +327,18 @@ export function threadPath(threadId: string): string {
 export function openThread(threadId: string): void {
   window.history.pushState(window.history.state, "", threadPath(threadId));
   window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
+}
+
+/** False until bb has loaded the plugin's settings; the hooks above and below give their defaults meanwhile. */
+export function useSettingsLoaded(): boolean {
+  return useSettings().values !== undefined;
+}
+
+/** The open thread's estimated cost at API prices; null without one, or with `showThreadCost` off. */
+export function useThreadCost(threadId: string | null): ThreadCost | null {
+  const shown = useSettings().values?.showThreadCost !== false;
+  const thread = useTokens(threadId, shown && threadId !== null).data?.thread;
+  return !shown || threadId === null || thread?.cost === undefined ? null : thread.cost;
 }
 
 /** The `showHomeTokens` setting; on until the settings load and unless it is switched off. */
@@ -408,6 +421,14 @@ export function writeStored(key: string, value: string) {
     globalThis.localStorage?.setItem(key, value);
   } catch {
     // Storage can be unavailable (private mode); the state still works in memory.
+  }
+}
+
+export function removeStored(key: string) {
+  try {
+    globalThis.localStorage?.removeItem(key);
+  } catch {
+    // As `writeStored`.
   }
 }
 

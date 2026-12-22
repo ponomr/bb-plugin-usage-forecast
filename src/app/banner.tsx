@@ -11,10 +11,11 @@ import type { ProviderLimits, ThreadState } from "../shared/contract";
 import { planText } from "../shared/plan";
 import { formatPercent } from "../shared/thresholds";
 import { CompactButton, ContextPanel } from "./context-row";
-import { contextPercent, formatClock, formatSpan, formatTokens, providerName, shortWindowLabel, statusText } from "./format";
+import { threadCostTitle, contextPercent, formatClock, formatSpan, formatTokens, providerName, shortWindowLabel, statusText } from "./format";
 import { autoCompactNext } from "./auto-compact-next";
 import { useCompact, useComposerThreadId, useExpanded, useHiddenProviders, useHideProvider, useNow, useSetOverride, useSnapshot, useThreadState, useTokens, type CompactState, useBandShown, useStrings } from "./hooks";
 import { bannerView, bandAlert, contextView, headline, threadHost, windowView, type BannerView } from "./model";
+import { formatUsd } from "../shared/costs";
 import { formatTokenCount, type TokenPair } from "../shared/tokens";
 import { TokenSpark } from "./tokens-panel";
 import { RecentCompacts } from "./settings-section";
@@ -247,10 +248,13 @@ function TokensLine({ threadId, providerId }: { threadId: string; providerId: st
   const short = (p: TokenPair | undefined) => (p === undefined ? null : formatTokenCount(p.work, s.lang));
   const full = (p: TokenPair | undefined) => (p === undefined ? null : fullPair(p));
   const thread = data.thread ?? undefined;
+  const cost = thread?.cost;
+  const threadText = cost === undefined ? short(thread) : `${short(thread)} (≈ ${formatUsd(cost.usd)})`;
+  const title = s.tokensTitle(full(thread), full(sums?.today), full(sums?.month));
   return (
     <span className="inline-flex items-center gap-2">
-      <span className="text-muted-foreground" data-testid="tokens-line" title={s.tokensTitle(full(thread), full(sums?.today), full(sums?.month))}>
-        {s.tokensLine(short(thread), short(sums?.today), short(sums?.month))}
+      <span className="text-muted-foreground" data-testid="tokens-line" title={cost === undefined ? title : `${title} ${threadCostTitle(s, cost)}`}>
+        {s.tokensLine(threadText, short(sums?.today), short(sums?.month))}
       </span>
       {providerId === null ? null : <TokenSpark providerId={providerId} />}
     </span>

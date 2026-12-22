@@ -357,9 +357,17 @@ export type TokensInput = z.infer<typeof tokensInputSchema>;
 
 const tokenPairSchema = z.object({ work: z.number(), all: z.number() });
 
+const threadCostSchema = z.object({
+  /** The estimated USD cost at API prices. */
+  usd: z.number(),
+  /** Set when the thread used tokens before costs were counted: the cost is from this time on. */
+  since: z.number().nullable(),
+});
+export type ThreadCost = z.infer<typeof threadCostSchema>;
+
 const tokensSchema = z.object({
-  /** The thread's own totals; null when the counter has not seen it. */
-  thread: tokenPairSchema.nullable(),
+  /** The thread's own totals; null when the counter has not seen it. `cost` only with `apiPrices` on and a priced turn. */
+  thread: tokenPairSchema.extend({ cost: threadCostSchema.optional() }).nullable(),
   /** Providers with buckets this month, sorted by id. */
   providers: z.array(z.object({ providerId: z.string(), today: tokenPairSchema, month: tokenPairSchema })),
   backfillDone: z.boolean(),

@@ -241,6 +241,8 @@ export const en = {
   /** `from` names the day costs start when the period began earlier. */
   tokensCost: (from: string | null) => (from === null ? "at API prices" : `at API prices from ${from}`),
   tokensCostTitle: "An estimate at the models' API prices (LiteLLM's table), not a bill: a subscription is not charged per token. Cache writes count at the input price.",
+  /** The open thread's cost, in the header and the band; `at` is `tokensCost`. */
+  threadCostTitle: (usd: string, at: string) => `This thread: ≈ ${usd} ${at}, up to its last finished turn.`,
   tokensPaybackRatio: (ratio: number) => `${ratioText(ratio, ".")}×`,
   tokensPaybackPlan: (price: string) => `of ${price}/mo`,
   /** Its hover text: the subscription's price for the compared time. */
@@ -547,6 +549,7 @@ export const ru: Strings = {
   tokensPlans: (plans) => `Планы: ${plans}`,
   tokensCost: (from) => (from === null ? "по ценам API" : `по ценам API с ${from}`),
   tokensCostTitle: "Оценка по ценам моделей в API (таблица LiteLLM), а не счёт: подписка не платит за токены. Запись в кэш считается по цене входа.",
+  threadCostTitle: (usd, at) => `Этот тред: ≈ ${usd} ${at}, по последний завершённый ход.`,
   tokensPaybackRatio: (ratio) => `${ratioText(ratio, ",")}×`,
   tokensPaybackPlan: (price) => `от ${price}/мес`,
   tokensPaybackTitle: (planUsd, days, fromPlan) =>
@@ -717,6 +720,7 @@ const FORM_EN = {
   /** The home page section's heading. */
   homeTokens: "Tokens",
   showHomeTokens: { label: "Tokens on the home page", description: "The Tokens widget under the new-thread composer." },
+  showThreadCost: { label: "Thread cost in the header", description: "What the open thread would have cost at API prices, on a wide screen. Needs «Cost at API prices»." },
   apiPrices: { label: "Cost at API prices", description: "An estimate of threads' cost from LiteLLM's public price table, downloaded once a day from GitHub. Off: no download, no costs." },
   subscriptionPrices: { label: "Subscription prices", description: "USD a month per provider, e.g. claude-code=200, codex=20. A provider not named: its plan's public price, if known. Ids: bb usage-forecast status." },
   previewSection: { label: "How it looks", description: "Header, sidebar icon, band, floating widget and limits card, live." },
@@ -788,6 +792,7 @@ export const FORM: Record<Lang, FormStrings> = {
     statusSection: { label: "Состояние", description: "Опрос лимитов, провайдеры и последние сжатия." },
     homeTokens: "Токены",
     showHomeTokens: { label: "Токены на главной", description: "Виджет «Токены» под полем нового треда." },
+    showThreadCost: { label: "Стоимость треда в шапке", description: "Во сколько обошёлся бы открытый тред по ценам API, на широком экране. Нужна «Стоимость по ценам API»." },
     apiPrices: { label: "Стоимость по ценам API", description: "Оценка стоимости тредов по публичной таблице цен LiteLLM, раз в сутки с GitHub. Выключено: ни загрузки, ни стоимости." },
     subscriptionPrices: { label: "Цены подписок", description: "Долларов в месяц по провайдерам, например claude-code=200, codex=20. Не указан — публичная цена тарифа, если известна. Id: bb usage-forecast status." },
     previewSection: { label: "Как это выглядит", description: "Шапка, значок в сайдбаре, полоса, плавающий виджет и карточка лимитов вживую." },

@@ -10,7 +10,7 @@
 // Input is priced as `work - out` (Claude Code's cache writes are in it at the
 // input price, an underestimate), cache reads as `all - work`, output as `out`.
 
-import type { TokenSums } from "./tokens";
+import type { ThreadEntry, TokenSums } from "./tokens";
 import { addToBucket, byteLength, dayStart, hourStart, intervalOf, TOKEN_RETENTION_MS, TOKEN_VALUE_BYTES } from "./tokens";
 import { DAY_MS } from "./windows";
 
@@ -187,6 +187,20 @@ export function costByBounds(state: Pick<CostState, "hours" | "days">, bounds: r
 export function threadPeriodCost(cost: number | undefined, periodAll: number, sumAll: number): number | undefined {
   if (cost === undefined || sumAll <= 0) return undefined;
   return cost * Math.min(1, periodAll / sumAll);
+}
+
+/**
+ * A thread's whole booked cost. `since` is set when some of its tokens came
+ * before costs were counted, the first day included: its hours are not told
+ * apart.
+ */
+export function threadCost(state: Pick<CostState, "since" | "threads">, threadId: string, entry: Pick<ThreadEntry, "sumAll" | "days">): { usd: number; since: number | null } | undefined {
+  const usd = state.threads[threadId];
+  if (usd === undefined) return undefined;
+  const { since } = state;
+  if (since === null) return { usd, since: null };
+  const counted = entry.days.reduce((sum, [day, all]) => (day >= since ? sum + all : sum), 0);
+  return { usd, since: counted < entry.sumAll ? since : null };
 }
 
 /** «$0.42», «$12», «$1.2k». */
