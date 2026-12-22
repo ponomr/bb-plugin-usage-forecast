@@ -94,6 +94,9 @@ describe("ledger", () => {
     expect(threadCost(state, "a", { ...full, sumAll: 31 })).toEqual({ usd: 3, since: 5 * DAY_MS });
     expect(threadCost({ ...state, since: 5 * DAY_MS + 1 }, "a", full)!.since).toBe(5 * DAY_MS + 1);
     expect(threadCost(state, "b", full)).toBeUndefined();
+    // Days that dropped out of the list do not make it partial: the first day says when it began (UF-40).
+    expect(threadCost(state, "a", { ...full, sumAll: 99, firstDay: 5 * DAY_MS })).toEqual({ usd: 3, since: null });
+    expect(threadCost(state, "a", { ...full, sumAll: 99, firstDay: 4 * DAY_MS })).toEqual({ usd: 3, since: 5 * DAY_MS });
   });
 
   it("a thread with growth that waits for a price has no cost: the sum would be too low", () => {

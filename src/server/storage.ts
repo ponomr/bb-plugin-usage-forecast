@@ -258,6 +258,7 @@ function parseTokenState(hoursValue: unknown, threadsStored: unknown, daysValue:
           updatedAt: e.updatedAt,
           seq: e.seq,
           days: numberPairs(e.days),
+          ...(isNum(e.firstDay) ? { firstDay: e.firstDay } : {}),
           ...(isNum(e.lastBefore) ? { lastBefore: e.lastBefore } : {}),
           ...(hours.length > 0 ? { hours } : {}),
         };

@@ -4,6 +4,14 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.68 — 2026-12-22
+
+### Fixed
+
+- The hover text of a thread's cost would have said «counted since» a date
+  for every thread in use for more than 32 days, also one counted in full;
+  the amount was right. The thread now keeps the day its count began (UF-40).
+
 ## 0.4.67 — 2026-12-22
 
 ### Fixed
