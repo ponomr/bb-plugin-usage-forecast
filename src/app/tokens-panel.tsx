@@ -30,6 +30,7 @@ import {
   writeStored,
 } from "./hooks";
 import type { Strings } from "./i18n";
+import { choiceKeys } from "./keys";
 import { createStore } from "./store";
 import { readLast, rebaseDays, writeLast } from "./tokens-last";
 import { useDark } from "./theme";
@@ -146,13 +147,14 @@ function ViewIcon({ view }: { view: TokensView }) {
 /** The widget's views as a row of icons, the look of the period switch. */
 function ViewSwitch({ s, view }: { s: Strings; view: TokensView }) {
   return (
-    <div role="radiogroup" aria-label={s.tokensViewLabel} className="flex shrink-0 gap-1" data-testid="tokens-view">
+    <div role="radiogroup" aria-label={s.tokensViewLabel} className="flex shrink-0 gap-1" data-testid="tokens-view" onKeyDown={choiceKeys}>
       {TOKENS_VIEWS.map((v) => (
         <button
           key={v}
           type="button"
           role="radio"
           aria-checked={v === view}
+          tabIndex={v === view ? 0 : -1}
           aria-label={s.tokensView[v]}
           title={s.tokensView[v]}
           data-view={v}
@@ -219,13 +221,14 @@ function Dot({ color, dark }: { color: ProviderColor | undefined; dark: boolean 
 
 function PeriodSwitch({ s, period }: { s: Strings; period: TokenPeriod }) {
   return (
-    <div role="radiogroup" aria-label={s.tokenPeriodLabel} className="flex flex-wrap gap-1" data-testid="token-periods">
+    <div role="radiogroup" aria-label={s.tokenPeriodLabel} className="flex flex-wrap gap-1" data-testid="token-periods" onKeyDown={choiceKeys}>
       {TOKEN_PERIODS.map((p) => (
         <button
           key={p}
           type="button"
           role="radio"
           aria-checked={p === period}
+          tabIndex={p === period ? 0 : -1}
           data-period={p}
           className={tabClass(p === period)}
           onClick={() => periodStore.set(p)}
@@ -505,17 +508,17 @@ function TopList({
     <div className="flex flex-col gap-1 border-border border-t pt-2" data-testid="top-threads" data-view={view}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">{s.tokensTop}</span>
-        <div role="radiogroup" aria-label={s.tokensTopViewLabel} className="flex gap-1" data-testid="top-view">
+        <div role="radiogroup" aria-label={s.tokensTopViewLabel} className="flex gap-1" data-testid="top-view" onKeyDown={choiceKeys}>
           {TOP_VIEWS.map((v) => (
-            <button key={v} type="button" role="radio" aria-checked={v === view} data-view={v} className={tabClass(v === view)} onClick={() => setTopView(v)}>
+            <button key={v} type="button" role="radio" aria-checked={v === view} tabIndex={v === view ? 0 : -1} data-view={v} className={tabClass(v === view)} onClick={() => setTopView(v)}>
               {s.tokensTopView[v]}
             </button>
           ))}
         </div>
       </div>
-      <div role="radiogroup" aria-label={s.tokensTopScopeLabel} className="flex flex-wrap gap-1" data-testid="top-scope">
+      <div role="radiogroup" aria-label={s.tokensTopScopeLabel} className="flex flex-wrap gap-1" data-testid="top-scope" onKeyDown={choiceKeys}>
         {TOP_SCOPES.map((v) => (
-          <button key={v} type="button" role="radio" aria-checked={v === scope} data-scope={v} className={tabClass(v === scope)} onClick={() => setTopScope(v)}>
+          <button key={v} type="button" role="radio" aria-checked={v === scope} tabIndex={v === scope ? 0 : -1} data-scope={v} className={tabClass(v === scope)} onClick={() => setTopScope(v)}>
             {v === "period" ? s.tokenPeriod[period] : s.tokensTopScope[v]}
           </button>
         ))}

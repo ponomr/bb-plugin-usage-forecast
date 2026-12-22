@@ -126,6 +126,9 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.75: the header card takes the focus on every opening, by mouse and touch
+  too; the browser shows a focus ring only after the keyboard. An arrow picks a
+  tab at once, since a tab only shows loaded data.
 - 0.4.74: controls are 36 px on a phone and 24 px with a mouse (the owner's
   choice; 44 px visible buttons would make the card too large, so the rest of
   the 44 px pressed area is invisible). Links to threads in the Tokens widget

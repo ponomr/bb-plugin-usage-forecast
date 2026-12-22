@@ -17,6 +17,7 @@ import { ResetTime, WindowBar, WindowPercent } from "./banner";
 import { formatClock, formatRunOut, limitPercent, providerName, shortWindowLabel, statusText, windowLabel } from "./format";
 import { errorText, useCardStyle, useHiddenProviders, useNow, useSnapshot, useStrings } from "./hooks";
 import type { Strings } from "./i18n";
+import { choiceKeys } from "./keys";
 import { indicatorView, type IndicatorProvider } from "./indicator";
 import { hostStale, paceDetails, windowNote, windowView } from "./model";
 import { cn } from "../../lib/utils";
@@ -224,7 +225,7 @@ export function LimitsCard({ onNavigate, className, steady: keep = true }: { onN
       <>
         {view.groups.length === 0 ? <span className="text-muted-foreground">{s.noLimitsData}</span> : null}
         {view.showHosts && shown !== undefined ? (
-          <div role="tablist" className="flex flex-wrap gap-1">
+          <div role="tablist" className="flex flex-wrap gap-1" onKeyDown={choiceKeys}>
             {view.groups.map((group) => {
               const selected = group === shown;
               return (
@@ -233,6 +234,7 @@ export function LimitsCard({ onNavigate, className, steady: keep = true }: { onN
                   type="button"
                   role="tab"
                   aria-selected={selected}
+                  tabIndex={selected ? 0 : -1}
                   className={tabClass(selected)}
                   onClick={() => setPicked(group.hostId)}
                 >
