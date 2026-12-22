@@ -1,7 +1,7 @@
 // The header limits at the top right of the page, in a pill, by the
 // `headerShow` setting: the 5-hour and weekly windows of one provider (each
-// window's label, the 5-hour reset, with `bars` a horizontal bar, and the
-// percent in its tone), with `forecast` the window that runs out first
+// window's label, the 5-hour reset and the percent in its tone; with `bars`
+// the label and reset stand over a horizontal bar), with `forecast` the window that runs out first
 // leading with when it runs out, or with `providers` each provider's worst
 // window by its bb icon. Narrower than 40rem (a phone) the pill is a dot and
 // the worst percent. A press opens the limits card below them. bb has no header slot, so an app overlay moves its
@@ -106,10 +106,6 @@ interface Gauge {
   view: WindowView;
   /** The used percent, 0–100. */
   percent: number;
-  /** The bar's forecast tick. */
-  marker: number | null;
-  /** The bar's even-pace tick. */
-  even: number | null;
   /** The time left to the reset; only the 5-hour window carries it. */
   reset: string | null;
   /**
@@ -126,7 +122,6 @@ interface Gauge {
 function gauge(s: Strings, w: LimitWindow, now: number, withReset: boolean): Gauge {
   const view = windowView(w, now);
   const percent = limitPercent(s, Math.max(0, Math.min(100, w.usedPercent)));
-  const at = (p: number | null) => (p === null ? null : limitPercent(s, p));
   const state = view.pace === null ? "" : `, ${s.paceStateName[view.pace]}`;
   const span = w.resetsAt === null ? null : formatSpan(s, Math.max(0, w.resetsAt - now));
   const reset = withReset ? span : null;
@@ -145,8 +140,6 @@ function gauge(s: Strings, w: LimitWindow, now: number, withReset: boolean): Gau
     label: shortWindowLabel(s, w.label, w.model),
     view,
     percent,
-    marker: at(view.marker),
-    even: at(view.even),
     reset,
     forecast,
     outAt,
@@ -166,16 +159,45 @@ function forecastGauges(gauges: readonly Gauge[]): Gauge[] {
   return [...out, ...rest];
 }
 
-type ShownStyle = Exclude<HeaderShow, "off" | "providers">;
+type TextStyle = Exclude<HeaderShow, "off" | "providers" | "bars">;
 
-/** One window as the band's collapsed row has it: label, reset, bar (with `bars`), coloured percent, and with `forecast` the run-out. */
-function HeaderGauge({ g, style }: { g: Gauge; style: ShownStyle }) {
+/**
+ * One window with its bar, 58 px wide in every language: the label and the
+ * reset in small type over the bar, the percent beside them. The parts of the
+ * reset ("3h", "12m") stand closer than a space would put them, so it reads
+ * as one figure apart from the label. No pace ticks: at this size they said
+ * nothing.
+ */
+function HeaderBarGauge({ g }: { g: Gauge }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={g.title} data-gauge={g.key} data-tone={g.view.tone}>
+      <span className="flex min-w-[58px] flex-col gap-1">
+        <span className="flex justify-between gap-1.5 text-[11px] leading-none">
+          <span className="font-semibold">{g.label}</span>
+          {g.reset === null ? null : (
+            <span className="flex gap-0.5 font-normal text-muted-foreground tabular-nums">
+              {g.reset.split(" ").map((part) => (
+                <span key={part}>{part}</span>
+              ))}
+            </span>
+          )}
+        </span>
+        <Bar percent={g.percent} tone={g.view.tone} className="h-[5px] w-full" />
+      </span>
+      <Ink tone={g.view.tone} className="font-semibold tabular-nums">
+        {formatPercent(g.percent)}
+      </Ink>
+    </span>
+  );
+}
+
+/** One window as text: label, reset, coloured percent, and with `forecast` the run-out. */
+function HeaderGauge({ g, style }: { g: Gauge; style: TextStyle }) {
   const forecast = style === "forecast" ? g.forecast : null;
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={g.title} data-gauge={g.key} data-tone={g.view.tone}>
       <span className="font-semibold">{g.label}</span>
       {g.reset === null || forecast !== null ? null : <span className="font-normal text-muted-foreground tabular-nums">{g.reset}</span>}
-      {style === "bars" ? <Bar percent={g.percent} tone={g.view.tone} marker={g.marker} even={g.even} className="w-10 shrink-0" /> : null}
       <Ink tone={g.view.tone} className="font-semibold tabular-nums">
         {formatPercent(g.percent)}
       </Ink>
@@ -360,11 +382,11 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
         <span className="sm:hidden" data-testid="header-limits-phone">
           <PhoneDot view={empty ? null : worstView} percent={worst === null ? null : limitPercent(s, Math.max(0, Math.min(100, worst.usedPercent)))} />
         </span>
-        <span className="hidden items-center gap-3 sm:inline-flex" data-testid="header-limits-desktop">
+        <span className={`hidden items-center sm:inline-flex ${style === "bars" ? "gap-3.5" : "gap-3"}`} data-testid="header-limits-desktop">
           {empty ? <span className="text-muted-foreground">—</span> : null}
           {style === "providers"
             ? providers.map((g) => <ProviderItem key={g.providerId} g={g} artOf={artOf} />)
-            : gauges.map((g) => <HeaderGauge key={g.key} g={g} style={style} />)}
+            : gauges.map((g) => (style === "bars" ? <HeaderBarGauge key={g.key} g={g} /> : <HeaderGauge key={g.key} g={g} style={style} />))}
         </span>
       </button>
       {open ? <Popover anchor={button.current} cardRef={card} onClose={() => setOpen(false)} /> : null}
