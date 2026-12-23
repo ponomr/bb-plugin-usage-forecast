@@ -1,7 +1,7 @@
 // The header limits at the top right of the page, in a pill, by the
 // `headerShow` setting: the 5-hour and weekly windows of one provider (each
 // window's label, the 5-hour reset and the percent in its tone; with `bars`
-// the label and reset stand over a horizontal bar), with `forecast` the window that runs out first
+// both windows' resets, each with its label over a horizontal bar), with `forecast` the window that runs out first
 // leading with when it runs out, or with `providers` each provider's worst
 // window by its bb icon. Narrower than 40rem (a phone) the pill is a dot and
 // the worst percent. A press opens the limits card below them. bb has no header slot, so an app overlay moves its
@@ -106,7 +106,7 @@ interface Gauge {
   view: WindowView;
   /** The used percent, 0–100. */
   percent: number;
-  /** The time left to the reset; only the 5-hour window carries it. */
+  /** The time left to the reset; the weekly window carries it only with `bars`. */
   reset: string | null;
   /**
    * For `forecast`: when a window on course to run out does ("out 14:20", or
@@ -162,17 +162,16 @@ function forecastGauges(gauges: readonly Gauge[]): Gauge[] {
 type TextStyle = Exclude<HeaderShow, "off" | "providers" | "bars">;
 
 /**
- * One window with its bar, 58 px wide in every language: the label and the
- * reset in small type over the bar, the percent beside them. The parts of the
- * reset ("3h", "12m") stand closer than a space would put them, so it reads
- * as one figure apart from the label. No pace ticks: at this size they said
- * nothing.
+ * One window with its bar: the label and the reset over a thin bar as wide as
+ * they are (58 px at least), the percent beside them. The parts of the reset
+ * ("3h", "12m") stand closer than a space would put them, so it reads as one
+ * figure apart from the label. No pace ticks: at this size they said nothing.
  */
 function HeaderBarGauge({ g }: { g: Gauge }) {
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={g.title} data-gauge={g.key} data-tone={g.view.tone}>
-      <span className="flex min-w-[58px] flex-col gap-1">
-        <span className="flex justify-between gap-1.5 text-[11px] leading-none">
+      <span className="flex min-w-[58px] flex-col gap-[3px]">
+        <span className="flex justify-between gap-1.5 text-[13px] leading-none">
           <span className="font-semibold">{g.label}</span>
           {g.reset === null ? null : (
             <span className="flex gap-0.5 font-normal text-muted-foreground tabular-nums">
@@ -182,7 +181,7 @@ function HeaderBarGauge({ g }: { g: Gauge }) {
             </span>
           )}
         </span>
-        <Bar percent={g.percent} tone={g.view.tone} className="h-[5px] w-full" />
+        <Bar percent={g.percent} tone={g.view.tone} className="h-[3px] w-full" />
       </span>
       <Ink tone={g.view.tone} className="font-semibold tabular-nums">
         {formatPercent(g.percent)}
@@ -341,7 +340,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
   }, [open]);
 
   const windowGauges =
-    view === null ? [] : [view.session, view.weekly].flatMap((w, i) => (w === null ? [] : [gauge(s, w, now, i === 0)]));
+    view === null ? [] : [view.session, view.weekly].flatMap((w, i) => (w === null ? [] : [gauge(s, w, now, i === 0 || style === "bars")]));
   const gauges = style === "forecast" ? forecastGauges(windowGauges) : windowGauges;
   const providers =
     style === "providers" ? headerProviders(s, snapshot, own, now, hidden).flatMap((p) => providerGauge(s, p, now) ?? []) : [];
