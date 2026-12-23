@@ -88,7 +88,7 @@ describe("band, pace state", () => {
 
 describe("hidden providers (UF-11)", () => {
   const expand = async () => fireEvent.click(await screen.findByRole("button", { name: "Show details" }));
-  const settings = (hiddenProviders: string) => ({ autoCompactEnabled: false, autoCompactThresholdPercent: 80, pollIntervalMinutes: 2, hiddenProviders });
+  const settings = (hiddenProviders: string) => ({ autoCompact: "off", autoCompactThresholdPercent: 80, hiddenProviders });
   const three = () =>
     snapshot([
       provider("claude-code", [win("Current session", 40)]),

@@ -1,5 +1,5 @@
-// The floating limits widget, by the `showFloat` setting (off by default).
-// `floatStyle` picks the open panel. Lines (F4): a mini panel at the window's right edge, one line per provider with
+// The floating limits widget, by the `floatWidget` setting (off by default),
+// which also picks the open panel. Lines (F4): a mini panel at the window's right edge, one line per provider with
 // its 5-hour and weekly percents in their tones («Claude 5H 41% W 38%»). A
 // Big numbers (м1): per provider its short name over the two percents in large
 // type, each with its 5H or W caption below. A press folds either into F2, a 44 px round badge with two rings (the 5-hour
@@ -15,7 +15,7 @@ import type { ProviderLimits } from "../shared/contract";
 import { formatPercent } from "../shared/thresholds";
 import { limitPercent, limitPercentText, providerName, shortWindowLabel } from "./format";
 import { headerProviders, headerView, headerWindows } from "./header-model";
-import { pluginSettingsPath, readStored, useFloatShown, useFloatStyle, useHiddenProviders, useNow, usePathname, usePathThreadId, useSnapshot, useStrings, useThreadState, writeStored } from "./hooks";
+import { pluginSettingsPath, readStored, useFloatWidget, useHiddenProviders, useNow, usePathname, usePathThreadId, useSnapshot, useStrings, useThreadState, writeStored } from "./hooks";
 import type { Strings } from "./i18n";
 import { ringWindow, windowView } from "./model";
 import { Rings } from "./ring-icon";
@@ -30,11 +30,11 @@ const DEFAULT_TOP = 0.5;
 
 /**
  * The app overlay; renders the widget into the page body, or nothing while
- * `showFloat` is off. The plugin's settings page draws a preview of it
+ * `floatWidget` is off. The plugin's settings page draws a preview of it
  * instead, which the real widget would cover.
  */
 export function FloatLimits() {
-  const shown = useFloatShown();
+  const shown = useFloatWidget() !== "off";
   const onSettings = usePathname() === pluginSettingsPath(experimental_usePluginId());
   if (!shown || onSettings) return null;
   return createPortal(<FloatWidget />, document.body);
@@ -130,7 +130,7 @@ function PanelRows({ s, providers, big, now }: { s: Strings; providers: readonly
 export function FloatPreview() {
   const s = useStrings();
   const now = useNow();
-  const big = useFloatStyle() === "big";
+  const big = useFloatWidget() !== "lines";
   const providers = headerProviders(s, useSnapshot().data, undefined, now, useHiddenProviders());
   return (
     <div className={`${big ? `${PANEL_BIG} rounded-xl` : `${PANEL_LINES} rounded-lg`} w-fit`} data-testid="float-preview" data-style={big ? "big" : "lines"}>
@@ -142,7 +142,7 @@ export function FloatPreview() {
 function FloatWidget() {
   const s = useStrings();
   const now = useNow();
-  const big = useFloatStyle() === "big";
+  const big = useFloatWidget() !== "lines";
   const hidden = useHiddenProviders();
   const snapshot = useSnapshot().data;
   const threadId = usePathThreadId();

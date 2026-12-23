@@ -36,14 +36,16 @@ export interface RelabelDeps {
 /**
  * Returns the function that brings the form to `lang`: it stores `lang`,
  * reads it back and schedules one reload. A language equal to `formLang`
- * needs nothing. One load reloads at most once, and only after the stored
- * language reads back as `lang`, so a failed write cannot loop.
+ * needs nothing, unless the form is `stale`: this load defined settings the
+ * next one will not (`settings-move.ts`). One load reloads at most once, and
+ * only after the stored language reads back as `lang`, so a failed write
+ * cannot loop.
  */
-export function formRelabeler(formLang: Lang, deps: RelabelDeps): (lang: Lang) => Promise<void> {
+export function formRelabeler(formLang: Lang, deps: RelabelDeps, stale = false): (lang: Lang) => Promise<void> {
   const schedule = deps.schedule ?? ((run, ms) => void setTimeout(run, ms));
   let reloading = false;
   return async (lang) => {
-    if (lang === formLang || reloading) return;
+    if ((lang === formLang && !stale) || reloading) return;
     reloading = true;
     try {
       await deps.store(lang);
@@ -55,7 +57,7 @@ export function formRelabeler(formLang: Lang, deps: RelabelDeps): (lang: Lang) =
       deps.log.warn(`settings form language ${lang} was not stored: ${cleanMessage(e)}`);
       return;
     }
-    deps.log.info(`settings form language ${formLang} -> ${lang}, reloading`);
+    deps.log.info(lang === formLang ? "settings form without the old settings, reloading" : `settings form language ${formLang} -> ${lang}, reloading`);
     schedule(() => {
       deps.reload().catch((e: unknown) => deps.log.warn(`reload for the settings form failed: ${cleanMessage(e)}`));
     }, RELOAD_DELAY_MS);

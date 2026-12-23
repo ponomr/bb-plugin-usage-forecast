@@ -3,7 +3,6 @@
 
 import { isInheritOverride, normalizeOverride, type LimitsSnapshot, type ThreadOverride, type ThreadState, type CompactResult } from "../shared/contract";
 import type { CardStyleInput, HiddenProviders, HideProviderInput } from "../shared/contract";
-import { CARD_STYLE, type CardStyle } from "../shared/setting-enums";
 import { parseHiddenProviders } from "../shared/hidden-providers";
 import type { CodexResetResult } from "../shared/contract";
 import type { AutoCompactor } from "./auto-compact";
@@ -39,8 +38,8 @@ export interface Service {
 export function createService(deps: ServiceDeps): Service {
   const now = deps.now ?? Date.now;
   const snapshot = async () => {
-    const [hosts, log, pool] = await Promise.all([readHosts(deps.storage), deps.storage.log(), poolOf()]);
-    const out = withResetCredits(toSnapshot(hosts, log, now()), deps.resets);
+    const [hosts, log, pool, cardStyle] = await Promise.all([readHosts(deps.storage), deps.storage.log(), poolOf(), deps.storage.cardStyle()]);
+    const out = { ...withResetCredits(toSnapshot(hosts, log, now()), deps.resets), cardStyle };
     return pool === null ? out : { ...out, pool };
   };
   /** The pool part, or null while it is off; a failed read leaves the hosts' snapshot intact. */
@@ -126,15 +125,9 @@ export async function hideProvider(settings: HiddenWriter, input: HideProviderIn
   return { hiddenProviders: parseHiddenProviders(next.hiddenProviders) };
 }
 
-/**
- * RPC `setCardStyle`: writes the `cardStyle` setting and answers with the
- * parsed value after the write. The settings' onChange invalidates the open
- * pages, the plugin's settings form included.
- */
-export async function setCardStyle(
-  write: (values: { cardStyle: CardStyle }) => Promise<Record<string, unknown>>,
-  input: CardStyleInput,
-): Promise<CardStyleInput> {
-  const next = await write({ cardStyle: input.cardStyle });
-  return { cardStyle: CARD_STYLE.parse(next.cardStyle) };
+/** RPC `setCardStyle`: stores the limits card's style and answers with the stored one; the open pages re-read the snapshot. */
+export async function setCardStyle(storage: Storage, invalidateLimits: () => void, input: CardStyleInput): Promise<CardStyleInput> {
+  await storage.setCardStyle(input.cardStyle);
+  invalidateLimits();
+  return { cardStyle: await storage.cardStyle() };
 }

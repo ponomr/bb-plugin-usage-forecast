@@ -19,6 +19,7 @@
 
 import type { HostLimits, LimitsSnapshot } from "../shared/contract";
 import { RECENT_COMPACTIONS } from "../shared/contract";
+import type { PollEvery } from "../shared/setting-enums";
 import { cleanMessage } from "./messages";
 import { EMPTY_LATEST, scopeOf, type HostEntry, type HostIndex, type HostScope, type Storage, type StoredLatest, type StoredProvider } from "./storage";
 import { accountKeys, applyAnswer, groupAccounts, rememberAccounts, type Fetched, type KnownAccounts } from "./provider-data";
@@ -27,14 +28,16 @@ export { applyAnswer };
 
 export const TICK_CRON = "* * * * *";
 const BACKOFF_MINUTES = [5, 15] as const;
-/** No thread active or ending for this long slows the polls (`pollSlowWhenIdle`). */
+/** No thread active or ending for this long slows the polls (`pollEvery: auto`). */
 export const IDLE_AFTER_MS = 30 * 60_000;
-/** The interval while idle, unless the setting is longer. */
+/** The `auto` interval while bb is in use and while it is idle. */
+export const AUTO_POLL_MINUTES = 3;
 export const IDLE_POLL_MINUTES = 10;
 
-/** The poll interval: `minutes`, or at least `IDLE_POLL_MINUTES` once bb has been idle for `IDLE_AFTER_MS`. */
-export function pollMinutes(minutes: number, slowWhenIdle: boolean, lastActivityAt: number, now: number): number {
-  return slowWhenIdle && now - lastActivityAt >= IDLE_AFTER_MS ? Math.max(minutes, IDLE_POLL_MINUTES) : minutes;
+/** The poll interval in minutes: the chosen one, or for `auto` a longer one once bb has been idle for `IDLE_AFTER_MS`. */
+export function pollMinutes(every: PollEvery, lastActivityAt: number, now: number): number {
+  if (every !== "auto") return Number(every);
+  return now - lastActivityAt >= IDLE_AFTER_MS ? IDLE_POLL_MINUTES : AUTO_POLL_MINUTES;
 }
 
 /** A host polled this recently is not polled again after a turn. */

@@ -119,33 +119,30 @@ The current thread id is in `bb status` or `$BB_THREAD_ID`.
 ## Settings
 
 `bb plugin config usage-forecast` shows them; change them in Settings → Plugins →
-Ultimate Usage Widgets. The page groups them as Display, Limits and Context, and
-its section «How it looks» draws every widget in the chosen styles.
+Ultimate Usage Widgets. The page groups them as Display, Tokens, Limits and
+Context, and its section «How it looks» draws every widget in the chosen
+styles. The limits card's style (rows or big numbers) is a switch in the card.
 
 | Setting | Default | Range |
 | --- | --- | --- |
 | `contextLimitTokens` | 150 000 | 10 000–2 000 000 (global limit; used when no provider limit or reported compaction point applies) |
 | `claudeCodeContextLimitTokens` | 0 (auto) | 0, 10 000–2 000 000 (auto: where Claude Code compacts on its own, as bb reports it) |
 | `codexContextLimitTokens` | 0 (auto) | 0, 10 000–2 000 000 (bb reports no compaction point for Codex; auto uses the global limit) |
-| `autoCompactEnabled` | `false` | — |
+| `autoCompact` | `off` | `off`, `idle` (as soon as the thread stops), `cache` (3 minutes before the prompt cache expires) |
 | `autoCompactThresholdPercent` | 80 | 50–95 |
-| `autoCompactTiming` | `idle` | `idle`, `cache` (compact 3 minutes before the prompt cache expires) |
 | `summaryClearEnabled` | `false` | — (summary and clear for providers that cannot compact) |
-| `limitNotifyEnabled` | `true` | — (push through the `push-notifications` plugin) |
+| `limitPushes` | `all` | `off`, `low` (a window reaches the threshold or runs out), `all` (also when it will not last to its reset and when a window that ran out is back); through the `push-notifications` plugin; of the Account Pooler's accounts only those the pool gives new chats |
 | `limitNotifyPercent` | 90 | 50–100 |
-| `limitNotifyPace` | `true` | — (an earlier push when a window will not last to its reset) |
-| `limitNotifyReset` | `true` | — (a push when a window that ran out starts its new period) |
-| `pollIntervalMinutes` | 2 | 1–10 |
+| `pollEvery` | `auto` | `auto` (every 3 minutes, every 10 after 30 minutes with no turn), `1`, `3`, `10` |
 | `language` | `auto` | `auto`, `en`, `ru` (UI language; `auto` follows the browser, pushes the browser that reported last) |
 | `percentMode` | `left` | `left`, `used` (what the UI's limit rings, bars, percents, notes and pushes show; the CLI and its JSON always give the share used) |
 | `headerShow` | `numbers` | `numbers`, `bars`, `line`, `icon`, `forecast`, `providers`, `off` (the limits at the top right of the page header: `numbers` the 5-hour and weekly windows as coloured percents with the 5-hour reset; `bars` both windows with a bar and their reset in two rows; `line` the same in one line, the bar under each window; `icon` the provider's icon and the 5-hour percent in large type, or the weekly one, named, when the week will not last to its reset and is the worse; `forecast` puts a window that runs out before its reset first, with its run-out; `providers` each provider's worst window by its icon; on a phone `icon` stays as it is and every other mode but `off` is a dot and the worst percent; a press opens the limits card) |
-| `sidebarShow` | `rings` | `rings`, `ring` (the sidebar footer icon: two rings for the 5-hour and weekly windows, or one ring for the worst window with the even-pace tick) |
-| `showFloat` | `false` | — (a floating panel at the window's right edge; folds into a round badge with two rings, dragged up or down; hidden on the plugin's settings page) |
-| `floatStyle` | `big` | `big`, `lines` (the floating widget: per provider its name over the 5-hour and weekly percents in large type, or one line per provider) |
-| `cardStyle` | `rows` | `rows`, `big` (the limits card opened from the sidebar icon and the header: one line per window with bar, percent and time to reset, or each window's percent in large type) |
+| `floatWidget` | `off` | `off`, `lines` (one line per provider), `big` (per provider its name over the 5-hour and weekly percents in large type); a panel at the window's right edge that folds into a round badge with two rings, dragged up or down; hidden on the plugin's settings page |
+| `showHomeTokens` | `true` | — (the Tokens widget on the home page) |
+| `apiCost` | `header` | `off` (no price download, no costs), `home` (costs in the Tokens widget and the band), `header` (also the open thread's cost in the page header) |
+| `subscriptionPrices` | empty | `id=USD` a month, comma-separated, for the payback line; a provider not named uses its plan's public price where known |
 | `showBand` | `true` | — (the band above the composer; on is Auto: one row of bars while all is calm, the headline and Compact when a window runs out or the context passes 80%; off removes the band and its Compact button, everything else works as before) |
 | `accountPool` | `off` | `off`, `first`, `after` (bb's Account Pooler accounts: `first` puts a Pool tab first in the limits card and draws the band, header, ring and floating widget from each provider's account for new chats, else its freest; `after` adds the Pool tab after the machines) |
-| `limitNotifyPool` | `picked` | `off`, `picked`, `all` (which Account Pooler accounts get limit pushes while `accountPool` is not `off`: the ones the pool gives new chats, all, or none) |
 | `hiddenProviders` | empty | provider ids separated by commas or spaces; left out of the band's other providers, the sidebar icon and card, the header, the floating widget, limit pushes and `headroom` |
 
 The thread's working limit is, in order: the thread's own limit, the provider
@@ -155,14 +152,14 @@ reported value for the same window while a turn runs), the global limit. A
 smaller model window caps it. The fill percent and the threshold are of this
 limit.
 
-Do not turn `autoCompactEnabled` or `summaryClearEnabled` on unless the user
+Do not turn `autoCompact` or `summaryClearEnabled` on unless the user
 asks for it.
 
 ## How auto-compact decides
 
 - It runs only on `thread.idle`, when the context is at or above the
   threshold, and never for an answering thread.
-- With `autoCompactTiming: cache` it does not compact on idle but plans the
+- With `autoCompact` on `cache` it does not compact on idle but plans the
   compact for 3 minutes before the prompt cache expires (Claude Code reports
   a one-hour cache); `thread` prints «Planned compact: in …». A new turn
   drops the plan, and a plan that fires after the expiry skips the compact.
@@ -201,7 +198,7 @@ asks for it.
   provider credentials.
 - Errors: `bb plugin list` (schedule row) and `bb plugin logs usage-forecast`.
 - No limits in the page header: the `headerShow` setting is `off`.
-- No floating widget: `showFloat` is off (the default), or the plugin's own
+- No floating widget: `floatWidget` is `off` (the default), or the plugin's own
   settings page is open.
 - No band above the composer: the `showBand` setting is off. The sidebar
   ring is hidden in bb itself (More → Customize footer), not by a setting.

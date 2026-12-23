@@ -198,7 +198,7 @@ export function render<P extends object>(
     threadContextKind: options.threadContextKind ?? "card",
     ...(options.providers === undefined ? {} : { providers: options.providers }),
     // The tests below were written for the share used; the share left (the default) has its own tests.
-    settings: { percentMode: "used", ...(options.settings ?? { autoCompactEnabled: false, autoCompactThresholdPercent: 80, pollIntervalMinutes: 2 }) },
+    settings: { percentMode: "used", ...(options.settings ?? { autoCompact: "off", autoCompactThresholdPercent: 80 }) },
     rpc: {
       snapshot: log("snapshot", () => b.snapshot),
       refresh: log("refresh", () => b.refresh?.() ?? b.snapshot),

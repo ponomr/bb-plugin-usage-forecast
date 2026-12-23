@@ -202,7 +202,7 @@ describe("summary and clear for a provider that cannot compact", () => {
 
 describe("manual compact on a provider that cannot compact", () => {
   it("starts summary and clear and returns at once", async () => {
-    const t = setup({ autoCompactEnabled: false });
+    const t = setup({ autoCompact: "off" });
     t.threads.contexts.set(T, [acp(10_000)]); // the threshold does not apply to a manual compact
     t.playTurns();
     const result = await t.compactor.manual(T);

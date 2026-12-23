@@ -1,7 +1,6 @@
-// The sidebar-footer icon, by the `sidebarShow` setting: two concentric
-// rings (the 5-hour window outside, the weekly one inside) or one ring for
-// the worst window with the even-pace tick. Each arc is filled to the used
-// percent in the window's tone. It renders outside the plugin slot, so it
+// The sidebar-footer icon: two concentric rings, the 5-hour window outside,
+// the weekly one inside. Each arc is filled to the used percent in the
+// window's tone. It renders outside the plugin slot, so it
 // reads the store that `IndicatorFeeder` fills, never SDK hooks.
 
 import { useLayoutEffect, useRef, useState } from "react";
@@ -76,54 +75,6 @@ function Arc({ r, width, w, ring }: { r: number; width: number; w: RingWindow; r
   );
 }
 
-/** C5: one ring for the worst window, with a tick where an even pace would be now. */
-export function Ring({
-  worst,
-  even = null,
-  title,
-  className,
-  style,
-  svgRef,
-}: {
-  worst: RingWindow | null;
-  even?: number | null;
-  title: string;
-  className?: string;
-  style?: React.CSSProperties;
-  svgRef?: React.Ref<SVGSVGElement>;
-}) {
-  const r = 10.5;
-  const width = 3;
-  const angle = even === null ? null : ((clamp(even) / 100) * 360 - 90) * (Math.PI / 180);
-  return (
-    <svg
-      ref={svgRef}
-      viewBox={`0 0 ${VIEW} ${VIEW}`}
-      fill="none"
-      className={cn("size-4", className)}
-      style={style}
-      data-style="ring"
-      data-empty={worst === null || undefined}
-    >
-      <title>{title}</title>
-      <Track r={r} width={width} empty={worst === null} />
-      {worst === null ? null : <Arc r={r} width={width} w={worst} />}
-      {worst === null || angle === null ? null : (
-        <line
-          data-even={Math.round(clamp(even!))}
-          x1={C + (r - width / 2 - 1) * Math.cos(angle)}
-          y1={C + (r - width / 2 - 1) * Math.sin(angle)}
-          x2={C + (r + width / 2 + 1) * Math.cos(angle)}
-          y2={C + (r + width / 2 + 1) * Math.sin(angle)}
-          stroke="currentColor"
-          strokeWidth={1.2}
-          opacity={0.85}
-        />
-      )}
-    </svg>
-  );
-}
-
 /** C1: the 5-hour window outside, the weekly one inside. */
 export function Rings({
   outer,
@@ -179,8 +130,5 @@ export function RingIcon({ className }: { className?: string }) {
   const style: React.CSSProperties | undefined = large
     ? { width: FOOTER_RING_PX, height: FOOTER_RING_PX, margin: offset, flex: "none", maxWidth: "none" }
     : undefined;
-  if (state.style === "ring") {
-    return <Ring svgRef={probe} worst={state.worst} even={state.even ?? null} title={state.title} className={className} style={style} />;
-  }
   return <Rings svgRef={probe} outer={state.outer ?? null} inner={state.inner ?? null} title={state.title} className={className} style={style} />;
 }

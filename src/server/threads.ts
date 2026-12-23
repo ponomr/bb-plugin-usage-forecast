@@ -3,7 +3,7 @@
 // override from plugin metadata, and the effective auto-compact policy.
 // Host answers are parsed here, at the boundary.
 
-import { ACCOUNT_POOL, COMPACT_TIMING, LANGUAGE, NOTIFY_POOL, PERCENT_MODE, resolveLang, type AccountPool, type CompactTiming, type Lang, type NotifyPool, type PercentMode } from "../shared/setting-enums";
+import { ACCOUNT_POOL, API_COST, AUTO_COMPACT, LANGUAGE, LIMIT_PUSHES, PERCENT_MODE, POLL_EVERY, resolveLang, type AccountPool, type ApiCost, type AutoCompact, type Lang, type LimitPushes, type PercentMode, type PollEvery } from "../shared/setting-enums";
 import { z } from "zod";
 import {
   CONTEXT_LIMIT_DEFAULT_TOKENS,
@@ -17,9 +17,6 @@ import {
   overrideSchema,
   PROVIDER_LIMIT_AUTO,
   PROVIDER_LIMIT_SETTINGS,
-  POLL_DEFAULT_MINUTES,
-  POLL_MAX_MINUTES,
-  POLL_MIN_MINUTES,
   THRESHOLD_DEFAULT_PERCENT,
   THRESHOLD_MAX_PERCENT,
   THRESHOLD_MIN_PERCENT,
@@ -34,29 +31,21 @@ import type { Storage } from "./storage";
 type LimitProvider = keyof typeof PROVIDER_LIMIT_SETTINGS;
 
 export interface PluginSettings {
-  autoCompactEnabled: boolean;
+  /** Off, or compact at once on idle, or shortly before the prompt cache expires. */
+  autoCompact: AutoCompact;
   /** For a provider that cannot compact: summarise, clear the context and send the summary back. */
   summaryClearEnabled: boolean;
   autoCompactThresholdPercent: number;
-  /** Compact at once on idle, or shortly before the prompt cache expires. */
-  autoCompactTiming: CompactTiming;
-  pollIntervalMinutes: number;
-  /** Polls at most every `IDLE_POLL_MINUTES` while no thread was active for a while. */
-  pollSlowWhenIdle: boolean;
-  /** Estimates costs at API prices from LiteLLM's table, downloaded at most daily. */
-  apiPrices: boolean;
+  pollEvery: PollEvery;
+  /** Unless off, costs are estimated at API prices from LiteLLM's table, downloaded at most daily. */
+  apiCost: ApiCost;
   /** The global working context limit in tokens; the thread's window caps it. */
   contextLimitTokens: number;
   /** Per-provider working limit in tokens; PROVIDER_LIMIT_AUTO (0) is auto. */
   providerLimitTokens: Record<LimitProvider, number>;
   /** Push through the push-notifications plugin when a limit window nears its end. */
-  limitNotifyEnabled: boolean;
+  limitPushes: LimitPushes;
   limitNotifyPercent: number;
-  /** An earlier push when a window's pace says it will not last to its reset. */
-  limitNotifyPace: boolean;
-  /** A push when a window that ran out starts its new period. */
-  limitNotifyReset: boolean;
-  limitNotifyPool: NotifyPool;
   /** The texts' language: the setting, with `auto` resolved by the client's language. */
   language: Lang;
   /** What limit percents in push texts show. */
@@ -91,7 +80,7 @@ function isLimitProvider(providerId: string | null): providerId is LimitProvider
  */
 export function parseSettings(raw: Record<string, unknown> | null | undefined, client: Lang | null = null): PluginSettings {
   return {
-    autoCompactEnabled: raw?.autoCompactEnabled === true,
+    autoCompact: AUTO_COMPACT.parse(raw?.autoCompact),
     summaryClearEnabled: raw?.summaryClearEnabled === true,
     autoCompactThresholdPercent: clampInt(
       raw?.autoCompactThresholdPercent,
@@ -99,10 +88,8 @@ export function parseSettings(raw: Record<string, unknown> | null | undefined, c
       THRESHOLD_MAX_PERCENT,
       THRESHOLD_DEFAULT_PERCENT,
     ),
-    autoCompactTiming: COMPACT_TIMING.parse(raw?.autoCompactTiming),
-    pollIntervalMinutes: clampInt(raw?.pollIntervalMinutes, POLL_MIN_MINUTES, POLL_MAX_MINUTES, POLL_DEFAULT_MINUTES),
-    pollSlowWhenIdle: raw?.pollSlowWhenIdle !== false,
-    apiPrices: raw?.apiPrices !== false,
+    pollEvery: POLL_EVERY.parse(raw?.pollEvery),
+    apiCost: API_COST.parse(raw?.apiCost),
     contextLimitTokens: clampInt(
       raw?.contextLimitTokens,
       CONTEXT_LIMIT_MIN_TOKENS,
@@ -112,16 +99,13 @@ export function parseSettings(raw: Record<string, unknown> | null | undefined, c
     providerLimitTokens: Object.fromEntries(
       LIMIT_PROVIDERS.map((id) => [id, parseProviderLimit(raw?.[PROVIDER_LIMIT_SETTINGS[id]])]),
     ) as Record<LimitProvider, number>,
-    limitNotifyEnabled: raw?.limitNotifyEnabled !== false,
+    limitPushes: LIMIT_PUSHES.parse(raw?.limitPushes),
     limitNotifyPercent: clampInt(
       raw?.limitNotifyPercent,
       LIMIT_NOTIFY_MIN_PERCENT,
       LIMIT_NOTIFY_MAX_PERCENT,
       LIMIT_NOTIFY_DEFAULT_PERCENT,
     ),
-    limitNotifyPace: raw?.limitNotifyPace !== false,
-    limitNotifyReset: raw?.limitNotifyReset !== false,
-    limitNotifyPool: NOTIFY_POOL.parse(raw?.limitNotifyPool),
     language: resolveLang(LANGUAGE.parse(raw?.language), client),
     percentMode: PERCENT_MODE.parse(raw?.percentMode),
     hiddenProviders: parseHiddenProviders(raw?.hiddenProviders),
@@ -169,7 +153,7 @@ export function effectivePolicy(
 ): Omit<ThreadState["autoCompact"], "effectiveThresholdPercent" | "effectiveThresholdTokens"> {
   if (override.autoCompact === "inherit") {
     return {
-      enabled: settings.autoCompactEnabled,
+      enabled: settings.autoCompact !== "off",
       thresholdPercent: settings.autoCompactThresholdPercent,
       source: "settings",
     };

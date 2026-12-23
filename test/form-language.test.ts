@@ -7,7 +7,7 @@ import plugin from "../server";
 import { FORM } from "../src/app/i18n";
 import { CLIENT_LANGUAGE_HOLD_MS, formRelabeler, RELOAD_DELAY_MS, takesClientLanguage } from "../src/server/form-language";
 import { parseSettings } from "../src/server/threads";
-import { CARD_STYLE, FLOAT_STYLE, HEADER_SHOW, LANGUAGE, PERCENT_MODE, SIDEBAR_SHOW, type Lang } from "../src/shared/setting-enums";
+import { API_COST, AUTO_COMPACT, FLOAT_WIDGET, HEADER_SHOW, LANGUAGE, LIMIT_PUSHES, PERCENT_MODE, POLL_EVERY, type Lang } from "../src/shared/setting-enums";
 
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
@@ -32,6 +32,14 @@ describe("formRelabeler", () => {
     await formRelabeler("en", d)("en");
     expect(d.store).not.toHaveBeenCalled();
     expect(scheduled).toHaveLength(0);
+  });
+
+  it("reloads a form that lists settings the next load drops, once and in the same language", async () => {
+    const { d, scheduled } = deps("en");
+    const relabel = formRelabeler("en", d, true);
+    await relabel("en");
+    await relabel("en");
+    expect(scheduled).toHaveLength(1);
   });
 
   it("stores a new language and reloads once per load", async () => {
@@ -88,9 +96,11 @@ describe("FORM", () => {
       const f = FORM[lang];
       expect(Object.keys(f.percentMode.options).sort()).toEqual([...PERCENT_MODE.values].sort());
       expect(Object.keys(f.headerShow.options).sort()).toEqual([...HEADER_SHOW.values].sort());
-      expect(Object.keys(f.sidebarShow.options).sort()).toEqual([...SIDEBAR_SHOW.values].sort());
-      expect(Object.keys(f.floatStyle.options).sort()).toEqual([...FLOAT_STYLE.values].sort());
-      expect(Object.keys(f.cardStyle.options).sort()).toEqual([...CARD_STYLE.values].sort());
+      expect(Object.keys(f.floatWidget.options).sort()).toEqual([...FLOAT_WIDGET.values].sort());
+      expect(Object.keys(f.apiCost.options).sort()).toEqual([...API_COST.values].sort());
+      expect(Object.keys(f.limitPushes.options).sort()).toEqual([...LIMIT_PUSHES.values].sort());
+      expect(Object.keys(f.pollEvery.options).sort()).toEqual([...POLL_EVERY.values].sort());
+      expect(Object.keys(f.autoCompact.options).sort()).toEqual([...AUTO_COMPACT.values].sort());
       expect(Object.keys(f.language.options).sort()).toEqual([...LANGUAGE.values].sort());
     }
   });
@@ -98,7 +108,8 @@ describe("FORM", () => {
   it("names the groups in Russian too, and keeps the language setting findable in English", () => {
     const ru = FORM.ru;
     expect(ru.language.label).toMatch(/^ВИД · .*Language/);
-    expect(ru.limitNotifyEnabled.label).toMatch(/^ЛИМИТЫ · /);
+    expect(ru.showHomeTokens.label).toMatch(/^ТОКЕНЫ · /);
+    expect(ru.limitPushes.label).toMatch(/^ЛИМИТЫ · /);
     expect(ru.contextLimitTokens.label).toMatch(/^КОНТЕКСТ · /);
   });
 });

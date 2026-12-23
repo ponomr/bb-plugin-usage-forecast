@@ -20,9 +20,6 @@ export const THRESHOLD_DEFAULT_PERCENT = 80;
 export const LIMIT_NOTIFY_MIN_PERCENT = 50;
 export const LIMIT_NOTIFY_MAX_PERCENT = 100;
 export const LIMIT_NOTIFY_DEFAULT_PERCENT = 90;
-export const POLL_MIN_MINUTES = 1;
-export const POLL_MAX_MINUTES = 10;
-export const POLL_DEFAULT_MINUTES = 2;
 /**
  * The working context limit in tokens: the point the context bar and the
  * auto-compact threshold are measured against, capped by the model window.
@@ -48,7 +45,6 @@ export const RECENT_COMPACTIONS = 5;
 export const threadIdSchema = z.string().min(1).max(128);
 export const thresholdSchema = z.number().int().min(THRESHOLD_MIN_PERCENT).max(THRESHOLD_MAX_PERCENT);
 export const limitNotifySchema = z.number().int().min(LIMIT_NOTIFY_MIN_PERCENT).max(LIMIT_NOTIFY_MAX_PERCENT);
-export const pollIntervalSchema = z.number().int().min(POLL_MIN_MINUTES).max(POLL_MAX_MINUTES);
 export const contextLimitSchema = z.number().int().min(CONTEXT_LIMIT_MIN_TOKENS).max(CONTEXT_LIMIT_MAX_TOKENS);
 /** A per-provider limit: `0` for auto, else a working limit in tokens. */
 export const providerLimitSchema = z.union([z.literal(PROVIDER_LIMIT_AUTO), contextLimitSchema]);
@@ -214,6 +210,8 @@ export const snapshotSchema = z.object({
   recentCompactions: z.array(compactLogEntrySchema),
   /** bb's Account Pooler; absent or null while the `accountPool` setting is off. */
   pool: poolSchema.nullable().optional(),
+  /** The limits card's style, set by the card's own switch; rows when absent. */
+  cardStyle: z.enum(CARD_STYLE.values).optional(),
 });
 export type LimitsSnapshot = z.infer<typeof snapshotSchema>;
 
@@ -303,7 +301,7 @@ const threadStateSchema = z.object({
     /** The same point in tokens, or null while the context is not measured. */
     effectiveThresholdTokens: z.number().nullable(),
     source: z.enum(["settings", "thread"]),
-    /** Epoch ms of a compact planned before the prompt cache expires (`autoCompactTiming: cache`); absent when none. */
+    /** Epoch ms of a compact planned before the prompt cache expires (`autoCompact: cache`); absent when none. */
     plannedAt: z.number().optional(),
   }),
   /** False once a compact of this provider failed as unsupported. */
@@ -338,7 +336,7 @@ const hiddenProvidersSchema = z.object({ hiddenProviders: z.array(z.string()) })
 
 // --- Limits card style --------------------------------------------------------
 
-/** The style the limits card's style switch saves to the `cardStyle` setting, and the setting after the write. */
+/** The style the limits card's style switch saves, and the stored one after the write. */
 const cardStyleSchema = z.object({ cardStyle: z.enum(CARD_STYLE.values) }).strict();
 /** The browser language an open app reports for the `auto` language. */
 const clientLanguageSchema = z.object({ lang: z.enum(LANG.values) }).strict();
@@ -366,7 +364,7 @@ const threadCostSchema = z.object({
 export type ThreadCost = z.infer<typeof threadCostSchema>;
 
 const tokensSchema = z.object({
-  /** The thread's own totals; null when the counter has not seen it. `cost` only with `apiPrices` on and a priced turn. */
+  /** The thread's own totals; null when the counter has not seen it. `cost` only with `apiCost` on and a priced turn. */
   thread: tokenPairSchema.extend({ cost: threadCostSchema.optional() }).nullable(),
   /** Providers with buckets this month, sorted by id. */
   providers: z.array(z.object({ providerId: z.string(), today: tokenPairSchema, month: tokenPairSchema })),
@@ -404,9 +402,9 @@ const tokenDaysSchema = z.object({
   /** The start of the earliest bucket; null with none. */
   since: z.number().nullable(),
   backfillDone: z.boolean(),
-  /** With `apiPrices` on: per provider, the estimated USD cost in each interval of `bounds`. */
+  /** With `apiCost` on: per provider, the estimated USD cost in each interval of `bounds`. */
   costs: z.array(z.object({ providerId: z.string(), sums: z.array(z.number()), before: z.number() })).optional(),
-  /** With `apiPrices` on: costs are booked from this time on; null before the first. */
+  /** With `apiCost` on: costs are booked from this time on; null before the first. */
   costSince: z.number().nullable().optional(),
 });
 export type TokenDays = z.infer<typeof tokenDaysSchema>;
@@ -445,7 +443,7 @@ const tokenThreadsSchema = z.object({
       estimated: z.boolean(),
       /** For the runs of one automation shown as one row: how many; `threadId` is the newest run. Absent for one thread. */
       runs: z.number().int().optional(),
-      /** With `apiPrices` on: the estimated USD cost of `all`; absent when none of its growth was priced. */
+      /** With `apiCost` on: the estimated USD cost of `all`; absent when none of its growth was priced. */
       cost: z.number().optional(),
     }),
   ),

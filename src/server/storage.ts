@@ -5,7 +5,7 @@ import type { PluginKvStorage } from "@get-bb/plugin-sdk";
 import { fullWindows, type ClosedWindow } from "../shared/forecast";
 import type { HeldPace } from "../shared/pace";
 import type { CompactLogEntry, ProviderLimits } from "../shared/contract";
-import { LANG, type Lang } from "../shared/setting-enums";
+import { CARD_STYLE, LANG, type CardStyle, type Lang } from "../shared/setting-enums";
 import { emptyCostState, type CostState, type ModelGrowth, type Price } from "../shared/costs";
 import { emptyTokenState, type DayEntry, type HourEntry, type ThreadEntry, type TokenState, threadsValue } from "../shared/tokens";
 
@@ -50,6 +50,9 @@ export const keys = {
   prices: "prices:litellm",
   formLanguage: "settings:form-language",
   clientLanguage: "settings:client-language",
+  cardStyle: "settings:card-style",
+  /** Set once the settings of before 0.4.88 were moved (`settings-move.ts`). */
+  settingsMoved: "settings:moved",
 } as const;
 
 /** A browser language an app reported and when it was stored. */
@@ -317,6 +320,28 @@ export class Storage {
 
   async setClientLanguage(value: ClientLanguage): Promise<void> {
     await this.kv.set(keys.clientLanguage, value);
+  }
+
+  /** The limits card's style, set by the card's own switch. */
+  async cardStyle(): Promise<CardStyle> {
+    return CARD_STYLE.parse(await this.kv.get<unknown>(keys.cardStyle));
+  }
+
+  async setCardStyle(style: CardStyle): Promise<void> {
+    await this.kv.set(keys.cardStyle, style);
+  }
+
+  async settingsMoved(): Promise<boolean> {
+    return (await this.kv.get<unknown>(keys.settingsMoved)) === true;
+  }
+
+  async setSettingsMoved(): Promise<void> {
+    await this.kv.set(keys.settingsMoved, true);
+  }
+
+  /** True before the plugin has stored anything: a new install. */
+  async isEmpty(): Promise<boolean> {
+    return (await this.kv.list()).length === 0;
   }
 
   async latest(scope: HostScope = null): Promise<StoredLatest> {

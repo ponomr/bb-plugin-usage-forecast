@@ -15,7 +15,7 @@ const T = "thr_a";
 
 type ThreadChanged = { entity: "thread"; id?: string; metadata?: { eventTypes?: readonly string[] } };
 
-async function load(settings: Record<string, boolean | number> = {}, limits: () => unknown = () => claudeLimits(40, 20)) {
+async function load(settings: Record<string, string | boolean | number> = {}, limits: () => unknown = () => claudeLimits(40, 20)) {
   const threads = new FakeThreads();
   const subscriptions: { event: string; callback: (event: ThreadChanged) => void }[] = [];
   const { bb, harness } = createFakePluginHost({
@@ -53,16 +53,16 @@ describe("plugin wiring", () => {
     await plugin(bb);
     const defs = define.mock.calls[0]![0] as Record<string, { label: string; description: string }>;
     expect(Object.keys(defs)).toEqual([
-      "language", "percentMode", "headerShow", "sidebarShow", "showBand", "showFloat", "showHomeTokens", "showThreadCost", "apiPrices", "subscriptionPrices", "floatStyle", "cardStyle",
-      "limitNotifyEnabled", "limitNotifyPercent", "limitNotifyPace", "limitNotifyReset", "pollIntervalMinutes", "pollSlowWhenIdle", "hiddenProviders", "accountPool", "limitNotifyPool",
-      "contextLimitTokens", "claudeCodeContextLimitTokens", "codexContextLimitTokens",
-      "autoCompactEnabled", "autoCompactThresholdPercent", "autoCompactTiming", "summaryClearEnabled",
+      "language", "percentMode", "headerShow", "showBand", "floatWidget",
+      "showHomeTokens", "apiCost", "subscriptionPrices",
+      "limitPushes", "limitNotifyPercent", "pollEvery", "hiddenProviders", "accountPool",
+      "contextLimitTokens", "claudeCodeContextLimitTokens", "codexContextLimitTokens", "autoCompact", "autoCompactThresholdPercent", "summaryClearEnabled",
     ]);
     const group = (label: string) => /^([A-Z]+) · /.exec(label)?.[1] ?? null;
     expect(Object.values(defs).map((d) => group(d.label))).toEqual([
-      "DISPLAY", ...Array(11).fill(null), "LIMITS", ...Array(8).fill(null), "CONTEXT", ...Array(6).fill(null),
+      "DISPLAY", ...Array(4).fill(null), "TOKENS", ...Array(2).fill(null), "LIMITS", ...Array(4).fill(null), "CONTEXT", ...Array(5).fill(null),
     ]);
-    for (const d of Object.values(defs)) expect(d.label).not.toMatch(/^(Display|Limits|Context):/);
+    for (const d of Object.values(defs)) expect(d.label).not.toMatch(/^(Display|Tokens|Limits|Context):/);
     for (const d of Object.values(defs)) expect(d.description.length).toBeLessThanOrEqual(170);
     expect(defs.contextLimitTokens!.description).toContain("10k–2M");
   });
@@ -115,7 +115,7 @@ describe("plugin wiring", () => {
   it("compacts on thread.idle once enabled in the settings, and invalidates on a settings change", async () => {
     const { harness, threads, invalidations } = await load();
     threads.thread(T, "codex", codexContext(0.95 * 258_400));
-    await harness.setSettings({ autoCompactEnabled: true });
+    await harness.setSettings({ autoCompact: "idle" });
     expect(invalidations()).toContainEqual(null);
     const { errors } = await harness.emitThreadEvent("thread.idle", { thread: makeThreadResponse({ id: T }) } as never);
     expect(errors).toEqual([]);
@@ -139,7 +139,7 @@ describe("plugin wiring", () => {
   });
 
   it("serves the thread state measured against the provider's own compaction point, and the override", async () => {
-    const { harness, threads, invalidations } = await load({ autoCompactEnabled: true });
+    const { harness, threads, invalidations } = await load({ autoCompact: "idle" });
     // 80 % of the 117 000 point where Claude Code compacts in a 150 000 window.
     threads.thread(T, "claude-code", claudeContext(93_600));
     const state = (await harness.callRpc("thread", { threadId: T })) as ThreadState;
@@ -229,10 +229,12 @@ describe("plugin wiring", () => {
     expect(await harness.callRpc("hideProvider", { providerId: "codex" })).toEqual({ hiddenProviders: ["codex", "nope", "acp-opencode"] });
   });
 
-  it("setCardStyle writes the setting, answers with it and invalidates; anything but rows or big is rejected", async () => {
-    const { harness, invalidations } = await load({ cardStyle: "rows" } as never);
+  it("setCardStyle stores the style, answers with it and invalidates the snapshot that carries it; anything but rows or big is rejected", async () => {
+    const { harness, invalidations } = await load();
+    expect(await harness.callRpc("snapshot", null)).toMatchObject({ cardStyle: "rows" });
     expect(await harness.callRpc("setCardStyle", { cardStyle: "big" })).toEqual({ cardStyle: "big" });
-    expect(invalidations()).toContainEqual(null);
+    expect(await harness.callRpc("snapshot", null)).toMatchObject({ cardStyle: "big" });
+    expect(invalidations()).toContainEqual([LIMITS_TAG]);
     expect(await harness.callRpc("setCardStyle", { cardStyle: "rows" })).toEqual({ cardStyle: "rows" });
     await expect(harness.callRpc("setCardStyle", { cardStyle: "lines" })).rejects.toThrow();
     await expect(harness.callRpc("setCardStyle", { cardStyle: "big", extra: 1 })).rejects.toThrow();
@@ -305,7 +307,7 @@ describe("token totals wiring", () => {
   });
 
   it("auto-compact still runs on idle when the token count throws", async () => {
-    const { harness, threads } = await load({ autoCompactEnabled: true });
+    const { harness, threads } = await load({ autoCompact: "idle" });
     await settle();
     threads.thread(T, "codex", codexContext(0.95 * 258_400));
     threads.eventErrors.add(T);

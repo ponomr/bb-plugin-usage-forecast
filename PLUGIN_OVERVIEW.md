@@ -3,7 +3,7 @@
 Your Claude Code and Codex limits wherever you look in bb, each coloured by whether it lasts to its reset.
 
 - **Page header.** The open thread's 5-hour and weekly windows at the top right, with the time to the 5-hour reset: «5H 4h 41m 97%  W 61%». Styles: numbers, bars, forecast first («out 14:20») or every provider by its icon. On a phone: a dot and the worst percent.
-- **Sidebar icon.** Two rings (5-hour outside, weekly inside) or one ring for the worst window.
+- **Sidebar icon.** Two rings: 5-hour outside, weekly inside.
 - **Band above the composer.** One row of bars while all is calm. When a window will not last or the context passes 80%, a headline, an auto-compact switch and a Compact button join it. Expanded: a line per window, the context, other providers and the thread's tokens; details on tap.
 - **Floating widget.** Optional panel at the right: big numbers or a line per provider, folds to a badge.
 - **Limits card.** The header and the sidebar icon open a card with every provider's windows, one tab per host: rows with bars, or big numbers. Refresh, style, settings.
@@ -15,7 +15,7 @@ Indicators show the share left (default) or used; «How it looks» in settings p
 
 ## How the forecast works
 
-The server polls bb for limits every 2 minutes (1–10; 10 when idle) and right after a turn, even with every client closed. The forecast extends the window's pace once 5 % has passed and learns from the last eight windows. A window without a forecast stays grey; amber means tight or will not last, red means it runs out soon or is used up.
+The server polls bb for limits every 3 minutes (10 when idle; or a fixed 1, 3 or 10) and right after a turn, even with every client closed. The forecast extends the window's pace once 5 % has passed and learns from the last eight windows. A window without a forecast stays grey; amber means tight or will not last, red means it runs out soon or is used up.
 
 ## Several hosts
 

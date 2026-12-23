@@ -1,13 +1,14 @@
 // Settings page section «How it looks»: every display part the settings
 // above switch, drawn live by the same components and data. bb's settings
 // form has no images, so this is the example next to the options. A part
-// turned off still shows, marked off; the header then shows its default look (numbers).
+// turned off still shows, marked off; the header then shows its default look
+// (numbers), the floating widget big numbers.
 
 import type { ReactNode } from "react";
 import { BandPreview } from "./banner";
 import { FloatPreview } from "./float-widget";
 import { HeaderPill } from "./header-widget";
-import { useBandShown, useFloatShown, useHeaderShow, useStrings } from "./hooks";
+import { useBandShown, useFloatWidget, useHeaderShow, useStrings } from "./hooks";
 import { RingIcon } from "./ring-icon";
 import { LimitsCard } from "./sidebar-card";
 import { SURFACE } from "./ui";
@@ -43,7 +44,7 @@ export function PreviewSection() {
       <Part name={s.previewBand} off={!useBandShown()}>
         <BandPreview />
       </Part>
-      <Part name={s.previewFloat} off={!useFloatShown()}>
+      <Part name={s.previewFloat} off={useFloatWidget() === "off"}>
         <FloatPreview />
       </Part>
       <Part name={s.previewCard} off={false}>

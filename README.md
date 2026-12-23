@@ -143,16 +143,14 @@ right edge and the two rings in the sidebar footer.
   card and the header card end with the time of the last poll, a button that
   polls the limits now and a button that opens the plugin's settings. The
   sidebar and header cards also start that row with a two-way style switch
-  (list or tiles) that sets rows or big numbers at once and saves the
-  «Limits card style» setting; if the save fails, the card goes back and
-  says so.
+  (list or tiles) that sets rows or big numbers at once, for every device;
+  if the save fails, the card goes back and says so.
 - **Rings in the sidebar footer.** Next to bb's own footer buttons, a 26 px
-  icon by the «Sidebar icon» setting. Two rings (the default): the 5-hour
-  window outside and the weekly one inside, of the provider of the worst
-  window, each filled to its percent (left or used) and coloured by its pace state.
-  One ring: the worst limit window across every host, with a tick where an
-  even pace would be now. The worst window is the one with
-  the worst state (a window without a state counts as calm), then the higher
+  icon: the 5-hour window outside and the weekly one inside, of the provider
+  of the worst window, each filled to its percent (left or used) and coloured
+  by its pace state. To take it out of the footer: More → Customize footer →
+  Remove Usage limits. The worst window is the one with the worst state (a
+  window without a state counts as calm), then the higher
   percent, then the nearer reset; its tooltip names it, for example «laptop ·
   Claude Code · 5H: 92%, critical». Pressing the ring opens a compact card
   with every provider's windows, one line each: a short label, the bar, the
@@ -161,12 +159,12 @@ right edge and the two rings in the sidebar footer.
   («runs out at 3:39 PM»). With more than one
   host the hosts are tabs and the card shows one host at a time, first the
   host of the ring's worst window; an account shared by several hosts is in
-  each of their tabs («also laptop»). «Limits card style» Big numbers shows
+  each of their tabs («also laptop»). The Big numbers style shows
   each window only as its percent in large type over its label. The plan and
   the window's pace note are tooltips.
 - **Floating widget.** Off by default; the «Floating widget» setting
-  turns it on, «Floating widget style» picks Big numbers (the default) or Lines.
-  Lines: a small panel, about 120 px wide, at the right edge of the
+  picks Lines or Big numbers. Lines: a small panel, about 120 px wide, at
+  the right edge of the
   window at mid-height, one line per provider with its 5-hour and weekly
   percents in their colours («Claude 5H 41% W 38%»): in a thread its own
   provider first, as in the header. A press folds it into a 44 px round
@@ -241,21 +239,22 @@ right edge and the two rings in the sidebar footer.
   window and percents, no account data, and opens bb on tap. Without the
   `push-notifications` plugin, or with no device registered, the plugin only
   logs that the push was not delivered.
-- **Push when a window won't last** (on by default). Earlier than the
-  threshold, once per window period: when the window's pace says it runs out
+- **Push when a window won't last** («Push notifications» on All, the
+  default). Earlier than the threshold, once per window period: when the
+  window's pace says it runs out
   at least 15 minutes before its reset («Claude Code: 5H limit won't
   last», «At this pace it runs out in 1h, 1h before its reset.»). It follows
   the pace state the band colours by, so a pace that calms and turns again in
   the same period stays quiet.
-- **Push when a limit is back** (on by default). Once, when a window that ran
+- **Push when a limit is back** (also with All). Once, when a window that ran
   out starts its new period, by its reset or a redeemed Codex credit
   («Claude Code: 5H limit is back»). A host polled over an hour after the
   reset sends nothing.
 - **Pushes for pool accounts.** With the «Account Pooler» setting on, its
   accounts get the same pushes, each on its own, named by number («Codex 2
-  (pool): 5H limit at 91%»). The «Push for pool accounts» setting chooses
-  which: the ones the pool gives new chats (default), all, or none. An account
-  it pushed about is followed until that limit is back, also after the pool
+  (pool): 5H limit at 91%»): the ones the pool gives new chats, which is
+  known from bb 0.52 on. An account it pushed about is followed until that
+  limit is back, also after the pool
   moved on to another one. A machine signed in to a pooled account is a
   separate source, so the same limit can then push twice.
 - **Token totals.** The server counts the tokens of every BB thread from
@@ -314,8 +313,8 @@ right edge and the two rings in the sidebar footer.
   prices» estimates what the period's tokens would cost at the providers'
   public API prices, and each top thread shows its own; it is not a bill (a
   subscription costs what it costs). Prices come from LiteLLM's public price
-  table, downloaded from GitHub at most once a day; the setting «Cost at API
-  prices» turns the download and the line off. The estimate prices each
+  table, downloaded from GitHub at most once a day; «Cost at API prices» on
+  Off turns the download and the line off. The estimate prices each
   thread's growth at the model of its latest turn, cache writes at the input
   price, and counts only from the upgrade to 0.4.51 («from <day>» until the
   period lies wholly after it). Tokens on a model missing from the table add
@@ -349,8 +348,8 @@ right edge and the two rings in the sidebar footer.
   line show what the open thread would have cost at API prices, up to its last
   finished turn: an estimate, not a bill. A thread with tokens on a model
   that has no price yet shows none. A thread started before costs were
-  counted names the day it counts from in the hover text. The setting «Thread
-  cost in the header» turns the header figure off.
+  counted names the day it counts from in the hover text. «Cost at API prices»
+  on Home page leaves the header figure out.
 - **Live context.** The server listens to the thread's context events
   (usage updated, compacted, cleared) and refreshes the open band at once;
   a poll every 30 s while the agent answers is only a backstop.
@@ -388,38 +387,32 @@ Settings → Plugins → Ultimate Usage Widgets, or `bb plugin config usage-fore
 
 bb has no groups or headings in the settings form, so the settings keep
 their order and the first one of each group carries its name: DISPLAY,
-LIMITS, CONTEXT. Below the form, «How it looks» draws the header limits,
+TOKENS, LIMITS, CONTEXT. Below the form, «How it looks» draws the header limits,
 the sidebar icon, the band, the floating widget and the limits card live,
-in the styles chosen above.
+in the styles chosen above. The limits card's own style (rows or big numbers)
+is chosen in the card. Settings from before 0.4.88 move to the merged ones
+on the first load (see the [changelog](CHANGELOG.md)).
 
 | Setting | Default | Range | Meaning |
 | --- | --- | --- | --- |
 | DISPLAY · Language | Auto | Auto, English, Русский | Language of the plugin UI. Auto: Russian in a browser set to Russian, else English; pushes and the settings form use the language a browser reported last (English before any) |
 | Percents | Left | Left, Used | What every limit indicator shows: the share of the window left (rings and bars drain) or the share used. Percents, notes, tooltips and limit pushes follow it; the colours do not, so little left is red. Context fill, thresholds and the CLI always speak of the share used |
 | Header | Numbers | Numbers; Bars, two rows; Bars, one line; Icon and 5H; Forecast first; All providers; Off | The limits at the top right of the page. Numbers: the 5-hour and weekly windows as coloured percents with the time to the 5-hour reset. Bars, two rows: each window is a row of label, bar, percent and the time to its reset. Bars, one line: both windows side by side, label, percent and reset over a bar. Icon and 5H: the provider's icon and the 5-hour percent in large type, or the weekly one, named, when the week will not last to its reset and is the worse. Forecast first: a window that runs out before its reset goes first, with when. All providers: each provider's worst window by its icon. On a phone Icon and 5H stays as it is and every other mode but Off is a dot and the worst percent. Off removes them |
-| Sidebar icon | Two rings | Two rings, One ring | The limits button in the sidebar footer: the 5-hour (outside) and weekly (inside) windows of the worst window's provider, or one ring for the worst window with the even-pace tick. There is no Off: More → Customize footer → Remove Usage limits takes the button out of the footer |
 | Band above the composer | on | on (Auto), off | The limits and context band above the message field. On: one row of bars while all is calm; the headline, the switch and Compact appear when a window runs out or hits its limit, or the context passes 80%. Off: the band and its Compact button are gone; the context card, the sidebar ring, pushes and auto-compact work as before |
-| Floating widget | off | on, off | A panel at the right edge of the window; a press folds it into a round badge with two rings; drag it up or down. The place and the fold are kept per device |
-| Tokens on the home page | on | on, off | The wide Tokens widget under the new-thread composer. Off removes the section with its heading |
-| Cost at API prices | on | — | An estimate of threads' cost at the models' API prices, from LiteLLM's public price table downloaded from GitHub at most once a day. Off: no download and no costs |
+| Floating widget | Off | Off, Lines, Big numbers | A panel at the right edge of the window. Lines: one line per provider with its 5-hour and weekly percents. Big numbers: per provider a small name over the two percents in large type. A press folds it into a round badge with two rings; drag it up or down. The place and the fold are kept per device |
+| TOKENS · Tokens on the home page | on | on, off | The wide Tokens widget under the new-thread composer. Off removes the section with its heading |
+| Cost at API prices | Home and header | Off, Home page, Home and header | An estimate of threads' cost at the models' API prices, from LiteLLM's public price table downloaded from GitHub at most once a day. Home page: in the Tokens widget and the band's token line. Home and header: also the open thread's cost in the page header, on a wide screen. Off: no download and no costs |
 | Subscription prices | empty | `id=USD`, comma-separated | Monthly price per provider for the payback line under the cost, e.g. `claude-code=200, codex=20`; ids as in `bb usage-forecast status`. A provider not named here is compared with its plan's public price where known (see Tokens view) |
-| Floating widget style | Big numbers | Big numbers, Lines | Big numbers: per provider a small name over the two percents in large type. Lines: one line per provider with its 5-hour and weekly percents |
-| Limits card style | Rows | Rows, Big numbers | The card the sidebar icon and the header limits open; its style switch sets this too. Rows: one line per window with bar, percent and the time to reset. Big numbers: each window's percent in large type over its label; host tabs, provider names and the refresh and settings buttons stay |
-| LIMITS · Push notifications | on | — | Push through the `push-notifications` plugin when a limit window reaches the threshold below, and again when it runs out |
-| Push at, % used | 90 | 50–100 | Share of a limit window used that sends the push, in either percent mode |
-| Push when a window won't last | on | — | An earlier push, once per window, when at the current pace the limit runs out at least 15 minutes before its reset |
-| Push when a limit is back | on | — | One push when a window that ran out resets or a reset credit clears it |
-| Check every, min | 2 | 1–10 | How often the server asks bb for limits |
-| Check less when idle | on | — | After 30 minutes with no turn in any thread, at most every 10 minutes; the next turn restores the interval. Turn it off when you spend the same limits outside bb, so pushes stay timely |
+| LIMITS · Push notifications | All | Off, Running short, All | Push through the `push-notifications` plugin. Running short: when a limit window reaches the threshold below, and again when it runs out. All: also an earlier push, once per window, when at the current pace the limit runs out at least 15 minutes before its reset, and one when a window that ran out resets or a reset credit clears it |
+| Push threshold, % used | 90 | 50–100 | Share of a limit window used that sends the push, in either percent mode |
+| Check the limits | Auto | Auto, Every minute, Every 3 min, Every 10 min | How often the server asks bb for limits. Auto: every 3 minutes, and every 10 after 30 minutes with no turn in any thread; the next turn restores it. Take a fixed interval when you spend the same limits outside bb, so pushes stay timely |
 | Hidden providers | empty | provider ids, separated by commas or spaces | Providers left out of the band's other providers, the sidebar ring and card, the header, the floating widget, limit pushes and `headroom`; a thread's own provider stays. Case does not matter; an unknown id is ignored. `bb usage-forecast status` prints the ids |
 | Account Pooler | Off | Off, First tab, After machines | Limits of the accounts in bb's Account Pooler. First tab: the card opens on the Pool tab and the band, header, ring and floating widget show per provider the account the pool gives new chats, else the freest one. After machines: the Pool tab comes after the machines' tabs. Needs the built-in `account-pool` plugin |
-| Push for pool accounts | Accounts for new chats | Off, Accounts for new chats, All accounts | Which Account Pooler accounts get the limit pushes above, while «Account Pooler» is not Off. Which accounts new chats get is known from bb 0.52 on; before it that choice sends nothing |
 | CONTEXT · Limit, tokens | 150 000 | 10 000–2 000 000 | The global working limit: used when neither a provider limit nor the provider's own compaction point applies; a smaller model window caps it |
 | Claude Code context limit | 0 (auto) | 0, 10 000–2 000 000 | Working limit for Claude Code threads; auto uses the point where Claude Code compacts on its own, as bb reports it |
 | Codex context limit | 0 (auto) | 0, 10 000–2 000 000 | Working limit for Codex threads; bb reports no compaction point for Codex, so auto uses the global limit. Set it to your `model_auto_compact_token_limit` to measure against where Codex compacts |
-| Auto-compact | off | — | Compact a thread when it goes idle with its context at or above the threshold |
+| Auto-compact | Off | Off, At once, Before cache | Compact an idle thread with its context at or above the threshold. At once: as soon as the thread stops. Before cache: a few minutes before the prompt cache expires, so a thread you return to within the cache lifetime keeps its full context |
 | Auto-compact at, % | 80 | 50–95 | Fill of the context limit that triggers it |
-| Auto-compact when | Idle | Idle, Before cache | Idle: as soon as the thread stops. Before cache: a few minutes before the prompt cache expires, so a thread you return to within the cache lifetime keeps its full context |
 | Summary and clear | off | — | For a provider without compaction (custom ACP agents such as Hermes), Compact and auto-compact ask the agent for a summary, clear the context and send the summary back |
 
 Language switches everything the plugin shows: the header limits and their
@@ -440,7 +433,7 @@ The CLI output and the skill stay English: they are written for agents.
 Auto-compact rules:
 
 - It runs only between turns, on `thread.idle`.
-- «Auto-compact when: Before cache» plans the compact for 3 minutes before
+- «Auto-compact: Before cache» plans the compact for 3 minutes before
   the thread's prompt cache expires instead of running it on idle. The cache
   lifetime comes from the thread's last token usage event: Claude Code
   reports one hour. A new turn drops the plan; a plan that fires after the

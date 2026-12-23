@@ -18,7 +18,7 @@
 // stays visible) and sends the summary back as the next turn. Nothing is
 // cleared without a summary, and a turn the user starts meanwhile cancels it.
 //
-// With `autoCompactTiming: cache` a thread at its threshold is not compacted
+// With `autoCompact: cache` a thread at its threshold is not compacted
 // on idle but planned for shortly before its prompt cache expires (see
 // `src/shared/compact-timing.ts`); a new turn drops the plan, and a plan that
 // fires after the expiry (a timer delayed by sleep) skips the compact. Plans
@@ -151,7 +151,7 @@ export class AutoCompactor {
     if (context === null) return;
     if (context.percent < effectiveThreshold(policy.thresholdPercent, context)) return;
 
-    if (expiresAt === undefined && settings.autoCompactTiming === "cache") {
+    if (expiresAt === undefined && settings.autoCompact === "cache") {
       const life = await this.cacheLife(threadId);
       if (life !== null) {
         const plan = cachePlan(life);
