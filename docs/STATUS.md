@@ -6,10 +6,9 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Installed
 
-- 0.4.88 is installed on the owner's server host from the git source `^0.4.0`
-  (checked 2026-12-23 with `bb plugin list`; settings moved, see «Checked
-  live»). Update with `bb plugin update usage-forecast --yes`.
-- Settings there (2026-12-23): `floatWidget` big, `apiCost` header,
+- 0.4.89 is installed on the owner's server host from the git source `^0.4.0`
+  (checked 2026-12-23 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
+- Settings there (2026-12-23): `headerShow` line, `floatWidget` big, `apiCost` header,
   `limitPushes` all at 90 %, `pollEvery` auto, `autoCompact` off,
   `summaryClearEnabled` on, `contextLimitTokens` and
   `codexContextLimitTokens` 300000, `subscriptionPrices` empty (the payback
@@ -27,6 +26,11 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Checked live
 
+- 2026-12-23, 0.4.89, in a browser on the server: the four header looks at
+  1024 px (two rows 170 px, one line 228, all providers 226, icon 88), a dot
+  or the icon at 390 px, two rows where `numbers` or `forecast` is set, and
+  five values in the settings form. The removed values were set in the page
+  only, not stored on the server.
 - 2026-12-23, 0.4.88: the settings move on the owner's own settings: 14 values
   kept, the five merged ones as the mapping says, the card style (big) from
   its old setting; the form has 19 fields after one reload. In a browser the
