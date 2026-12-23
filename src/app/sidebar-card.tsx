@@ -14,7 +14,7 @@ import type { ResetCreditsSummary } from "../shared/codex-resets";
 import { ResetCreditsRow } from "./reset-credits";
 import { planText } from "../shared/plan";
 import { WindowRow } from "./banner-windows";
-import { formatClock, limitPercent, providerName, shortWindowLabel, statusText, windowLabel } from "./format";
+import { formatClock, limitPercent, providerName, statusText, windowLabel } from "./format";
 import { errorText, useCardStyle, useHiddenProviders, useNow, useSnapshot, useStrings } from "./hooks";
 import { choiceKeys } from "./keys";
 import { indicatorView, type IndicatorProvider } from "./indicator";
@@ -31,7 +31,7 @@ function WindowBig({ window: w, now }: { window: LimitWindow; now: number }) {
   const note = windowNote(s, v, now);
   const details = paceDetails(s, w);
   const notStarted = w.resetsAt === null && w.usedPercent === 0;
-  const label = Object.hasOwn(s.shortWindow, w.label) ? shortWindowLabel(s, w.label, w.model) : windowLabel(s, w.label, w.model);
+  const label = windowLabel(s, w.label, w.model);
   return (
     <li className="flex flex-col items-start" data-window={w.label} title={details === undefined ? note : `${note}\n${details}`}>
       {notStarted ? (

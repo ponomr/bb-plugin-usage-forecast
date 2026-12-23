@@ -64,7 +64,7 @@ describe("indicatorView: the worst window", () => {
       state: "critical",
       tone: "red",
     });
-    expect(indicatorTitle(en, view.worst, NOW)).toBe("laptop · Claude Code · 5 Hour: 92%, critical");
+    expect(indicatorTitle(en, view.worst, NOW)).toBe("laptop · Claude Code · 5H: 92%, critical");
   });
 
   it("AE2: all calm, the highest percent leads in the normal tone", () => {
@@ -89,7 +89,7 @@ describe("indicatorView: the worst window", () => {
       NOW,
     );
     expect(view.worst).toMatchObject({ label: "Weekly limit", usedPercent: 90, state: null, tone: "muted" });
-    expect(indicatorTitle(en, view.worst, NOW)).toBe("Codex · Weekly: 90%");
+    expect(indicatorTitle(en, view.worst, NOW)).toBe("Codex · W: 90%");
   });
 
   it("on a tie of state and percent the nearer reset wins", () => {
@@ -152,7 +152,7 @@ describe("indicatorView: the worst window", () => {
     );
     expect(view.worst).toMatchObject({ usedPercent: 50, state: null, tone: "muted", staleAt: NOW });
     // P4: the title says the data is not current and when it was measured.
-    expect(indicatorTitle(en, view.worst, NOW)).toMatch(/^Claude Code · 5 Hour: 50%\. Host unavailable, data from \d/);
+    expect(indicatorTitle(en, view.worst, NOW)).toMatch(/^Claude Code · 5H: 50%\. Host unavailable, data from \d/);
   });
 
   it("P4: a fresh window has no stale time", () => {
@@ -162,8 +162,8 @@ describe("indicatorView: the worst window", () => {
 
   it("the title follows the language", () => {
     const view = indicatorView(snap([host("server", [prov("claude-code", [win("Current session", 92, "critical")])])]), NOW);
-    expect(indicatorTitle(ru, view.worst, NOW)).toBe("Claude Code · 5 часов: 92%, критично");
-    expect(indicatorTitle(en, view.worst, NOW)).toBe("Claude Code · 5 Hour: 92%, critical");
+    expect(indicatorTitle(ru, view.worst, NOW)).toBe("Claude Code · 5ч: 92%, критично");
+    expect(indicatorTitle(en, view.worst, NOW)).toBe("Claude Code · 5H: 92%, critical");
   });
 });
 

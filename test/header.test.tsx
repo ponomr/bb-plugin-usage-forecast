@@ -210,7 +210,7 @@ describe("HeaderLimits", () => {
     expect(cc!.textContent).toMatch(/^97%(2h|1h 59m)$/);
     expect(cx!.querySelector("[data-provider-label]")?.textContent).toBe("CX");
     expect(cx!.textContent).toMatch(/^CX30%/);
-    expect(pill.getAttribute("aria-label")).toMatch(/^Claude Code · 5 Hour: 97%.* · Codex · Weekly: 30%/);
+    expect(pill.getAttribute("aria-label")).toMatch(/^Claude Code · 5H: 97%.* · Codex · W: 30%/);
   });
 
   it("without a header row uses the shared fixed dock", async () => {
@@ -323,7 +323,7 @@ describe("percent mode: left (the default)", () => {
     await waitFor(() => expect(pill.querySelectorAll("[data-gauge]")).toHaveLength(2));
     expect(desktop(pill).textContent).toMatch(/^5H58%(2h|1h59m)W93%(3d|2d23h)$/);
     expect(pill.querySelector<HTMLElement>("[data-gauge] [aria-hidden] > span")!.style.width).toBe("58%");
-    expect(pill.querySelector("[data-gauge]")!.getAttribute("title")).toMatch(/^5 Hour: 58% left/);
+    expect(pill.querySelector("[data-gauge]")!.getAttribute("title")).toMatch(/^5H: 58% left/);
     expect(phone(pill).textContent).toBe("●58%");
   });
 

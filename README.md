@@ -29,7 +29,7 @@ right edge and the two rings in the sidebar footer.
 - **Band above the composer.** Its design follows the band of
   `claude-code-usage-quota-mod`. The header has a headline («On track to
   Thursday's reset.», «Tight: ~8% left by …», «Fable runs out Sat 2:06 AM.»,
-  «5-hour limit runs out in 20m.», «Limit reached…»), an
+  «5H limit runs out in 20m.», «Limit reached…»), an
   auto-compact switch that names the threshold it acts at and, while on,
   what it does next («compacts after this turn», «compacts in 12m, before the
   cache expires», «waits until 14:20 after the last try», «this agent cannot
@@ -150,7 +150,7 @@ right edge and the two rings in the sidebar footer.
   even pace would be now. The worst window is the one with
   the worst state (a window without a state counts as calm), then the higher
   percent, then the nearer reset; its tooltip names it, for example «laptop ·
-  Claude Code · 5 Hour: 92%, critical». Pressing the ring opens a compact card
+  Claude Code · 5H: 92%, critical». Pressing the ring opens a compact card
   with every provider's windows, one line each: a short label, the bar, the
   percent and the reset. The window's note is the line's tooltip; only a
   window that runs out before its reset names the time under its line
@@ -230,7 +230,7 @@ right edge and the two rings in the sidebar footer.
   with «Hidden providers».
 - **Push before a limit runs out.** After each poll the server checks every
   limit window. When one reaches the threshold (90 % by default) it sends one
-  push through bb's `push-notifications` plugin («Claude Code: 5 Hour limit at
+  push through bb's `push-notifications` plugin («Claude Code: 5H limit at
   91%», «The limit resets in 2h.»), and one more when the window reaches
   100 %. A window stays quiet until it resets or drops below the threshold;
   what was sent is kept across restarts. The push carries the provider, the
@@ -239,17 +239,17 @@ right edge and the two rings in the sidebar footer.
   logs that the push was not delivered.
 - **Push when a window won't last** (on by default). Earlier than the
   threshold, once per window period: when the window's pace says it runs out
-  at least 15 minutes before its reset («Claude Code: 5 Hour limit won't
+  at least 15 minutes before its reset («Claude Code: 5H limit won't
   last», «At this pace it runs out in 1h, 1h before its reset.»). It follows
   the pace state the band colours by, so a pace that calms and turns again in
   the same period stays quiet.
 - **Push when a limit is back** (on by default). Once, when a window that ran
   out starts its new period, by its reset or a redeemed Codex credit
-  («Claude Code: 5 Hour limit is back»). A host polled over an hour after the
+  («Claude Code: 5H limit is back»). A host polled over an hour after the
   reset sends nothing.
 - **Pushes for pool accounts.** With the «Account Pooler» setting on, its
   accounts get the same pushes, each on its own, named by number («Codex 2
-  (pool): 5 Hour limit at 91%»). The «Push for pool accounts» setting chooses
+  (pool): 5H limit at 91%»). The «Push for pool accounts» setting chooses
   which: the ones the pool gives new chats (default), all, or none. An account
   it pushed about is followed until that limit is back, also after the pool
   moved on to another one. A machine signed in to a pooled account is a
@@ -277,7 +277,7 @@ right edge and the two rings in the sidebar footer.
   first count; threads that ended before it are counted once into the day
   of their last turn. Input and output are shown only for periods that
   start after the upgrade to 0.4.36, since older events were counted
-  without the output share. Below the table, «Weekly limit» gives per
+  without the output share. Below the table, «W limit» gives per
   provider how many tokens 1 % of the current weekly window took and what
   the rest is worth, «1% ≈ 25M · 61% left ≈ 1.5B»: the window's tokens so
   far divided by its used share. It is an estimate: it counts BB threads
@@ -297,8 +297,8 @@ right edge and the two rings in the sidebar footer.
   list estimates: a thread counts in full if its last turn before then falls
   in the period, its tokens marked «≈» (an overestimate for long threads that started
   earlier). «All» is exact. A second switch under the heading counts the
-  list over the period or over each provider's current limit window, «5H
-  window» or «Week window» (remembered by the browser): each thread's tokens
+  list over the period or over each provider's current limit window, «5H»
+  or «W» (remembered by the browser): each thread's tokens
   since its provider's window began, without shares. Threads are counted by
   hour from the upgrade to 0.4.48, so a window that began earlier marks the
   note under the list. The runs of one automation (bb's automations, same

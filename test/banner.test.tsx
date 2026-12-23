@@ -43,7 +43,7 @@ describe("band, collapsed", () => {
     const weekly = await findWindow("Weekly limit");
     expect(weekly.querySelector("[data-marker]")!.getAttribute("data-marker")).toBe("100");
     const head = await screen.findByTestId("headline");
-    expect(head.textContent).toMatch(/^Weekly limit runs out .+\.$/);
+    expect(head.textContent).toMatch(/^W limit runs out .+\.$/);
     expect(head.firstElementChild!.getAttribute("data-tone")).toBe("amber");
   });
 
@@ -317,7 +317,7 @@ describe("band, expanded", () => {
     const forecast = { status: "running" as const, current: { projectedPercent: 160, runOutAt: Date.now() + HOUR_MS }, learned: null, main: "current" as const, early: false, warning: true };
     render(Banner, {}, backend({ snapshot: snapshot([provider("claude-code", [win("Current session", 70, { forecast })])]) }));
     await expand();
-    expect((await screen.findByTestId("headline")).textContent).toMatch(/^5-hour limit runs out (at|\w{3}) .+\.$/);
+    expect((await screen.findByTestId("headline")).textContent).toMatch(/^5H limit runs out (at|\w{3}) .+\.$/);
     const session = await findWindow("Current session", providerBlock("claude-code"));
     // Runs out in 1 h, more than a tenth of five hours: will not last, amber.
     expect(within(session).getByText("70%").getAttribute("data-tone")).toBe("amber");
@@ -331,7 +331,7 @@ describe("band, expanded", () => {
     const windows = [win("Current session", 70, { forecast: out(HOUR_MS) }), win("Fable", 60, { forecast: out(20 * HOUR_MS), resetsAt: Date.now() + 48 * HOUR_MS })];
     render(Banner, {}, backend({ snapshot: snapshot([provider("claude-code", windows)]) }));
     await expand();
-    expect((await screen.findByTestId("headline")).textContent).toMatch(/^5-hour limit runs out/);
+    expect((await screen.findByTestId("headline")).textContent).toMatch(/^5H limit runs out/);
     const fable = await findWindow("Fable", providerBlock("claude-code"));
     const note = within(fable).getByTestId("window-runs-out");
     expect(note.textContent).toMatch(/^runs out /);
@@ -343,7 +343,7 @@ describe("band, expanded", () => {
     const forecast = { status: "running" as const, current: { projectedPercent: 160, runOutAt: Date.now() + HOUR_MS }, learned: null, warning: true };
     const w = win("Current session", 70, { forecast: forecast as never });
     render(Banner, {}, backend({ snapshot: snapshot([provider("claude-code", [w])]) }));
-    expect((await screen.findByTestId("headline")).textContent).toMatch(/^5-hour limit runs out/);
+    expect((await screen.findByTestId("headline")).textContent).toMatch(/^5H limit runs out/);
     await expand();
     expect((await findWindow("Current session", providerBlock("claude-code"))).title).toContain("1h before reset");
   });
@@ -377,7 +377,7 @@ describe("band, expanded", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Подробнее" }));
     const session = await findWindow("Current session", providerBlock("claude-code"));
-    expect((await screen.findByTestId("headline")).textContent).toMatch(/^Лимит 5 часов кончится в .+\.$/);
+    expect((await screen.findByTestId("headline")).textContent).toMatch(/^Лимит 5ч кончится в .+\.$/);
     expect(session.title).toMatch(/Кончится в .+, за 1ч до сброса\n≤15% в час, чтобы хватило/);
   });
 
@@ -465,7 +465,7 @@ describe("band, expanded", () => {
   it("C2: a window that runs out opens the band to the headline and Compact at any width", async () => {
     const forecast = { ...forecastOf(160)!, current: { projectedPercent: 160, runOutAt: Date.now() + HOUR_MS } };
     render(Banner, {}, backend({ snapshot: snapshot([provider("claude-code", [win("Current session", 70, { forecast })])]) }));
-    expect((await screen.findByTestId("headline")).textContent).toMatch(/^5-hour limit runs out/);
+    expect((await screen.findByTestId("headline")).textContent).toMatch(/^5H limit runs out/);
     expect(screen.getByTestId("usage-banner").getAttribute("data-band")).toBe("alert");
     expect(await screen.findByTestId("collapsed-row")).toBeTruthy();
     expect((await screen.findByTestId("controls")).className.split(" ")).not.toContain("hidden");

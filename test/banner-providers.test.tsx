@@ -66,7 +66,7 @@ describe("band, pace state", () => {
     render(Banner, {}, backend({ snapshot: one(w) }));
     expect(within(await findWindow("Current session")).getByText("50%").getAttribute("data-tone")).toBe("red");
     const head = await screen.findByTestId("headline");
-    expect(head.textContent).toBe("5-hour limit runs out in 20m.");
+    expect(head.textContent).toBe("5H limit runs out in 20m.");
     expect(head.firstElementChild!.getAttribute("data-tone")).toBe("red");
   });
 
@@ -74,7 +74,7 @@ describe("band, pace state", () => {
     const { pace: _pace, ...old } = win("Current session", 40, { forecast: runsOut(200, 90 * 60_000) });
     render(Banner, {}, backend({ snapshot: one(old as ReturnType<typeof win>) }));
     expect(within(await findWindow("Current session")).getByText("40%").getAttribute("data-tone")).toBe("amber");
-    expect((await screen.findByTestId("headline")).textContent).toMatch(/^5-hour limit runs out/);
+    expect((await screen.findByTestId("headline")).textContent).toMatch(/^5H limit runs out/);
   });
 
   it("without a thread provider shows the one with the worst state, not the highest projection", () => {

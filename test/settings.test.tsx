@@ -100,8 +100,8 @@ describe("formatters", () => {
     expect(providerName(en, "codex")).toBe("Codex");
     expect(providerName(en, "toString")).toBe("toString");
     expect(windowLabel(en, "Fable", "fable")).toBe("Fable");
-    expect(windowLabel(en, "Weekly limit", "opus")).toBe("Weekly [opus]");
-    expect(windowLabel(ru, "Weekly limit")).toBe("Неделя");
+    expect(windowLabel(en, "Weekly limit", "opus")).toBe("W [opus]");
+    expect(windowLabel(ru, "Weekly limit")).toBe("Нед");
     expect(shortWindowLabel(en, "Current session")).toBe("5H");
     expect(shortWindowLabel(en, "Weekly limit", "opus")).toBe("W [opus]");
     expect(shortWindowLabel(ru, "Current session")).toBe("5ч");

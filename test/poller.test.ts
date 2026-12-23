@@ -349,13 +349,13 @@ describe("pace state", () => {
     // Critical below the push threshold: 50 % after 30 minutes runs out in 30
     // minutes. The threshold push stays silent; only the pace push (UF-24) speaks.
     expect(sessionPace((await poller.poll()).latest)).toBe("critical");
-    expect(sent.map((m) => m.title)).toEqual(["Claude Code: 5 Hour limit won't last"]);
+    expect(sent.map((m) => m.title)).toEqual(["Claude Code: 5H limit won't last"]);
     // A new window, calm, crossing the threshold ten minutes before its reset.
     session = 61;
     clock.advance(5 * HOUR_MS);
     resetsAt = clock.value + 10 * MIN;
     expect(sessionPace((await poller.poll()).latest)).toBe("calm");
-    expect(sent.map((m) => m.title)).toEqual(["Claude Code: 5 Hour limit won't last", "Claude Code: 5 Hour limit at 61%"]);
+    expect(sent.map((m) => m.title)).toEqual(["Claude Code: 5H limit won't last", "Claude Code: 5H limit at 61%"]);
   });
 });
 

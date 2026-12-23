@@ -63,7 +63,7 @@ describe("limit pushes across hosts", () => {
   it("AE2: a shared account crossing the threshold sends one push naming both hosts, the next poll none", async () => {
     const { notifier, sent } = setup();
     await notifier.checkHosts(shared(91, 91), NOW);
-    expect(sent).toEqual([{ title: "Claude Code: Weekly limit at 91% on server, MacBook", body: "The limit resets in 3d." }]);
+    expect(sent).toEqual([{ title: "Claude Code: W limit at 91% on server, MacBook", body: "The limit resets in 3d." }]);
     await notifier.checkHosts(shared(92, 92), NOW + 2 * MIN);
     expect(sent).toHaveLength(1);
   });
@@ -72,7 +72,7 @@ describe("limit pushes across hosts", () => {
     const { notifier, sent } = setup();
     const macFailed = { ...prov("claude-code", 91, "Max", [SERVER], NOW - 10 * MIN), status: "error" as const, message: "Provider usage could not be loaded." };
     await notifier.checkHosts([notifyHost(SERVER, "server", [prov("claude-code", 91, "Max")]), notifyHost(MAC, "MacBook", [macFailed])], NOW);
-    expect(sent).toEqual([{ title: "Claude Code: Weekly limit at 91% on server, MacBook", body: "The limit resets in 3d." }]);
+    expect(sent).toEqual([{ title: "Claude Code: W limit at 91% on server, MacBook", body: "The limit resets in 3d." }]);
   });
 
   it("different accounts on two hosts get a push each, naming their own host", async () => {
@@ -81,7 +81,7 @@ describe("limit pushes across hosts", () => {
       [notifyHost(SERVER, "server", [prov("codex", 95, "Pro")]), notifyHost(MAC, "MacBook", [prov("codex", 93, "Plus")])],
       NOW,
     );
-    expect(sent.map((m) => m.title)).toEqual(["Codex: Weekly limit at 95% on server", "Codex: Weekly limit at 93% on MacBook"]);
+    expect(sent.map((m) => m.title)).toEqual(["Codex: W limit at 95% on server", "Codex: W limit at 93% on MacBook"]);
   });
 
   it("does not repeat a push remembered before the upgrade under the legacy key", async () => {
@@ -108,7 +108,7 @@ describe("limit pushes across hosts", () => {
     expect(sent).toHaveLength(1);
     // Reaching 100 % is a new level and still sends.
     await notifier.checkHosts([notifyHost(MAC, "MacBook", [prov("claude-code", 100, "Max")]), notifyHost(SERVER, "server", [], { answered: false })], NOW + 4 * MIN);
-    expect(sent.map((m) => m.title).at(-1)).toBe("Claude Code: Weekly limit reached on MacBook");
+    expect(sent.map((m) => m.title).at(-1)).toBe("Claude Code: W limit reached on MacBook");
   });
 
   it("does not check a host that did not answer this poll", async () => {
@@ -123,13 +123,13 @@ describe("limit pushes across hosts", () => {
   it("names the hosts in Russian with two hosts and no host with one", async () => {
     const ru = setup({ language: "ru" });
     await ru.notifier.checkHosts(shared(91, 91), NOW);
-    expect(ru.sent[0]!.title).toBe("Claude Code: лимит «Неделя» — 91% на server, MacBook");
+    expect(ru.sent[0]!.title).toBe("Claude Code: лимит «Нед» — 91% на server, MacBook");
     const one = setup({ language: "ru" });
     await one.notifier.checkHosts([notifyHost(SERVER, "server", [prov("claude-code", 91, "Max")])], NOW);
-    expect(one.sent[0]!.title).toBe("Claude Code: лимит «Неделя» — 91%");
+    expect(one.sent[0]!.title).toBe("Claude Code: лимит «Нед» — 91%");
     const en = setup();
     await en.notifier.checkHosts([notifyHost(SERVER, "server", [prov("claude-code", 91, "Max")])], NOW);
-    expect(en.sent[0]!.title).toBe("Claude Code: Weekly limit at 91%");
+    expect(en.sent[0]!.title).toBe("Claude Code: W limit at 91%");
   });
 });
 

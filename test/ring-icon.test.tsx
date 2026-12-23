@@ -58,11 +58,11 @@ describe("Ring", () => {
 
   it("RingIcon draws one ring with the even tick when the store says ring", () => {
     const { container } = rtl(<RingIcon />);
-    act(() => setIndicatorState({ worst: worstOf(92, "red"), even: 40, title: "Claude Code · 5 Hour: 92%, critical", style: "ring" }));
+    act(() => setIndicatorState({ worst: worstOf(92, "red"), even: 40, title: "Claude Code · 5H: 92%, critical", style: "ring" }));
     expect(container.querySelector("svg")?.getAttribute("data-style")).toBe("ring");
     expect(arc(container)?.getAttribute("data-arc")).toBe("92");
     expect(container.querySelector("[data-even]")?.getAttribute("data-even")).toBe("40");
-    expect(container.querySelector("title")?.textContent).toBe("Claude Code · 5 Hour: 92%, critical");
+    expect(container.querySelector("title")?.textContent).toBe("Claude Code · 5H: 92%, critical");
   });
 
   it("RingIcon draws two rings by default: 5-hour outside, weekly inside", () => {
@@ -101,19 +101,19 @@ describe("IndicatorFeeder", () => {
     render(IndicatorFeeder, {}, backend({ snapshot: critical() }));
     await waitFor(() => expect(getIndicatorState().worst?.percent).toBe(92));
     expect(getIndicatorState().worst?.tone).toBe("red");
-    expect(getIndicatorState().title).toMatch(/^laptop · Claude Code · 5 Hour: 92%, critical$/);
+    expect(getIndicatorState().title).toMatch(/^laptop · Claude Code · 5H: 92%, critical$/);
   });
 
   it("draws the share left by the percent mode, in the same tones", async () => {
     render(IndicatorFeeder, {}, backend({ snapshot: critical() }), { settings: { percentMode: "left", sidebarShow: "ring" } });
     await waitFor(() => expect(getIndicatorState().worst?.percent).toBe(8));
     expect(getIndicatorState().worst?.tone).toBe("red");
-    expect(getIndicatorState().title).toMatch(/^laptop · Claude Code · 5 Hour: 8% left, critical$/);
+    expect(getIndicatorState().title).toMatch(/^laptop · Claude Code · 5H: 8% left, critical$/);
   });
 
   it("writes a Russian title when the settings say so", async () => {
     render(IndicatorFeeder, {}, backend({ snapshot: critical() }), { settings: { language: "ru" } });
-    await waitFor(() => expect(getIndicatorState().title).toMatch(/^laptop · Claude Code · 5 часов: 92%, критично$/));
+    await waitFor(() => expect(getIndicatorState().title).toMatch(/^laptop · Claude Code · 5ч: 92%, критично$/));
   });
 
   it("remembers the language for the app's setup, and leaves it alone before the settings load", async () => {
@@ -133,7 +133,7 @@ describe("IndicatorFeeder", () => {
     await waitFor(() => expect(getIndicatorState().outer?.percent).toBe(30));
     expect(getIndicatorState().style).toBe("rings");
     expect(getIndicatorState().inner?.percent).toBe(60);
-    expect(getIndicatorState().title).toMatch(/^Codex · 5 Hour: 30%.* · Weekly: 60%/);
+    expect(getIndicatorState().title).toMatch(/^Codex · 5H: 30%.* · W: 60%/);
   });
 
   it("writes one ring by the sidebarShow setting", async () => {

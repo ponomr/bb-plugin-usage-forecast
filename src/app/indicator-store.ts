@@ -49,7 +49,7 @@ export function useIndicatorState(): IndicatorState {
   return useSyncExternalStore(store.subscribe, store.get, store.get);
 }
 
-/** C1's title: the provider, then each ring, e.g. "Claude Code · 5 Hour: 29%, tight · Weekly: 41%". */
+/** C1's title: the provider, then each ring, e.g. "Claude Code · 5H: 29%, tight · W: 41%". */
 function ringsTitle(s: Strings, host: string | null, provider: string, windows: (LimitWindow | null)[], now: number, stale: number | null): string {
   const parts = windows.flatMap((w) => {
     if (w === null) return [];

@@ -282,7 +282,10 @@ export interface Headline {
   runsOut?: LimitWindow;
 }
 
-const windowSubject = (s: Strings, w: LimitWindow) => (Object.hasOwn(s.windowSubject, w.label) && w.model === null ? s.windowSubject[w.label]! : windowLabel(s, w.label, w.model));
+const windowSubject = (s: Strings, w: LimitWindow) => {
+  const name = windowLabel(s, w.label, w.model);
+  return Object.hasOwn(s.shortWindow, w.label) && w.model === null ? s.windowSubject(name) : name;
+};
 
 /** "the 4:30 PM reset" within a day, else "Wednesday's reset". */
 export function resetName(s: Strings, at: number, now: number): string {
