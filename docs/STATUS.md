@@ -6,15 +6,14 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Installed
 
-- 0.4.91 is installed on the owner's server host from the git source `^0.4.0`
+- 0.4.92 is installed on the owner's server host from the git source `^0.4.0`
   (checked 2026-12-23 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
-- Settings there (2026-12-23): `headerShow` line, `floatWidget` off, `apiCost` header,
+- Settings there (2026-12-23): `headerShow` icon, `floatWidget` off, `apiCost` home,
   `limitPushes` all at 90 %, `pollEvery` auto, `autoCompact` off,
   `summaryClearEnabled` on, `contextLimitTokens` and
   `codexContextLimitTokens` 300000, `subscriptionPrices` empty (the payback
   line falls back to the plans' public prices in `src/shared/plan-prices.ts`,
-  see «Checked live»), `accountPool = after` while the `account-pool` plugin
-  is disabled (one log warning per load).
+  see «Checked live»), `accountPool` off.
 - The BB marketplace lists the plugin self-published since 0.4.60 (crawl of
   2026-12-20 17:42 UTC: `listed`, version 0.4.60, `replaces: legacy`, no
   warnings). The live catalog (`https://getbb.app/marketplace/v2/marketplace.json`)
@@ -26,6 +25,14 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Checked live
 
+- 2026-12-23, 0.4.92, in a browser on the server, the build before the release
+  and the installed version, every write blocked: links from the token view
+  open a thread and pick a project without a reload; the thread's cost in the
+  header follows the open thread and is gone on the home page; the floating
+  widget; the token view's switches with an arrow key and after a reload; the
+  card's style switch with a slow save, three quick presses and a failed save;
+  the settings page's refresh when refused. Unchecked: the native phone app
+  and Safari.
 - 2026-12-23, 0.4.91, in a browser on the server, on one frozen snapshot: big
   numbers in the sidebar card (253 × 284 px, 225 high before), the header card
   (350 × 283) and the floating widget (170 px wide in Russian, 156 in English),
