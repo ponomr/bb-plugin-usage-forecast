@@ -76,6 +76,16 @@ Schedules and lifecycle:
   query behind `useSettings()` (read in the bundle, not watched in a browser:
   the headless browser could not start on the server), so open pages follow
   without a reload.
+- `settings.define` may be called again in the same load with other keys; the
+  form then lists both sets, and bb has no hidden settings. Values of keys a
+  plugin no longer defines stay in bb's `plugin_settings` and come back with
+  the definition, also as another type (a `select` read as a `string`).
+  Checked 2026-12-23 on bb 0.52 with a throwaway plugin that ran
+  `settings-move.ts`: the values moved, one reload about 130 ms later left
+  only the new fields, a later choice survived the next load, and the old
+  version found its own values again.
+- `bb plugin build` refuses a server import from outside the plugin's
+  directory («escapes the plugin directory», 0.52).
 
 Context window:
 
@@ -209,7 +219,7 @@ Token usage (checked 2026-11-16 with a throwaway plugin over 105 threads):
   2026-12-16, bb 0.52.0).
 - Claude Code's event also carries `tokenUsage.promptCacheTtlMs: 3600000`
   (all 267 Claude Code events in the server's bb.db, 2026-12-19); Codex's
-  has none (the same on 0.52). `autoCompactTiming: cache` plans the compact
+  has none (the same on 0.52). `autoCompact: cache` plans the compact
   from it.
 
 UI surfaces:

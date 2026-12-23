@@ -18,8 +18,9 @@ auto-compact without open clients.
   (`forecast.ts`, adapted from `claude-code-usage-quota-mod`, see `NOTICE`)
   and the window's pace state with its hold (`pace.ts`), the settings
   with a fixed list of values and their parsers (`setting-enums.ts`:
-  language, limits shown as left or used, header, sidebar icon, the floating
-  widget's and the limits card's styles, account pool, auto-compact timing), account grouping across hosts
+  language, limits shown as left or used, header, floating widget, API cost,
+  limit pushes, polling, account pool, auto-compact, and the limits card's
+  style, which is kept in KV and chosen in the card), account grouping across hosts
   (`accounts.ts`: `accountGroups` is the one grouping for the sidebar card
   and the CLI; a `sharedWith` link counts from either side), the CLI's window verdict and provider headroom
   (`headroom.ts`), the plan multiplier and its text (`plan.ts`) and the
@@ -47,7 +48,8 @@ auto-compact without open clients.
   `provider-usage.v1` limits merged into each host's poll answer
   (`extra-sources.ts`), LiteLLM's price
   table, downloaded at most daily and kept only for the models seen
-  (`prices.ts`), CLI.
+  (`prices.ts`), the one-time move of the settings of before 0.4.88 to the
+  merged ones (`settings-move.ts`), CLI.
 - `src/app/` — composer band (design after `claude-code-usage-quota-mod`;
   `auto-compact-next.ts`: what auto-compact does next),
   context card section, settings section with its live preview (`preview-section.tsx`), the sidebar-footer ring
@@ -87,7 +89,7 @@ an account). Detail: Layout above and `docs/`.
    setting on, bb's own `account-pool` plugin is read over its
    `provider-usage.v1` RPC (two read methods, see Host facts); bb collects
    that usage, the plugin still calls no provider API. The third (the
-   owner's decision, 2026-12-19): with the `apiPrices` setting on (default),
+   owner's decision, 2026-12-19): unless the `apiCost` setting is off,
    the server downloads LiteLLM's public price table from GitHub at most once
    a day for the cost estimate (`src/server/prices.ts`); it is not a provider
    API and the request carries no user data. The fourth: other plugins'

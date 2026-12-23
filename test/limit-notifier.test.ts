@@ -90,7 +90,7 @@ describe("limit push notifications", () => {
   });
 
   it("respects the switch, the threshold, the language and skips stale or failing providers", async () => {
-    const off = setup({ limitNotifyEnabled: false });
+    const off = setup({ limitPushes: "off" });
     await off.notifier.check([session(99)], NOW);
     expect(off.sent).toEqual([]);
 
@@ -217,7 +217,7 @@ describe("pace and reset pushes", () => {
     await quiet.notifier.check([paced(50, "short", 2 * HOUR_MS - 10 * 60_000)], NOW);
     await quiet.notifier.check([paced(50, "calm", null)], NOW);
     expect(quiet.sent).toEqual([]);
-    const off = setup({ limitNotifyPace: false });
+    const off = setup({ limitPushes: "low" });
     await off.notifier.check([paced(50, "short", HOUR_MS)], NOW);
     expect(off.sent).toEqual([]);
   });
@@ -250,7 +250,7 @@ describe("pace and reset pushes", () => {
     await late.notifier.check([session(3, NOW + 9 * HOUR_MS)], NOW + 4 * HOUR_MS);
     expect(late.sent).toHaveLength(1);
 
-    const off = setup({ limitNotifyReset: false });
+    const off = setup({ limitPushes: "low" });
     await off.notifier.check([session(100)], NOW);
     await off.notifier.check([session(3, NOW + 7 * HOUR_MS)], NOW + 2 * HOUR_MS + 60_000);
     expect(off.sent).toHaveLength(1);
@@ -294,17 +294,9 @@ describe("limit pushes for pool accounts", () => {
     expect(Object.keys(await storage.notified())).toEqual(["pool~acc2|codex:Current%20session"]);
   });
 
-  it("pushes for every account or none, by the setting", async () => {
-    const accounts = [account(1, codex(95)), account(2, codex(100), { picked: true })];
-    const all = setup({ limitNotifyPool: "all" });
-    await all.notifier.checkPool(accounts, NOW);
-    expect(all.sent.map((m) => m.title)).toEqual(["Codex 1 (pool): 5H limit at 95%", "Codex 2 (pool): 5H limit reached"]);
-
-    const silent: Partial<PluginSettings>[] = [
-      { limitNotifyPool: "off" },
-      { limitNotifyPool: "all", limitNotifyEnabled: false },
-      { limitNotifyPool: "all", hiddenProviders: ["codex"] },
-    ];
+  it("pushes for no account with pushes off or the provider hidden", async () => {
+    const accounts = [account(2, codex(100), { picked: true })];
+    const silent: Partial<PluginSettings>[] = [{ limitPushes: "off" }, { hiddenProviders: ["codex"] }];
     for (const over of silent) {
       const quiet = setup(over);
       await quiet.notifier.checkPool(accounts, NOW);
@@ -327,15 +319,15 @@ describe("limit pushes for pool accounts", () => {
   });
 
   it("skips an account that was not read or whose numbers are old", async () => {
-    const { notifier, sent } = setup({ limitNotifyPool: "all" });
-    await notifier.checkPool([account(1, null), account(2, codex(95, NOW + 2 * HOUR_MS, NOW - HOUR_MS))], NOW);
+    const { notifier, sent } = setup();
+    await notifier.checkPool([account(1, null, { picked: true }), account(2, codex(95, NOW + 2 * HOUR_MS, NOW - HOUR_MS), { picked: true })], NOW);
     expect(sent).toEqual([]);
   });
 
   it("keeps host and pool records apart and forgets an account that left the pool", async () => {
-    const { notifier, sent, storage } = setup({ limitNotifyPool: "all" });
+    const { notifier, sent, storage } = setup();
     // Not awaited one by one: both polls may end together.
-    await Promise.all([notifier.check([codex(95)], NOW), notifier.checkPool([account(1, codex(95)), account(2, codex(95))], NOW)]);
+    await Promise.all([notifier.check([codex(95)], NOW), notifier.checkPool([account(1, codex(95), { picked: true }), account(2, codex(95), { picked: true })], NOW)]);
     expect(sent).toHaveLength(3);
     expect(Object.keys(await storage.notified()).sort()).toEqual([
       "codex:Current%20session",

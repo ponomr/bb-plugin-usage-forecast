@@ -49,7 +49,7 @@ interface TokenCounterDeps {
   threads: Pick<ThreadsSdk, "get" | "list" | "events">;
   projects: ProjectsSdk;
   storage: Pick<Storage, "tokenState" | "setTokenHours" | "setTokenThreads" | "setTokenDays" | "costState" | "setCostState">;
-  /** Prices a thread's growth (`apiPrices`); without it nothing is priced. */
+  /** Prices a thread's growth (`apiCost`); without it nothing is priced. */
   costs?: { enabled(): Promise<boolean>; priceOf(model: string): Promise<Price | null> };
   /** Called after a write that grew a bucket (throttled during the first collection). */
   invalidate: () => void;
@@ -509,7 +509,7 @@ export class TokenCounter {
     return costs === null ? view : { ...view, costs: costByBounds(costs, bounds), costSince: costs.since };
   }
 
-  /** The cost ledger while `apiPrices` is on, else null. */
+  /** The cost ledger unless `apiCost` is off, else null. */
   private async shownCosts(): Promise<CostState | null> {
     if (this.deps.costs === undefined || !(await this.deps.costs.enabled())) return null;
     return this.serial(() => this.loadedCosts()).catch(() => emptyCostState());

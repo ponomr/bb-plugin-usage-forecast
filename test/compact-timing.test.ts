@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { COMPACT_TIMING } from "../src/shared/setting-enums";
+import { AUTO_COMPACT } from "../src/shared/setting-enums";
 import { CACHE_LEAD_MS, cachePlan, readCacheLife } from "../src/shared/compact-timing";
 
 const HOUR = 3_600_000;
 
 describe("compact timing", () => {
-  it("parses the setting with idle as the default", () => {
-    expect(COMPACT_TIMING.parse("cache")).toBe("cache");
-    expect(COMPACT_TIMING.parse("idle")).toBe("idle");
-    expect(COMPACT_TIMING.parse("soon")).toBe("idle");
-    expect(COMPACT_TIMING.parse(undefined)).toBe("idle");
+  it("parses the setting, off for anything unknown", () => {
+    expect(AUTO_COMPACT.parse("cache")).toBe("cache");
+    expect(AUTO_COMPACT.parse("idle")).toBe("idle");
+    expect(AUTO_COMPACT.parse("soon")).toBe("off");
+    expect(AUTO_COMPACT.parse(undefined)).toBe("off");
   });
 
   it("reads the cache lifetime of a Claude Code token usage row", () => {

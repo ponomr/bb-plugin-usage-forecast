@@ -1,7 +1,7 @@
 // Thread cost at API prices: an estimate, not a bill. The pure core shared by
 // the server counter, the RPC and the app. No SDK import.
 //
-// Prices come from LiteLLM's public price table (`apiPrices` setting, see
+// Prices come from LiteLLM's public price table (`apiCost` setting, see
 // src/server/prices.ts). A thread's growth is priced by the model of its
 // latest turn when the counter books it: bb's token events name no model, the
 // turn request does. The counter books one event per thread at a time (bb

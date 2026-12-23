@@ -215,7 +215,7 @@ export function heatMonths(shown: readonly HeatCell[]): { week: number; day: num
   return months[1]?.week === 1 ? months.slice(1) : months;
 }
 
-/** The period's estimated cost at API prices; null when the server sends none (`apiPrices` off). */
+/** The period's estimated cost at API prices; null when the server sends none (`apiCost` off). */
 export interface PeriodCost {
   usd: number;
   /** Costs were booked only from `since`, after the period began. */

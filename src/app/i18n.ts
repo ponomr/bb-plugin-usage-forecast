@@ -3,7 +3,7 @@
 // lives here; formatters take the table. No app imports, so the server can use it.
 
 import type { CodexResetResult, CompactLogEntry, ContextLimitSource, ProviderStatus, ThreadOverride } from "../shared/contract";
-import type { AccountPool, CardStyle, CompactTiming, FloatStyle, HeaderShow, Lang, LanguageSetting, NotifyPool, PercentMode, SidebarShow } from "../shared/setting-enums";
+import type { AccountPool, ApiCost, AutoCompact, CardStyle, FloatWidget, HeaderShow, Lang, LanguageSetting, LimitPushes, PercentMode, PollEvery } from "../shared/setting-enums";
 import type { PaceState } from "../shared/pace";
 import { SUMMARY_MARKER } from "../shared/summary";
 import type { TokenPeriod } from "./tokens-model";
@@ -296,11 +296,11 @@ export const en = {
   /** Tooltip of a top thread's estimated count. */
   tokensEstimated: "Estimate: includes the thread's tokens from before daily counting began.",
   // Settings section
-  /** `claude` and `codex` are null when their limit is auto. */
-  settingsSummary: (on: boolean, t: number, i: number, limit: string, claude: string | null, codex: string | null) =>
+  /** `claude` and `codex` are null when their limit is auto, `i` when the interval is. */
+  settingsSummary: (on: boolean, t: number, i: number | null, limit: string, claude: string | null, codex: string | null) =>
     `Context limit: Claude Code ${claude ?? "auto"}, Codex ${codex ?? "auto"}, otherwise ${limit} tokens. Auto compact: ${
       on ? `on, threshold ${t}% of the limit` : "off"
-    }. Limits polled every ${i} min.`,
+    }. Limits polled ${i === null ? "automatically" : `every ${i} min`}.`,
   settingsHint:
     "Context limit order: thread, provider, the provider's own compact point (Claude Code reports it), global. A thread's limit and auto compact: its context card or the band.",
   notPolledYet: "Limits not polled yet",
@@ -313,7 +313,7 @@ export const en = {
   openSettings: "Plugin settings",
   /** The limits card's style switch: its group name and each segment's name. */
   cardStyleLabel: "Card style",
-  cardStyleOption: { rows: "Rows", big: "Big numbers" },
+  cardStyleOption: { rows: "Rows", big: "Big numbers" } satisfies Record<CardStyle, string>,
   /** Under the limits card's actions when its style did not save. */
   cardStyleFailed: "Could not save the card style; it is back as it was.",
   // Codex reset credits (limits card)
@@ -583,7 +583,7 @@ export const ru: Strings = {
   settingsSummary: (on, t, i, limit, claude, codex) =>
     `Лимит контекста: Claude Code ${claude ?? "авто"}, Codex ${codex ?? "авто"}, остальные ${limit} токенов. Авто-компакт: ${
       on ? `вкл, порог ${t}% от лимита` : "выкл"
-    }. Опрос лимитов каждые ${i} мин.`,
+    }. Опрос лимитов: ${i === null ? "авто" : `каждые ${i} мин`}.`,
   settingsHint:
     "Порядок лимита контекста: тред, провайдер, точка сжатия провайдера (Claude Code её сообщает), общий. Лимит и авто-компакт треда — в его карточке контекста или в полосе.",
   notPolledYet: "Лимиты ещё не опрошены",
@@ -662,7 +662,7 @@ function ruPlural(n: number, one: string, few: string, many: string): string {
 }
 
 // bb draws the form in definition order and has no groups or headings, so the
-// first label of each group names it: DISPLAY, LIMITS, CONTEXT.
+// first label of each group names it: DISPLAY, TOKENS, LIMITS, CONTEXT.
 const FORM_EN = {
   language: { label: "DISPLAY · Language",
     description: "Plugin text language. Auto: the browser's; pushes use the language a browser reported last.",
@@ -676,44 +676,39 @@ const FORM_EN = {
     description: "Top right; press for details. Icon and 5H: W stands in when it won't last. Forecast first: what runs out leads. All providers: worst window each. Phone: icon or dot.",
     options: { numbers: "Numbers", bars: "Bars, two rows", line: "Bars, one line", icon: "Icon and 5H", forecast: "Forecast first", providers: "All providers", off: "Off" } satisfies Record<HeaderShow, string>,
   },
-  sidebarShow: { label: "Sidebar icon",
-    description: "Two rings: 5H outside, W inside. One ring: the worst window. To remove: More (…) → Customize footer.",
-    options: { rings: "Two rings", ring: "One ring" } satisfies Record<SidebarShow, string>,
-  },
   showBand: { label: "Band above the composer", description: "Limits and context over the message field; opens by itself when a limit runs short or context passes 80%.", },
-  showFloat: { label: "Floating widget", description: "A panel at the right edge. Press to fold it into a badge; drag to move." },
-  floatStyle: { label: "Floating widget style",
-    description: "Big numbers: the two percents in large type. Lines: name and both percents per provider.",
-    options: { big: "Big numbers", lines: "Lines" } satisfies Record<FloatStyle, string>,
+  floatWidget: { label: "Floating widget",
+    description: "A panel at the right edge: a line per provider or the percents in large type. Press to fold it into a badge; drag to move.",
+    options: { off: "Off", lines: "Lines", big: "Big numbers" } satisfies Record<FloatWidget, string>,
   },
-  cardStyle: { label: "Limits card style",
-    description: "The card from the sidebar icon and the header. Rows: bar, percent, reset. Big numbers: percents only.",
-    options: { rows: "Rows", big: "Big numbers" } satisfies Record<CardStyle, string>,
+  showHomeTokens: { label: "TOKENS · Tokens on the home page", description: "The Tokens widget under the new-thread composer." },
+  apiCost: { label: "Cost at API prices",
+    description: "An estimate from LiteLLM's public price table, downloaded once a day from GitHub. Header: the open thread's cost, on a wide screen. Off: no download.",
+    options: { off: "Off", home: "Home page", header: "Home and header" } satisfies Record<ApiCost, string>,
   },
-  limitNotifyEnabled: { label: "LIMITS · Push notifications", description: "A push when a window reaches the threshold and when it runs out; once per window until its reset.", },
-  limitNotifyPercent: { label: "Push at, % used", description: (min: number, max: number) => `${min}–${max}. Counted as used in both percent modes.` },
-  limitNotifyPace: { label: "Push when a window won't last", description: "Earlier, once per window: at the current pace the limit runs out at least 15 min before its reset." },
-  limitNotifyReset: { label: "Push when a limit is back", description: "Once, when a window that ran out resets or a reset credit clears it." },
-  pollIntervalMinutes: { label: "Check every, min", description: (min: number, max: number) => `${min}–${max}.` },
-  pollSlowWhenIdle: { label: "Check less when idle", description: "After 30 min with no turn in any thread, every 10 min; the next turn restores the interval. Turn off if you spend these limits outside bb too." },
+  subscriptionPrices: { label: "Subscription prices", description: "USD a month per provider, e.g. claude-code=200, codex=20. A provider not named: its plan's public price, if known. Ids: bb usage-forecast status." },
+  limitPushes: { label: "LIMITS · Push notifications",
+    description: "Running short: a window reaches the threshold or runs out. All: also when it won't last to its reset and when the limit is back. Once per window.",
+    options: { off: "Off", low: "Running short", all: "All" } satisfies Record<LimitPushes, string>,
+  },
+  limitNotifyPercent: { label: "Push threshold, % used", description: (min: number, max: number) => `${min}–${max}. Counted as used in both percent modes.` },
+  pollEvery: { label: "Check the limits",
+    description: (active: number, idle: number) => `Auto: every ${active} min, every ${idle} after half an hour with no turn in any thread. A fixed interval helps if you spend these limits outside bb too.`,
+    options: { auto: "Auto", "1": "Every minute", "3": "Every 3 min", "10": "Every 10 min" } satisfies Record<PollEvery, string>,
+  },
   hiddenProviders: { label: "Hidden providers", description: "Ids to hide everywhere, pushes included, e.g. acp-opencode. A thread's own provider stays. Ids: bb usage-forecast status.", },
   accountPool: { label: "Account Pooler",
     description: "Limits of bb's account pool. First tab: the card opens on it; band, header, ring and widget show the account for new chats, else the freest. After machines: last tab.",
     options: { off: "Off", first: "First tab", after: "After machines" } satisfies Record<AccountPool, string>,
   },
-  limitNotifyPool: { label: "Push for pool accounts",
-    description: "While Account Pooler is shown and pushes are on. Accounts for new chats: the ones the pool gives new chats; needs bb 0.52.",
-    options: { off: "Off", picked: "Accounts for new chats", all: "All accounts" } satisfies Record<NotifyPool, string>,
-  },
   contextLimitTokens: { label: "CONTEXT · Limit, tokens", description: (min: string, max: string) => `Working size for the bar and auto-compact, ${min}–${max}, when no provider limit applies.`, },
   claudeContextLimit: { label: "Claude Code context limit", description: "0 = where Claude Code compacts itself." },
   codexContextLimit: { label: "Codex context limit", description: "0 = the limit above. Best: your model_auto_compact_token_limit." },
-  autoCompactEnabled: { label: "Auto-compact", description: "Compact an idle thread at the threshold." },
-  autoCompactThresholdPercent: { label: "Auto-compact at, %", description: (min: number, max: number) => `${min}–${max}. Never above the provider's own compaction point.`, },
-  autoCompactTiming: { label: "Auto-compact when",
-    description: "Idle: once the thread stops. Before cache: minutes before Claude Code's prompt cache ends, skipped once it has; a thread you return to keeps it all. Codex: at once.",
-    options: { idle: "Idle", cache: "Before cache" } satisfies Record<CompactTiming, string>,
+  autoCompact: { label: "Auto-compact",
+    description: "Compacts an idle thread at the threshold. Before cache: minutes before Claude Code's prompt cache ends, skipped once it has. Codex: at once.",
+    options: { off: "Off", idle: "At once", cache: "Before cache" } satisfies Record<AutoCompact, string>,
   },
+  autoCompactThresholdPercent: { label: "Auto-compact at, %", description: (min: number, max: number) => `${min}–${max}. Never above the provider's own compaction point.`, },
   summaryClearEnabled: { label: "Summary and clear", description: "For agents that can't compact: summarise, clear, send the summary back. History stays.", },
   /** The thread context card's section. */
   contextSection: "Context & auto compact",
@@ -721,10 +716,6 @@ const FORM_EN = {
   statusSection: { label: "Status", description: "Limits polling, providers and recent compacts." },
   /** The home page section's heading. */
   homeTokens: "Tokens",
-  showHomeTokens: { label: "Tokens on the home page", description: "The Tokens widget under the new-thread composer." },
-  showThreadCost: { label: "Thread cost in the header", description: "What the open thread would have cost at API prices, on a wide screen. Needs «Cost at API prices»." },
-  apiPrices: { label: "Cost at API prices", description: "An estimate of threads' cost from LiteLLM's public price table, downloaded once a day from GitHub. Off: no download, no costs." },
-  subscriptionPrices: { label: "Subscription prices", description: "USD a month per provider, e.g. claude-code=200, codex=20. A provider not named: its plan's public price, if known. Ids: bb usage-forecast status." },
   previewSection: { label: "How it looks", description: "Header, sidebar icon, band, floating widget and limits card, live." },
   /** The sidebar footer item. */
   footerItem: en.indicatorLabel,
@@ -755,52 +746,43 @@ export const FORM: Record<Lang, FormStrings> = {
       description: "Справа вверху; нажмите — подробности. Значок и 5ч: Нед вместо 5ч, если её не хватит. Сначала прогноз: первым то, что кончится. Телефон: значок или точка с процентом.",
       options: { numbers: "Цифры", bars: "Полосы, 2 строки", line: "Полосы, 1 строка", icon: "Значок и 5ч", forecast: "Сначала прогноз", providers: "Все провайдеры", off: "Выкл." },
     },
-    sidebarShow: { label: "Значок в сайдбаре",
-      description: "Два кольца: снаружи 5ч, внутри Нед. Одно кольцо: худшее окно. Убрать: More (…) → Customize footer.",
-      options: { rings: "Два кольца", ring: "Одно кольцо" },
-    },
     showBand: { label: "Полоса над чатом", description: "Лимиты и контекст над полем сообщения; раскрывается сама, когда лимит на исходе или контекст выше 80%.", },
-    showFloat: { label: "Плавающий виджет", description: "Панель у правого края. Нажмите — свернётся в значок; перетащите — сдвинется." },
-    floatStyle: { label: "Вид плавающего виджета",
-      description: "Крупные цифры: два процента крупным шрифтом. Строки: имя и оба процента каждого провайдера.",
-      options: { big: "Крупные цифры", lines: "Строки" },
+    floatWidget: { label: "Плавающий виджет",
+      description: "Панель у правого края: строка на провайдера или проценты крупным шрифтом. Нажмите — свернётся в значок; перетащите — сдвинется.",
+      options: { off: "Выкл.", lines: "Строки", big: "Крупные цифры" },
     },
-    cardStyle: { label: "Вид карточки лимитов",
-      description: "Карточка из значка в сайдбаре и из шапки. Строки: полоса, процент, сброс. Крупные цифры: только проценты.",
-      options: { rows: "Строки", big: "Крупные цифры" },
+    showHomeTokens: { label: "ТОКЕНЫ · Токены на главной", description: "Виджет «Токены» под полем нового треда." },
+    apiCost: { label: "Стоимость по ценам API",
+      description: "Оценка по публичной таблице цен LiteLLM, раз в сутки с GitHub. В шапке — стоимость открытого треда, на широком экране. Выкл.: без загрузки.",
+      options: { off: "Выкл.", home: "На главной", header: "Главная и шапка" },
     },
-    limitNotifyEnabled: { label: "ЛИМИТЫ · Push-уведомления", description: "Уведомление, когда окно доходит до порога и когда лимит исчерпан; одно на окно до его сброса.", },
-    limitNotifyPercent: { label: "Уведомлять при, % израсходовано", description: (min, max) => `${min}–${max}. Считается по израсходованному при любом виде процентов.`, },
-    limitNotifyPace: { label: "Уведомлять, если не дотянет", description: "Раньше, одно на окно: при текущем темпе лимит кончится хотя бы за 15 мин до сброса." },
-    limitNotifyReset: { label: "Уведомлять, когда лимит вернулся", description: "Одно, когда исчерпанное окно сбросилось или его сбросил кредит." },
-    pollIntervalMinutes: { label: "Проверять каждые, мин", description: (min, max) => `${min}–${max}.` },
-    pollSlowWhenIdle: { label: "Реже в простое", description: "Через 30 мин без ходов в тредах — раз в 10 мин; следующий ход возвращает интервал. Выключите, если тратите эти лимиты и вне bb." },
+    subscriptionPrices: { label: "Цены подписок", description: "Долларов в месяц по провайдерам, например claude-code=200, codex=20. Не указан — публичная цена тарифа, если известна. Id: bb usage-forecast status." },
+    limitPushes: { label: "ЛИМИТЫ · Push-уведомления",
+      description: "На исходе: окно дошло до порога или кончилось. Все: ещё «не дотянет до сброса» и «лимит вернулся». По одному на окно.",
+      options: { off: "Выкл.", low: "Лимит на исходе", all: "Все" },
+    },
+    limitNotifyPercent: { label: "Порог уведомления, % израсходовано", description: (min, max) => `${min}–${max}. Считается по израсходованному при любом виде процентов.`, },
+    pollEvery: { label: "Частота проверки",
+      description: (active, idle) => `Авто: раз в ${active} мин, после получаса без ходов в тредах раз в ${idle}. Постоянная нужна, если тратите эти лимиты и вне bb.`,
+      options: { auto: "Авто", "1": "1 мин", "3": "3 мин", "10": "10 мин" },
+    },
     hiddenProviders: { label: "Скрытые провайдеры", description: "Id, которые скрыть везде, в уведомлениях тоже, например acp-opencode. Провайдер самого треда остаётся. Id: bb usage-forecast status.", },
     accountPool: { label: "Пул аккаунтов",
       description: "Лимиты пула аккаунтов bb. Первой вкладкой: карточка на пуле; полоса, шапка, кольцо и виджет — аккаунт для новых чатов, иначе самый свободный. После машин: последней.",
       options: { off: "Выключено", first: "Первой вкладкой", after: "После машин" },
     },
-    limitNotifyPool: { label: "Уведомлять об аккаунтах пула",
-      description: "Когда пул показан и уведомления включены. Аккаунты для новых чатов: те, что пул отдаёт новым чатам; нужен bb 0.52.",
-      options: { off: "Выключено", picked: "Для новых чатов", all: "Все аккаунты" },
-    },
     contextLimitTokens: { label: "КОНТЕКСТ · Лимит, токены", description: (min, max) => `Рабочий размер для полосы и авто-компакта, ${min}–${max}, когда лимита провайдера нет.`, },
     claudeContextLimit: { label: "Лимит контекста Claude Code", description: "0 — там, где Claude Code сжимает контекст сам." },
     codexContextLimit: { label: "Лимит контекста Codex", description: "0 — лимит выше. Лучше всего — ваш model_auto_compact_token_limit." },
-    autoCompactEnabled: { label: "Авто-компакт", description: "Сжимать простаивающий тред при достижении порога." },
-    autoCompactThresholdPercent: { label: "Авто-компакт при, %", description: (min, max) => `${min}–${max}. Не выше точки, где провайдер сжимает контекст сам.`, },
-    autoCompactTiming: { label: "Когда сжимать",
-      description: "Сразу: как только тред затих. До конца кэша: за минуты до конца кэша промпта Claude Code, после него — пропуск; вернулись раньше — всё на месте. Codex: сразу.",
-      options: { idle: "Сразу", cache: "До конца кэша" },
+    autoCompact: { label: "Авто-компакт",
+      description: "Сжимать простаивающий тред у порога. До конца кэша: за минуты до конца кэша промпта Claude Code, после него — пропуск. Codex: сразу.",
+      options: { off: "Выкл.", idle: "Сразу", cache: "До конца кэша" },
     },
+    autoCompactThresholdPercent: { label: "Авто-компакт при, %", description: (min, max) => `${min}–${max}. Не выше точки, где провайдер сжимает контекст сам.`, },
     summaryClearEnabled: { label: "Пересказ и очистка", description: "Для агентов, которые не умеют сжимать: пересказ, очистка, пересказ отправляется обратно. История остаётся.", },
     contextSection: "Контекст и авто-компакт",
     statusSection: { label: "Состояние", description: "Опрос лимитов, провайдеры и последние сжатия." },
     homeTokens: "Токены",
-    showHomeTokens: { label: "Токены на главной", description: "Виджет «Токены» под полем нового треда." },
-    showThreadCost: { label: "Стоимость треда в шапке", description: "Во сколько обошёлся бы открытый тред по ценам API, на широком экране. Нужна «Стоимость по ценам API»." },
-    apiPrices: { label: "Стоимость по ценам API", description: "Оценка стоимости тредов по публичной таблице цен LiteLLM, раз в сутки с GitHub. Выключено: ни загрузки, ни стоимости." },
-    subscriptionPrices: { label: "Цены подписок", description: "Долларов в месяц по провайдерам, например claude-code=200, codex=20. Не указан — публичная цена тарифа, если известна. Id: bb usage-forecast status." },
     previewSection: { label: "Как это выглядит", description: "Шапка, значок в сайдбаре, полоса, плавающий виджет и карточка лимитов вживую." },
     footerItem: ru.indicatorLabel,
   },

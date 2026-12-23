@@ -126,6 +126,12 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.88: 19 settings instead of 28, in bb's own form: eleven merged into
+  five, «Sidebar icon» and «Push for pool accounts» removed, the card style
+  left to the card's switch. The owner agreed to what others lose by it: one
+  ring, pushes for every pool account (or for none of them alone), «won't last»
+  and «is back» apart, any interval but 1, 3 and 10 minutes. Not taken: a
+  settings form drawn by the plugin itself.
 - 0.4.87: the header's look «Icon and 5H» (`icon`), the owner's request: only
   the model's icon and the 5-hour percent, large, on a phone too (80 px there
   against 52 for the dot, so the thread's title keeps about two letters). The

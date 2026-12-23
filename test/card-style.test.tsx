@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The limits card's style switch: the card switches at the press, before the
-// save answers; a press on the shown style does nothing; a failed save brings the setting's style back with a note;
+// save answers; a press on the shown style does nothing; a failed save brings the stored style back with a note;
 // saves run one at a time and a press that comes back to the running save's
 // style sends nothing more.
 
@@ -31,9 +31,10 @@ const shown = () => document.querySelector("[data-testid=limits-card] ul[data-st
 const option = (style: Style) => screen.getByTestId(`card-style-${style}`);
 const pressed = (style: Style) => option(style).getAttribute("aria-pressed");
 
-async function open(b: ReturnType<typeof backend>, settings: Record<string, string> = { cardStyle: "rows" }) {
-  render(SidebarCard, props, b, { settings });
-  await waitFor(() => expect(shown()).toBe(settings.cardStyle));
+async function open(b: ReturnType<typeof backend>, style: Style = "rows") {
+  b.snapshot = { ...b.snapshot, cardStyle: style };
+  render(SidebarCard, props, b);
+  await waitFor(() => expect(shown()).toBe(style));
 }
 
 describe("limits card style switch", () => {
@@ -57,10 +58,10 @@ describe("limits card style switch", () => {
     expect(screen.queryByText(/Could not save the card style/)).toBeNull();
   });
 
-  it("a failed save brings the setting's style back and says so", async () => {
+  it("a failed save brings the stored style back and says so", async () => {
     const saves = deferredSaves();
     const b = backend({ snapshot: snapshot([provider("codex", [win("Weekly limit", 40)])]), setCardStyle: saves.save });
-    await open(b, { cardStyle: "big" });
+    await open(b, "big");
     fireEvent.click(option("rows"));
     expect(shown()).toBe("rows");
     await waitFor(() => expect(saves.pending).toHaveLength(1));
