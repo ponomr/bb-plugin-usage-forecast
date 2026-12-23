@@ -4,7 +4,7 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
-## 0.4.85 — 2026-12-23
+## 0.4.86 — 2026-12-23
 
 ### Changed
 
@@ -14,6 +14,15 @@ listed here.
   pointed day's figures stand beside the grid, a line each, so the section
   keeps its height. As history grows, the last weeks that fit are shown: 29 in
   a card on a computer, 12 on a 440 px phone (they were 52 and 29).
+
+## 0.4.85 — 2026-12-23
+
+### Fixed
+
+- The «Header» setting's two looks with bars are called «Bars, two rows» and
+  «Bars, one line». The names of 0.4.84 were cut in the settings list to the
+  same «Numbers and bars, …», so the chosen one could not be told. The stored
+  values do not change.
 
 ## 0.4.84 — 2026-12-23
 

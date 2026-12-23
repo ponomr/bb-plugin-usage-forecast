@@ -6,7 +6,7 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Installed
 
-- 0.4.83 is installed on the owner's server host from the git source `^0.4.0`
+- 0.4.84 is installed on the owner's server host from the git source `^0.4.0`
   (checked 2026-12-23 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-19): auto-compact off globally (`autoCompactTiming`
   idle), `summaryClearEnabled` on, `codexContextLimitTokens = 250000`, limit
@@ -126,7 +126,7 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
-- 0.4.85: the daily grid starts with the first week with data, at a fixed cell
+- 0.4.86: the daily grid starts with the first week with data, at a fixed cell
   size, with the day's figures beside it. The year it was drawn for was mostly
   empty, and the figures above it took three lines on a phone. Not taken: half
   a year across the whole card, more than half of it still empty.
