@@ -219,14 +219,17 @@ export const en = {
   tokenPeriodLabel: "Period",
   /** The word under the big number: "tokens". */
   tokensWord: "tokens",
-  /** "2.83B in · 19.7M out" when output is counted for the whole period. */
-  tokensInOut: (input: string, output: string) => `${input} in · ${output} out`,
+  /** "2.83B in" and "19.7M out" when output is counted for the whole period. */
+  tokensIn: (input: string) => `${input} in`,
+  tokensOut: (output: string) => `${output} out`,
   tokensCached: (cached: string) => `${cached} cached`,
   /** Why in and out are missing: they are counted from this date. */
   tokensOutFrom: (date: string) => `In and out are counted from ${date}.`,
   /** "since 12 Nov": the earliest data. */
   tokensSince: (date: string) => `since ${date}`,
   tokensDaily: "Daily",
+  /** The ends of the heatmap's scale of brightness. */
+  tokensScale: { less: "less", more: "more" },
   /** A heatmap day without tokens: "14 Dec · no tokens". */
   tokensDayEmpty: "no tokens",
   tokensNoDayData: "no data",
@@ -530,11 +533,13 @@ export const ru: Strings = {
   tokenPeriod: { all: "Всё время", d30: "30 дн", d7: "7 дн", today: "Сегодня" },
   tokenPeriodLabel: "Период",
   tokensWord: "токенов",
-  tokensInOut: (input, output) => `вход ${input} · выход ${output}`,
+  tokensIn: (input) => `вход ${input}`,
+  tokensOut: (output) => `выход ${output}`,
   tokensCached: (cached) => `из кэша ${cached}`,
   tokensOutFrom: (date) => `Вход и выход считаются с ${date}.`,
   tokensSince: (date) => `с ${date}`,
   tokensDaily: "По дням",
+  tokensScale: { less: "меньше", more: "больше" },
   tokensDayEmpty: "нет токенов",
   tokensNoDayData: "нет данных",
   tokensColumns: { agent: "Агент", cache: "Кэш", plan: "План" },

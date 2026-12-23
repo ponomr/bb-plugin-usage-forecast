@@ -126,6 +126,10 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.85: the daily grid starts with the first week with data, at a fixed cell
+  size, with the day's figures beside it. The year it was drawn for was mostly
+  empty, and the figures above it took three lines on a phone. Not taken: half
+  a year across the whole card, more than half of it still empty.
 - 0.4.84: the header's bars come in two looks, chosen in the «Header» setting:
   the two rows of 0.4.79 (`bars`) and one line (`line`). The owner picked the
   line from the released looks of 0.4.76, 0.4.77 and 0.4.78 and the «one line»

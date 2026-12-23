@@ -14,8 +14,10 @@ export const TOKEN_PERIODS = ["all", "d30", "d7", "today"] as const;
 export type TokenPeriod = (typeof TOKEN_PERIODS)[number];
 export const DEFAULT_TOKEN_PERIOD: TokenPeriod = "d30";
 
-/** The weeks the RPC asks for, a year; a narrow card shows the last ones that fit. */
+/** The weeks the RPC asks for, a year; the heatmap shows those with data, as many of the last ones as fit. */
 export const HEAT_WEEKS = 52;
+/** The heatmap's fewest columns: a new install's one or two weeks would not read as a grid. */
+const MIN_HEAT_WEEKS = 4;
 /** Days in each period other than `all`. */
 const PERIOD_DAYS: Record<Exclude<TokenPeriod, "all">, number> = { today: 1, d7: 7, d30: 30 };
 
@@ -188,6 +190,29 @@ function heatCells(data: TokenDays, providers: readonly ProviderDays[], bounds: 
       usd: from(costSince) && usd > 0 ? usd : null,
     };
   });
+}
+
+/** The cells to show: from the Monday of the first week with data, or the last `fit` weeks when fewer fit. The cells start on a Monday. */
+export function heatShown(cells: readonly HeatCell[], fit: number): readonly HeatCell[] {
+  const weeks = Math.ceil(cells.length / 7);
+  const first = cells.findIndex((c) => !c.noData);
+  const withData = first < 0 ? 0 : weeks - Math.floor(first / 7);
+  return cells.slice(7 * Math.max(0, weeks - Math.max(MIN_HEAT_WEEKS, Math.min(withData, fit))));
+}
+
+/**
+ * The months over the shown cells: the column each begins in (the week that
+ * holds its 1st) and a day of it. The first one is left out when the next
+ * begins a column later, as their names would run together.
+ */
+export function heatMonths(shown: readonly HeatCell[]): { week: number; day: number }[] {
+  const months: { week: number; day: number }[] = [];
+  for (let week = 0; 7 * week < shown.length; week++) {
+    const day = shown[Math.min(7 * week + 6, shown.length - 1)]!.start;
+    const last = months.at(-1);
+    if (last === undefined || new Date(last.day).getMonth() !== new Date(day).getMonth()) months.push({ week, day });
+  }
+  return months[1]?.week === 1 ? months.slice(1) : months;
 }
 
 /** The period's estimated cost at API prices; null when the server sends none (`apiPrices` off). */

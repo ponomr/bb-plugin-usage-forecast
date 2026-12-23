@@ -483,11 +483,12 @@ describe("home Tokens widget, heatmap", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it.each([
-    // A phone: fewer weeks, so a cell stays readable; a wide card: the whole year, no more.
-    [326, 25],
-    [694, 52],
+    // Phones, a card on a computer, and one wide enough for the whole year.
+    [294, 8],
+    [374, 12],
+    [694, 29],
     [1200, 52],
-  ])("at %i px %i weeks share the whole width", async (width, weeks) => {
+  ])("at %i px %i weeks fit beside the day's figures", async (width, weeks) => {
     widthOf(width);
     render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input) }));
     await screen.findByTestId("heatmap");
@@ -519,11 +520,23 @@ describe("home Tokens widget, heatmap", () => {
     const costs = (input: TokenDaysInput) => [{ providerId: "codex", sums: input.bounds.slice(1).map(() => 12.5), before: 0 }];
     render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: 0 }) }));
     await screen.findByTestId("heatmap");
-    const label = () => screen.getByTestId("heat-label").textContent!.replaceAll("\u00a0", " ");
-    expect(label()).toMatch(/ · 3M · 2.98M in · 25k out · ≈ \$13 · Claude Code 67%$/);
+    const lines = () => Array.from(screen.getByTestId("heat-label").children).map((e) => e.textContent).slice(1);
+    expect(lines()).toEqual(["3M", "≈ $13", "2.98M in", "25k out", "Claude Code 67%"]);
+    expect(map().getAttribute("aria-label")).toMatch(/^Daily: .+ · 3M · ≈ \$13 · 2\.98M in · 25k out · Claude Code 67%$/);
     expect(screen.getByTestId("heat-label").getAttribute("title")).toContain("not a bill");
     fireEvent.pointerMove(map().children[map().children.length - 2]!);
-    expect(label()).toMatch(/ · no tokens$/);
+    expect(lines()).toEqual(["no tokens"]);
+  });
+
+  it("starts with the first week with data, names the months in the UI language and has a scale", async () => {
+    const since = (input: TokenDaysInput) => input.bounds.at(-1)! - 60 * DAY_MS;
+    render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input, { since: since(input) }) }), { settings: { language: "ru" } });
+    await screen.findByTestId("heatmap");
+    expect([9, 10]).toContain(Number(map().dataset.weeks));
+    const months = Array.from(screen.getByTestId("heat-months").children).map((e) => e.textContent!);
+    expect(months.length).toBeGreaterThanOrEqual(2);
+    for (const m of months) expect(m).toMatch(/^[а-я]{3}$/);
+    expect(screen.getByTestId("heat-scale").textContent).toBe("меньшебольше");
   });
 
   /** React hears a leave as `pointerout`; jsdom has no PointerEvent, so the type is set by hand. */
