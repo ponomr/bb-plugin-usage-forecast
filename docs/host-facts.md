@@ -288,9 +288,11 @@ the web app, bb 0.50.1):
 - The plugin's CSS is scoped to `[data-bb-plugin=usage-forecast]`, so an
   element created outside a slot (the header host, the popover portaled to
   `body`) needs `data-bb-plugin="usage-forecast"` and `data-bb-plugin-root`.
-- The SDK has no navigation and no current-thread hook. The thread comes
-  from the path (`/threads/<id>`, also under `/projects/<p>/threads/<id>`);
-  the plugin's settings page is `/settings/plugins/<pluginId>`, reached by
+- `useBbContext().threadId` is the open thread, also in an app overlay, and
+  null on the home page; `useBbNavigate()` has `toThread` and `toProject`
+  (SDK 0.6.132, checked 2026-12-23 on bb 0.52.0). `toProject` ends on the home
+  page with the project picked in the composer. There is no call for the
+  plugin's settings page: it is `/settings/plugins/<pluginId>`, reached by
   `history.pushState` plus a `popstate` event, which the router followed.
 - At 390 px the header row leaves the plugin about 100 px next to Downshift:
   one line «5H 4h 41m 97%  W 61%» (173 px) pushed bb's own buttons out, so

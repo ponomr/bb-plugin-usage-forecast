@@ -4,6 +4,25 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.92 — 2026-12-23
+
+### Changed
+
+- Less code for the same widgets, about 340 lines fewer. The open thread, the
+  links to threads and projects and the card's style switch use bb's own
+  calls instead of the plugin's stand-ins.
+- The note after a failed save of the card style stays until the next press or
+  until the card closes; it went after 8 seconds before.
+- An error text from Codex about reset credits can be up to 500 characters
+  long, as every other error text; it was cut at 200.
+
+### Removed
+
+- One-time repairs of data from old versions: windows that ended early (stored
+  before 0.4.23), costs missed before 0.4.67, unread samples from before
+  0.4.16 and the folded state of the token view from before 0.4.62. Who
+  updates from such a version straight to this one keeps that data as it is.
+
 ## 0.4.91 — 2026-12-23
 
 ### Changed
