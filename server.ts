@@ -15,10 +15,6 @@ import {
   PROVIDER_LIMIT_AUTO,
   PROVIDER_LIMIT_SETTINGS,
   providerLimitSchema,
-  pollIntervalSchema,
-  POLL_DEFAULT_MINUTES,
-  POLL_MAX_MINUTES,
-  POLL_MIN_MINUTES,
   thresholdSchema,
   threadTag,
   TOKENS_TAG,
@@ -32,11 +28,12 @@ import { CodexResets, codexHosts, HOST_CALL_TIMEOUT_MS } from "./src/server/code
 import { codexHostContract } from "./src/shared/codex-resets";
 import { createCli } from "./src/server/cli";
 import { LimitNotifier } from "./src/server/limit-notifier";
-import { Poller, pollMinutes, TICK_CRON } from "./src/server/poller";
+import { AUTO_POLL_MINUTES, IDLE_POLL_MINUTES, Poller, pollMinutes, TICK_CRON } from "./src/server/poller";
 import { ACCOUNT_POOL_PLUGIN_ID, PoolPoller } from "./src/server/pool";
 import { ExtraSources } from "./src/server/extra-sources";
-import { ACCOUNT_POOL, CARD_STYLE, COMPACT_TIMING, FLOAT_STYLE, HEADER_SHOW, LANGUAGE, NOTIFY_POOL, PERCENT_MODE, resolveLang, SIDEBAR_SHOW } from "./src/shared/setting-enums";
+import { ACCOUNT_POOL, API_COST, AUTO_COMPACT, FLOAT_WIDGET, HEADER_SHOW, LANGUAGE, LIMIT_PUSHES, PERCENT_MODE, POLL_EVERY, resolveLang } from "./src/shared/setting-enums";
 import { createService, hideProvider, setCardStyle } from "./src/server/rpc";
+import { moveSettings } from "./src/server/settings-move";
 import { Storage } from "./src/server/storage";
 import { TokenCounter } from "./src/server/token-counter";
 import { parseSettings, type ThreadsSdk } from "./src/server/threads";
@@ -100,41 +97,32 @@ export default async function plugin(bb: BbPluginApi) {
       experimental_optionLabels: f.headerShow.options,
       default: HEADER_SHOW.default,
     },
-    sidebarShow: {
-      type: "select",
-      label: f.sidebarShow.label,
-      description: f.sidebarShow.description,
-      options: [...SIDEBAR_SHOW.values],
-      experimental_optionLabels: f.sidebarShow.options,
-      default: SIDEBAR_SHOW.default,
-    },
     showBand: { type: "boolean", label: f.showBand.label, description: f.showBand.description, default: true },
-    showFloat: { type: "boolean", label: f.showFloat.label, description: f.showFloat.description, default: false },
+    floatWidget: {
+      type: "select",
+      label: f.floatWidget.label,
+      description: f.floatWidget.description,
+      options: [...FLOAT_WIDGET.values],
+      experimental_optionLabels: f.floatWidget.options,
+      default: FLOAT_WIDGET.default,
+    },
     showHomeTokens: { type: "boolean", label: f.showHomeTokens.label, description: f.showHomeTokens.description, default: true },
-    showThreadCost: { type: "boolean", label: f.showThreadCost.label, description: f.showThreadCost.description, default: true },
-    apiPrices: { type: "boolean", label: f.apiPrices.label, description: f.apiPrices.description, default: true },
+    apiCost: {
+      type: "select",
+      label: f.apiCost.label,
+      description: f.apiCost.description,
+      options: [...API_COST.values],
+      experimental_optionLabels: f.apiCost.options,
+      default: API_COST.default,
+    },
     subscriptionPrices: { type: "string", label: f.subscriptionPrices.label, description: f.subscriptionPrices.description, default: "" },
-    floatStyle: {
+    limitPushes: {
       type: "select",
-      label: f.floatStyle.label,
-      description: f.floatStyle.description,
-      options: [...FLOAT_STYLE.values],
-      experimental_optionLabels: f.floatStyle.options,
-      default: FLOAT_STYLE.default,
-    },
-    cardStyle: {
-      type: "select",
-      label: f.cardStyle.label,
-      description: f.cardStyle.description,
-      options: [...CARD_STYLE.values],
-      experimental_optionLabels: f.cardStyle.options,
-      default: CARD_STYLE.default,
-    },
-    limitNotifyEnabled: {
-      type: "boolean",
-      label: f.limitNotifyEnabled.label,
-      description: f.limitNotifyEnabled.description,
-      default: true,
+      label: f.limitPushes.label,
+      description: f.limitPushes.description,
+      options: [...LIMIT_PUSHES.values],
+      experimental_optionLabels: f.limitPushes.options,
+      default: LIMIT_PUSHES.default,
     },
     limitNotifyPercent: {
       type: "number",
@@ -143,16 +131,14 @@ export default async function plugin(bb: BbPluginApi) {
       default: LIMIT_NOTIFY_DEFAULT_PERCENT,
       experimental_schema: limitNotifySchema,
     },
-    limitNotifyPace: { type: "boolean", label: f.limitNotifyPace.label, description: f.limitNotifyPace.description, default: true },
-    limitNotifyReset: { type: "boolean", label: f.limitNotifyReset.label, description: f.limitNotifyReset.description, default: true },
-    pollIntervalMinutes: {
-      type: "number",
-      label: f.pollIntervalMinutes.label,
-      description: f.pollIntervalMinutes.description(POLL_MIN_MINUTES, POLL_MAX_MINUTES),
-      default: POLL_DEFAULT_MINUTES,
-      experimental_schema: pollIntervalSchema,
+    pollEvery: {
+      type: "select",
+      label: f.pollEvery.label,
+      description: f.pollEvery.description(AUTO_POLL_MINUTES, IDLE_POLL_MINUTES),
+      options: [...POLL_EVERY.values],
+      experimental_optionLabels: f.pollEvery.options,
+      default: POLL_EVERY.default,
     },
-    pollSlowWhenIdle: { type: "boolean", label: f.pollSlowWhenIdle.label, description: f.pollSlowWhenIdle.description, default: true },
     hiddenProviders: { type: "string", label: f.hiddenProviders.label, description: f.hiddenProviders.description, default: "" },
     accountPool: {
       type: "select",
@@ -161,14 +147,6 @@ export default async function plugin(bb: BbPluginApi) {
       options: [...ACCOUNT_POOL.values],
       experimental_optionLabels: f.accountPool.options,
       default: ACCOUNT_POOL.default,
-    },
-    limitNotifyPool: {
-      type: "select",
-      label: f.limitNotifyPool.label,
-      description: f.limitNotifyPool.description,
-      options: [...NOTIFY_POOL.values],
-      experimental_optionLabels: f.limitNotifyPool.options,
-      default: NOTIFY_POOL.default,
     },
     contextLimitTokens: {
       type: "number",
@@ -191,7 +169,14 @@ export default async function plugin(bb: BbPluginApi) {
       default: PROVIDER_LIMIT_AUTO,
       experimental_schema: providerLimitSchema,
     },
-    autoCompactEnabled: { type: "boolean", label: f.autoCompactEnabled.label, description: f.autoCompactEnabled.description, default: false },
+    autoCompact: {
+      type: "select",
+      label: f.autoCompact.label,
+      description: f.autoCompact.description,
+      options: [...AUTO_COMPACT.values],
+      experimental_optionLabels: f.autoCompact.options,
+      default: AUTO_COMPACT.default,
+    },
     autoCompactThresholdPercent: {
       type: "number",
       label: f.autoCompactThresholdPercent.label,
@@ -199,20 +184,19 @@ export default async function plugin(bb: BbPluginApi) {
       default: THRESHOLD_DEFAULT_PERCENT,
       experimental_schema: thresholdSchema,
     },
-    autoCompactTiming: {
-      type: "select",
-      label: f.autoCompactTiming.label,
-      description: f.autoCompactTiming.description,
-      options: [...COMPACT_TIMING.values],
-      experimental_optionLabels: f.autoCompactTiming.options,
-      default: COMPACT_TIMING.default,
-    },
     summaryClearEnabled: {
       type: "boolean",
       label: f.summaryClearEnabled.label,
       description: f.summaryClearEnabled.description,
       default: false,
     },
+  });
+  // First of all: everything below reads the settings.
+  const formStale = await moveSettings({
+    define: (old) => bb.settings.define(old),
+    write: (values) => settingsHandle.experimental_set(values),
+    storage,
+    log: bb.log,
   });
   const clientLang = async () => (await storage.clientLanguage())?.lang ?? null;
   const settings = async () => parseSettings(await settingsHandle.get(), await clientLang());
@@ -226,7 +210,7 @@ export default async function plugin(bb: BbPluginApi) {
     store: (lang) => storage.setFormLanguage(lang),
     reload: () => bb.sdk.plugins.reload({ pluginId: bb.pluginId }),
     log: bb.log,
-  });
+  }, formStale);
   /** The form's language for these settings values: `auto` follows the client's language. */
   const formLangOf = async (values: Record<string, unknown>) =>
     resolveLang(LANGUAGE.parse(values.language), await clientLang());
@@ -276,10 +260,7 @@ export default async function plugin(bb: BbPluginApi) {
 
   // bb's last thread activity: a turn starting or ending. Idle long enough, polls slow down.
   let lastActivityAt = Date.now();
-  const intervalMinutes = async () => {
-    const s = await settings();
-    return pollMinutes(s.pollIntervalMinutes, s.pollSlowWhenIdle, lastActivityAt, Date.now());
-  };
+  const intervalMinutes = async () => pollMinutes((await settings()).pollEvery, lastActivityAt, Date.now());
   // Providers that other plugins publish over `provider-usage.v1` (Kimi, Gemini…), added to each host's answer.
   const extraSources = new ExtraSources({
     discover: (method) => bb.sdk.plugins.experimental_discoverRpc({ method }),
@@ -326,13 +307,13 @@ export default async function plugin(bb: BbPluginApi) {
   const compactor = new AutoCompactor({ threads, storage, settings, invalidate: invalidateThread, log: bb.log });
   bb.onDispose(() => compactor.dispose());
 
-  // API prices for the cost estimate: LiteLLM's table, downloaded at most daily while `apiPrices` is on.
+  // API prices for the cost estimate: LiteLLM's table, downloaded at most daily unless `apiCost` is off.
   const prices = new Prices({ download: downloadText, storage, log: bb.log });
   const counter = new TokenCounter({
     threads,
     projects: { list: (args) => bb.sdk.projects.list(args) },
     storage,
-    costs: { enabled: async () => (await settings()).apiPrices, priceOf: (model) => prices.priceOf(model) },
+    costs: { enabled: async () => (await settings()).apiCost !== "off", priceOf: (model) => prices.priceOf(model) },
     invalidate: () => bb.rpc.experimental_invalidate([TOKENS_TAG]),
     log: bb.log,
   });
@@ -422,7 +403,7 @@ export default async function plugin(bb: BbPluginApi) {
     setThreadOverride: ({ threadId, override }) => service.setThreadOverride(threadId, override),
     hideProvider: (input) =>
       hideProvider({ read: () => settingsHandle.get(), write: (values) => settingsHandle.experimental_set(values) }, input),
-    setCardStyle: (input) => setCardStyle((values) => settingsHandle.experimental_set(values), input),
+    setCardStyle: (input) => setCardStyle(storage, invalidateLimits, input),
     setClientLanguage: async ({ lang }) => {
       const now = Date.now();
       if (takesClientLanguage(await storage.clientLanguage(), lang, now)) await storage.setClientLanguage({ lang, at: now });
@@ -447,7 +428,7 @@ export default async function plugin(bb: BbPluginApi) {
   // Samples written before 0.4.16 were never read; free their storage.
   void storage.dropSamples().catch(() => {});
   // The first load after an upgrade, or a change made while the plugin was
-  // off: the form was defined in another language. Last, so the reload never
+  // off: the form was defined in another language or with the old settings. Last, so the reload never
   // starts while this load is still registering.
   void relabel(await formLangOf(await settingsHandle.get()));
 }

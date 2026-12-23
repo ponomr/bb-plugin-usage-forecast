@@ -79,7 +79,7 @@ describe("auto-compact on idle", () => {
   });
 
   it("follows the settings switch and the per-thread override", async () => {
-    const off = setup({ autoCompactEnabled: false });
+    const off = setup({ autoCompact: "off" });
     off.threads.thread(T, "codex", codexContext(0.9 * 258_400));
     await off.compactor.onIdle(T);
     expect(off.threads.compactCalls).toEqual([]);
@@ -270,7 +270,7 @@ describe("after-fill timing", () => {
 
 describe("manual compact", () => {
   it("compacts an idle thread regardless of the threshold and settings", async () => {
-    const t = setup({ autoCompactEnabled: false });
+    const t = setup({ autoCompact: "off" });
     // 20 % of the 117 000 point where Claude Code compacts on its own.
     t.threads.thread(T, "claude-code", claudeContext(23_400));
     const result = await t.compactor.manual(T);
@@ -326,7 +326,7 @@ describe("auto-compact before the prompt cache expires", () => {
   /** A Claude Code thread at 90 % of its 117 000 point whose last turn ended now with a one-hour cache. */
   const cacheSetup = () => {
     vi.useFakeTimers();
-    const t = setup({ autoCompactTiming: "cache" });
+    const t = setup({ autoCompact: "cache" });
     t.threads.thread(T, "claude-code", claudeContext(105_300));
     t.threads.tokenEvent(T, t.clock.value, TOTAL, HOUR);
     // The plan's timer and the clock move together.
@@ -378,7 +378,7 @@ describe("auto-compact before the prompt cache expires", () => {
   });
 
   it("compacts at once when the provider reports no cache lifetime (Codex)", async () => {
-    const t = setup({ autoCompactTiming: "cache" });
+    const t = setup({ autoCompact: "cache" });
     t.threads.thread(T, "codex", codexContext(0.9 * 258_400));
     t.threads.tokenEvent(T, t.clock.value, TOTAL);
     await t.compactor.onIdle(T);
@@ -387,7 +387,7 @@ describe("auto-compact before the prompt cache expires", () => {
   });
 
   it("compacts at once when the events cannot be read", async () => {
-    const t = setup({ autoCompactTiming: "cache" });
+    const t = setup({ autoCompact: "cache" });
     t.threads.thread(T, "claude-code", claudeContext(105_300));
     t.threads.eventErrors.add(T);
     await t.compactor.onIdle(T);
@@ -395,7 +395,7 @@ describe("auto-compact before the prompt cache expires", () => {
   });
 
   it("skips an idle that comes after the cache already expired", async () => {
-    const t = setup({ autoCompactTiming: "cache" });
+    const t = setup({ autoCompact: "cache" });
     t.threads.thread(T, "claude-code", claudeContext(105_300));
     t.threads.tokenEvent(T, t.clock.value - 2 * HOUR, TOTAL, HOUR);
     await t.compactor.onIdle(T);

@@ -28,12 +28,12 @@ function setup(answer: () => unknown | Promise<unknown>, interval = 2) {
 }
 
 describe("pollMinutes", () => {
-  it("slows to 10 minutes after 30 idle ones, keeps a longer interval, and not at all with the setting off (UF-29)", () => {
+  it("auto polls every 3 minutes and every 10 after 30 idle ones; a fixed interval stays (UF-29)", () => {
     const at = 1_000_000_000;
-    expect(pollMinutes(2, true, at, at + IDLE_AFTER_MS - 1)).toBe(2);
-    expect(pollMinutes(2, true, at, at + IDLE_AFTER_MS)).toBe(10);
-    expect(pollMinutes(10, true, at, at + IDLE_AFTER_MS)).toBe(10);
-    expect(pollMinutes(2, false, at, at + 10 * IDLE_AFTER_MS)).toBe(2);
+    expect(pollMinutes("auto", at, at + IDLE_AFTER_MS - 1)).toBe(3);
+    expect(pollMinutes("auto", at, at + IDLE_AFTER_MS)).toBe(10);
+    expect(pollMinutes("1", at, at + 10 * IDLE_AFTER_MS)).toBe(1);
+    expect(pollMinutes("10", at, at)).toBe(10);
   });
 });
 

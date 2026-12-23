@@ -38,10 +38,10 @@ describe("settings section", () => {
       recentCompactions: [entry(1)],
     });
     const b = backend({ snapshot: s });
-    render(Section, {}, b, { settings: { autoCompactEnabled: true, autoCompactThresholdPercent: 70, pollIntervalMinutes: 5, contextLimitTokens: 120_000, codexContextLimitTokens: 250_000 } });
+    render(Section, {}, b, { settings: { autoCompact: "idle", autoCompactThresholdPercent: 70, pollEvery: "3", contextLimitTokens: 120_000, codexContextLimitTokens: 250_000 } });
     const root = await screen.findByTestId("usage-settings");
     await waitFor(() => expect(root.textContent).toContain("Last poll: just now"));
-    expect(root.textContent).toContain("Context limit: Claude Code auto, Codex 250k, otherwise 120k tokens. Auto compact: on, threshold 70% of the limit. Limits polled every 5 min.");
+    expect(root.textContent).toContain("Context limit: Claude Code auto, Codex 250k, otherwise 120k tokens. Auto compact: on, threshold 70% of the limit. Limits polled every 3 min.");
     expect(root.textContent).toContain("Poll error: codex: boom");
     expect(root.textContent).toContain("Claude Code: ok");
     expect(root.textContent).toContain("acp-cursor: not installed");
@@ -55,14 +55,14 @@ describe("settings section", () => {
   it("shows auto compact off by default", async () => {
     render(Section, {}, backend({ snapshot: snapshot([], { polledAt: null }) }), { settings: {} });
     const root = await screen.findByTestId("usage-settings");
-    expect(root.textContent).toContain("Auto compact: off. Limits polled every 2 min.");
+    expect(root.textContent).toContain("Auto compact: off. Limits polled automatically.");
     await waitFor(() => expect(root.textContent).toContain("Limits not polled yet"));
   });
 
   it("speaks Russian when the setting says so", async () => {
     render(Section, {}, backend(), { settings: { language: "ru" } });
     const root = await screen.findByTestId("usage-settings");
-    expect(root.textContent).toContain("Авто-компакт: выкл. Опрос лимитов каждые 2 мин.");
+    expect(root.textContent).toContain("Авто-компакт: выкл. Опрос лимитов: авто.");
     await waitFor(() => expect(root.textContent).toContain("Последний опрос: только что"));
     expect(screen.getByRole("button", { name: "Обновить сейчас" })).toBeTruthy();
   });
@@ -137,7 +137,7 @@ describe("preview section", () => {
     Array.from(root.querySelectorAll<HTMLElement>("[data-part]")).map((p) => p.firstElementChild!.textContent);
 
   it("draws every display part live, marking the ones turned off", async () => {
-    render(Preview, {}, backend({ snapshot: limits() }), { settings: { showBand: false, showFloat: false, headerShow: "off" } });
+    render(Preview, {}, backend({ snapshot: limits() }), { settings: { showBand: false, floatWidget: "off", headerShow: "off" } });
     const root = await screen.findByTestId("usage-preview");
     await waitFor(() => expect(root.querySelector("[data-testid=header-limits]")).toBeTruthy());
     expect(parts(root)).toEqual(["Header · off", "Sidebar icon", "Band above the composer · off", "Floating widget · off", "Limits card"]);
@@ -156,7 +156,7 @@ describe("preview section", () => {
   });
 
   it("follows the chosen styles", async () => {
-    render(Preview, {}, backend({ snapshot: limits() }), { settings: { headerShow: "bars", floatStyle: "lines", showFloat: true } });
+    render(Preview, {}, backend({ snapshot: limits() }), { settings: { headerShow: "bars", floatWidget: "lines" } });
     const root = await screen.findByTestId("usage-preview");
     await waitFor(() => expect(root.querySelector("[data-testid=header-limits]")?.getAttribute("data-style")).toBe("bars"));
     expect(root.querySelector("[data-testid=float-preview]")!.getAttribute("data-style")).toBe("lines");

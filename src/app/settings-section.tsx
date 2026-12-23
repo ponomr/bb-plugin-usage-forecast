@@ -6,12 +6,12 @@ import { useState } from "react";
 import { useRpc, useSettings } from "@get-bb/plugin-sdk/app";
 import {
   CONTEXT_LIMIT_DEFAULT_TOKENS,
-  POLL_DEFAULT_MINUTES,
   PROVIDER_LIMIT_SETTINGS,
   THRESHOLD_DEFAULT_PERCENT,
   type CompactLogEntry,
   type UsageForecastContract,
 } from "../shared/contract";
+import { AUTO_COMPACT, POLL_EVERY } from "../shared/setting-enums";
 import { compactEntryText, formatAgo, providerName, shortTokens, statusText } from "./format";
 import { errorText, useNow, useSnapshot, useStrings } from "./hooks";
 import { providersOfHosts } from "./model";
@@ -54,9 +54,9 @@ export function SettingsSection() {
   const [refreshError, setRefreshError] = useState<string | null>(null);
 
   const values = settings.values ?? {};
-  const enabled = values.autoCompactEnabled === true;
+  const enabled = AUTO_COMPACT.parse(values.autoCompact) !== "off";
   const threshold = Number(values.autoCompactThresholdPercent ?? THRESHOLD_DEFAULT_PERCENT);
-  const interval = Number(values.pollIntervalMinutes ?? POLL_DEFAULT_MINUTES);
+  const every = POLL_EVERY.parse(values.pollEvery);
   const limit = Number(values.contextLimitTokens ?? CONTEXT_LIMIT_DEFAULT_TOKENS);
   /** A per-provider limit in short form, or null for auto (0 or unset). */
   const providerLimit = (key: string) => {
@@ -82,7 +82,7 @@ export function SettingsSection() {
         <div>{s.settingsSummary(
             enabled,
             threshold,
-            interval,
+            every === "auto" ? null : Number(every),
             shortTokens(limit),
             providerLimit(PROVIDER_LIMIT_SETTINGS["claude-code"]),
             providerLimit(PROVIDER_LIMIT_SETTINGS.codex),

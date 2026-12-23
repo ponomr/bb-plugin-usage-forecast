@@ -1,5 +1,5 @@
 // When auto-compact runs once a thread at its threshold goes idle (the
-// `autoCompactTiming` setting, `COMPACT_TIMING` in `setting-enums.ts`).
+// `autoCompact` setting, `AUTO_COMPACT` in `setting-enums.ts`).
 //
 // `idle` compacts at once. `cache` waits until shortly before the provider's
 // prompt cache expires: a user who comes back within the cache lifetime keeps

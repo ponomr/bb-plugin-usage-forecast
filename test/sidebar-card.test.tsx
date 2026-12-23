@@ -67,13 +67,14 @@ describe("SidebarCard", () => {
     const b = () =>
       backend({
         snapshot: snapshot([], {
+          cardStyle: "big",
           hosts: [
             host("server", [provider("codex", [win("Current session", 30), win("Weekly limit", 40)])], { primary: true }),
             host("laptop", [provider("claude-code", [win("Current session", 70), win("Weekly limit", 0, { resetsAt: null })])]),
           ],
         }),
       });
-    render(SidebarCard, props, b(), { settings: { cardStyle: "big", percentMode: "left" } });
+    render(SidebarCard, props, b(), { settings: { percentMode: "left" } });
     await waitFor(() => expect(card().querySelector("[data-style=big]")).not.toBeNull());
     expect(screen.getAllByRole("tab")).toHaveLength(2);
     const claude = card().querySelector<HTMLElement>("[data-provider=claude-code] ul")!;
@@ -84,7 +85,7 @@ describe("SidebarCard", () => {
     fireEvent.click(screen.getByRole("tab", { name: "server" }));
     expect(Array.from(card().querySelectorAll("[data-provider=codex] [data-window]")).map((w) => w.textContent)).toEqual(["70%5H", "60%W"]);
     cleanup();
-    render(SidebarCard, props, b(), { settings: { cardStyle: "big", percentMode: "used" } });
+    render(SidebarCard, props, b(), { settings: { percentMode: "used" } });
     await waitFor(() => expect(card().querySelector("[data-style=big]")).not.toBeNull());
     expect(card().querySelector("[data-provider=claude-code] [data-window]")!.textContent).toBe("70%5H");
   });

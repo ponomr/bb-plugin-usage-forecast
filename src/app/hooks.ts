@@ -17,16 +17,17 @@ import { STRINGS, type Strings } from "./i18n";
 import { createStore } from "./store";
 import { threadIdOfPath } from "./header-model";
 import {
+  API_COST,
   browserLang,
   CARD_STYLE,
-  FLOAT_STYLE,
+  FLOAT_WIDGET,
   HEADER_SHOW,
   LANG,
   LANGUAGE,
   PERCENT_MODE,
   resolveLang,
   type CardStyle,
-  type FloatStyle,
+  type FloatWidget,
   type HeaderShow,
   type Lang,
 } from "../shared/setting-enums";
@@ -78,24 +79,18 @@ export function useHeaderShow(): HeaderShow {
   return HEADER_SHOW.parse(useSettings().values?.headerShow);
 }
 
-/** The `showFloat` setting; off until the settings load and unless it is switched on. */
-export function useFloatShown(): boolean {
-  return useSettings().values?.showFloat === true;
-}
-
-/** The `floatStyle` setting; big numbers until the settings load. */
-export function useFloatStyle(): FloatStyle {
-  return FLOAT_STYLE.parse(useSettings().values?.floatStyle);
+/** The `floatWidget` setting; off until the settings load. */
+export function useFloatWidget(): FloatWidget {
+  return FLOAT_WIDGET.parse(useSettings().values?.floatWidget);
 }
 
 // A press on the card's style switch redraws every limits card at once,
-// before the settings follow the save; bb's own settings form waits for the
-// server. The pressed style stays while its saves run and until the setting
-// leaves the value it had at the press (the save landed, or another window
-// changed it). A failed save brings the setting's style back with a note.
+// before the snapshot follows the save. The pressed style stays while its
+// saves run and until the stored style leaves the value it had at the press (the save landed, or another window
+// changed it). A failed save brings the stored style back with a note.
 // Saves run one at a time, so a slow first one cannot land after a later one.
 
-/** `from`: the setting at the press; `saving`: a save of this press is running or queued. */
+/** `from`: the stored style at the press; `saving`: a save of this press is running or queued. */
 type StylePress = { style: CardStyle; from: CardStyle; saving: boolean };
 
 const stylePress = createStore<StylePress | null>(
@@ -141,15 +136,18 @@ function sendCardStyle(send: (style: CardStyle) => Promise<unknown>, style: Card
   );
 }
 
-/** The `cardStyle` setting, or the style just pressed; rows until the settings load. */
+/** The card's stored style; rows until the snapshot loads. */
+const useStoredCardStyle = (): CardStyle => CARD_STYLE.parse(useSnapshot().data?.cardStyle);
+
+/** The stored card style, or the style just pressed. */
 export function useCardStyle(): CardStyle {
-  const setting = CARD_STYLE.parse(useSettings().values?.cardStyle);
+  const stored = useStoredCardStyle();
   const press = useSyncExternalStore(stylePress.subscribe, stylePress.get, stylePress.get);
-  const settled = press !== null && !press.saving && setting !== press.from;
+  const settled = press !== null && !press.saving && stored !== press.from;
   useEffect(() => {
     if (settled) stylePress.set(null);
   }, [settled]);
-  return press === null || settled ? setting : press.style;
+  return press === null || settled ? stored : press.style;
 }
 
 /** True for a while after the card's style failed to save. */
@@ -160,7 +158,7 @@ export function useCardStyleFailed(): boolean {
 /** The card's style switch: the shown style and a choice that applies at once; choosing the shown style does nothing. */
 export function useCardStyleChoice(): { style: CardStyle; choose: (next: CardStyle) => void } {
   const style = useCardStyle();
-  const setting = CARD_STYLE.parse(useSettings().values?.cardStyle);
+  const stored = useStoredCardStyle();
   const mutation = experimental_useRpcMutation({ contract: usageForecastContract, method: "setCardStyle" });
   const choose = useCallback(
     (next: CardStyle) => {
@@ -168,11 +166,11 @@ export function useCardStyleChoice(): { style: CardStyle; choose: (next: CardSty
       clearTimeout(styleErrorTimer);
       styleFailed.set(false);
       const press = stylePress.get();
-      stylePress.set({ style: next, from: press?.saving ? press.from : setting, saving: true });
+      stylePress.set({ style: next, from: press?.saving ? press.from : stored, saving: true });
       if (styleSending) styleQueued = next;
       else sendCardStyle((cardStyle) => mutation.mutate({ cardStyle }), next);
     },
-    [style, setting, mutation],
+    [style, stored, mutation],
   );
   return { style, choose };
 }
@@ -336,9 +334,9 @@ export function useSettingsLoaded(): boolean {
   return useSettings().values !== undefined;
 }
 
-/** The open thread's estimated cost at API prices; null without one, or with `showThreadCost` off. */
+/** The open thread's estimated cost at API prices; null without one, or unless `apiCost` is `header`. */
 export function useThreadCost(threadId: string | null): ThreadCost | null {
-  const shown = useSettings().values?.showThreadCost !== false;
+  const shown = API_COST.parse(useSettings().values?.apiCost) === "header";
   const thread = useTokens(threadId, shown && threadId !== null).data?.thread;
   return !shown || threadId === null || thread?.cost === undefined ? null : thread.cost;
 }

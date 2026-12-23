@@ -41,7 +41,7 @@ projects. The numbers and thread titles here are made up.
 
 ![The home page Tokens section with the daily heatmap, the per-agent table and the top spenders](screenshots/tokens.png)
 
-The settings in three groups, with «How it looks» below drawing every widget
+The settings in four groups, with «How it looks» below drawing every widget
 in the chosen styles.
 
 ![The Ultimate Usage Widgets settings with the How it looks section](screenshots/settings.png)

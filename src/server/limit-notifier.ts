@@ -1,10 +1,10 @@
 // Push notifications when a limit window nears its end. After every poll each
 // window of an `ok` provider is checked against the `limitNotifyPercent`
 // setting: crossing it sends one push, reaching 100 % sends a second one.
-// With `limitNotifyPace` a window whose held pace says it will not last
+// With `limitPushes: all` a window whose held pace says it will not last
 // (`short` or `critical`, see `src/shared/pace.ts`) gets an earlier push, at
 // most once per period and only when it runs out at least PACE_MARGIN_MS
-// before its reset. With `limitNotifyReset` a window that ran out gets one
+// before its reset, and a window that ran out gets one
 // more push when its new period starts (a reset or a redeemed credit), unless
 // the old reset is over RESET_PUSH_MAX_LATE_MS past (a host that was away).
 // A window is identified by (providerId, label) and its period by `resetsAt`;
@@ -30,9 +30,9 @@
 // (`checkPool`), each on its own: never grouped with one another or with a
 // host. Their keys start with `pool~<accountId>` and the push names the
 // provider and the account's number, as the limits card does, no e-mail or id.
-// `limitNotifyPool` chooses the accounts: the ones the pool gives new chats,
-// all, or none. The pool moves on from an account that runs out, so an account
-// a push was sent about is followed until that push is cleared.
+// Only the accounts the pool gives new chats are checked. The pool moves on
+// from an account that runs out, so an account a push was sent about is
+// followed until that push is cleared.
 // The host and the pool polls share one stored record, so checks run one at a time.
 
 import { accountGroups, hostName } from "../shared/accounts";
@@ -146,7 +146,7 @@ function paceRunOut(w: Window): number | null {
 function levelOf(w: Window, settings: PluginSettings): Level | null {
   if (w.usedPercent >= 100) return "reached";
   if (w.usedPercent >= settings.limitNotifyPercent) return "threshold";
-  if (settings.limitNotifyPace && paceRunOut(w) !== null) return "pace";
+  if (settings.limitPushes === "all" && paceRunOut(w) !== null) return "pace";
   return null;
 }
 
@@ -181,18 +181,17 @@ export class LimitNotifier {
    * Never throws.
    */
   checkPool(accounts: readonly NotifyAccount[], now: number): Promise<void> {
-    return this.run(now, (settings, s, sent) => {
+    return this.run(now, (_settings, s, sent) => {
       const listed = new Set(accounts.map((a) => poolScope(a.accountId)));
       for (const key of Object.keys(sent)) {
         if (key.startsWith(POOL_KEYS) && !listed.has(key.split("|", 1)[0]!)) delete sent[key];
       }
-      if (settings.limitNotifyPool === "off") return [];
       const targets: Target[] = [];
       for (const { accountId, number, count, picked, provider } of accounts) {
         // bb may answer from an old reading: its numbers are no news.
         if (provider === null || provider.measuredAt === null || now - provider.measuredAt > STALE_AFTER_MS) continue;
         const followed = picked || Object.keys(sent).some((key) => key.startsWith(poolKey(accountId, "")));
-        if (settings.limitNotifyPool === "picked" && !followed) continue;
+        if (!followed) continue;
         const name = providerName(s, provider.providerId);
         targets.push({
           provider,
@@ -210,7 +209,7 @@ export class LimitNotifier {
     this.last = this.last.then(async () => {
       try {
         const settings = await this.deps.settings();
-        if (!settings.limitNotifyEnabled) return;
+        if (settings.limitPushes === "off") return;
         const s = { ...STRINGS[settings.language], percentMode: settings.percentMode };
         const sent = await this.deps.storage.notified();
         const before = Object.keys(sent).length;
@@ -247,7 +246,7 @@ export class LimitNotifier {
       });
       if (ranOut && level !== "reached") {
         const what = `${provider.providerId} ${w.label} reset`;
-        if (!settings.limitNotifyReset) this.deps.log.info(`limit push skipped, reset pushes off (${what})`);
+        if (settings.limitPushes !== "all") this.deps.log.info(`limit push skipped, reset pushes off (${what})`);
         else if (hidden) this.deps.log.info(`limit push skipped, provider hidden (${what})`);
         else await this.send({ title: titled(s.pushResetTitle(name, window)), body: s.pushResetBody }, what);
         for (const k of memberKeys) delete sent[k];

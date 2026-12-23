@@ -4,10 +4,8 @@
 // snapshot and the settings and writes them here; the icon subscribes.
 
 import { useEffect, useSyncExternalStore } from "react";
-import { useSettings } from "@get-bb/plugin-sdk/app";
 import type { LimitWindow } from "../shared/contract";
-import { SIDEBAR_SHOW, type SidebarShow } from "../shared/setting-enums";
-import { limitPercent, limitPercentText, providerName, windowLabel } from "./format";
+import { limitPercentText, providerName, windowLabel } from "./format";
 import { headerView } from "./header-model";
 import { STRINGS, type Strings } from "./i18n";
 import { indicatorTitle, indicatorView, providerStaleAt, staleNote, worstSource } from "./indicator";
@@ -16,12 +14,7 @@ import { createStore } from "./store";
 import { storedLanguage, useHiddenProviders, useNow, useRememberLanguage, useSnapshot, useStrings } from "./hooks";
 
 interface IndicatorState {
-  /** C5: the worst window as its ring draws it, and the even-pace tick on that ring. */
-  worst: RingWindow | null;
-  even?: number | null;
   title: string;
-  /** The `sidebarShow` setting; two rings when absent. */
-  style?: SidebarShow;
   /** C1: the 5-hour (outer) and weekly (inner) windows of the worst window's provider. */
   outer?: RingWindow | null;
   inner?: RingWindow | null;
@@ -30,17 +23,10 @@ interface IndicatorState {
 /** Everything the icon draws; an equal state does not notify. */
 function drawn(s: IndicatorState): string {
   const ring = (w: RingWindow | null | undefined) => (w == null ? null : [w.percent, w.tone]);
-  return JSON.stringify([
-    s.title,
-    s.style ?? null,
-    ring(s.worst),
-    s.even == null ? null : Math.round(s.even),
-    ring(s.outer),
-    ring(s.inner),
-  ]);
+  return JSON.stringify([s.title, ring(s.outer), ring(s.inner)]);
 }
 
-const store = createStore<IndicatorState>({ worst: null, title: STRINGS[storedLanguage()].indicatorLabel }, (a, b) => drawn(a) === drawn(b));
+const store = createStore<IndicatorState>({ title: STRINGS[storedLanguage()].indicatorLabel }, (a, b) => drawn(a) === drawn(b));
 
 export const getIndicatorState = store.get;
 export const setIndicatorState = store.set;
@@ -67,13 +53,12 @@ export function IndicatorFeeder() {
   useRememberLanguage();
   const now = useNow();
   const hidden = useHiddenProviders();
-  const style = SIDEBAR_SHOW.parse(useSettings().values?.sidebarShow);
   const snapshot = useSnapshot().data;
   const worst = snapshot === undefined ? null : indicatorView(snapshot, now, hidden).worst;
   let title = snapshot === undefined ? s.indicatorLabel : indicatorTitle(s, worst, now);
   let outer: RingWindow | null = null;
   let inner: RingWindow | null = null;
-  if (style === "rings" && snapshot !== undefined) {
+  if (snapshot !== undefined) {
     const view = headerView(s, snapshot, undefined, now, hidden);
     if (view !== null) {
       outer = ringWindow(s, view.session, now);
@@ -82,8 +67,6 @@ export function IndicatorFeeder() {
       title = ringsTitle(s, worstSource(s, worst), id, [view.session, view.weekly], now, providerStaleAt(snapshot, id, now));
     }
   }
-  const ring = worst === null ? null : { percent: limitPercent(s, worst.usedPercent), tone: worst.tone };
-  const even = worst === null || worst.even === null ? null : limitPercent(s, worst.even);
-  useEffect(() => setIndicatorState({ worst: ring, even, title, style, outer, inner }));
+  useEffect(() => setIndicatorState({ title, outer, inner }));
   return null;
 }

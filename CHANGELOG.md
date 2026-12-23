@@ -4,7 +4,7 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
-## 0.4.88 — 2026-12-23
+## 0.4.89 — 2026-12-23
 
 ### Changed
 
@@ -18,6 +18,38 @@ listed here.
   until a window would not last, which the colour and the limits card say too.
   Where one of them was chosen, the header shows «Bars, two rows»; nothing
   needs to be set again.
+
+## 0.4.88 — 2026-12-23
+
+### Changed
+
+- The settings form has 19 fields instead of 28, in four groups: DISPLAY,
+  TOKENS, LIMITS, CONTEXT. Eleven fields became five:
+  - «Floating widget»: Off, Lines, Big numbers (was a switch and a style);
+  - «Cost at API prices»: Off, Home page, Home and header (was two switches);
+  - «Push notifications»: Off, Running short, All (was three switches);
+  - «Check the limits»: Auto, every 1, 3 or 10 minutes (was a number and
+    «Check less when idle»). Auto, the default, asks every 3 minutes and
+    every 10 while no thread works; the default was every 2;
+  - «Auto-compact»: Off, At once, Before cache (was a switch and a timing).
+- Your choices move to the new fields on the first load, which reloads the
+  plugin once. Where nothing fits exactly, the move takes the nearest interval
+  (the shorter one on a tie) and leaves off what was off: with only one of
+  «won't last» and «is back» on, pushes become Running short. One exception:
+  pushes turned off only for pool accounts, see Removed.
+- The names in `bb plugin config usage-forecast` changed with the fields:
+  `floatWidget`, `apiCost`, `limitPushes`, `pollEvery`, `autoCompact`. The old
+  names no longer work.
+- A thread with its own auto-compact on, while the setting is Off, compacts as
+  soon as it is idle: with Off there is no «Before cache» to follow.
+- The limits card's style is chosen only by the switch in the card.
+
+### Removed
+
+- «Sidebar icon»: the icon always shows two rings; One ring is gone.
+- «Push for pool accounts»: pushes go to the accounts the pool gives new
+  chats, the former default, while «Push notifications» is on. The choices
+  All accounts and Off are gone.
 
 ## 0.4.87 — 2026-12-23
 

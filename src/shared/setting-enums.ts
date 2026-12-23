@@ -48,35 +48,47 @@ export type PercentMode = (typeof PERCENT_MODE.values)[number];
  * the provider's icon and one large percent (`icon`), every provider's worst
  * window by its icon (`providers`), or nothing. Narrower than 40rem (a phone)
  * every mode but `icon` and `off` shows a dot and the worst percent. A value
- * that is gone (`numbers` and `forecast` until 0.4.87) reads as the default,
+ * that is gone (`numbers` and `forecast` until 0.4.88) reads as the default,
  * here and in bb.
  */
 export const HEADER_SHOW = setting(["bars", "line", "icon", "providers", "off"], "bars");
 export type HeaderShow = (typeof HEADER_SHOW.values)[number];
 
 /**
- * How the sidebar-footer button draws the limits: two concentric rings (the
- * 5-hour window outside, the weekly one inside) or one ring for the worst
- * window with the even-pace tick. There is no "off": bb's own More →
- * Customize footer takes the button out of the footer.
+ * The floating widget: off, or how its open panel draws the limits: lines
+ * (one line per provider with its 5-hour and weekly percents) or big numbers
+ * (per provider a small name over the two percents in large type). The fold
+ * into the ring badge is the same for both.
  */
-export const SIDEBAR_SHOW = setting(["rings", "ring"], "rings");
-export type SidebarShow = (typeof SIDEBAR_SHOW.values)[number];
+export const FLOAT_WIDGET = setting(["off", "lines", "big"], "off");
+export type FloatWidget = (typeof FLOAT_WIDGET.values)[number];
 
 /**
- * How the open floating widget draws the limits: big numbers (per provider a
- * small name over the two percents in large type) or lines (one line per
- * provider with its 5-hour and weekly percents). The fold into the ring badge
- * is the same for both.
+ * The cost at API prices: not at all (no price table is downloaded), in the
+ * home page's Tokens section, or there and beside the header limits for the
+ * open thread.
  */
-export const FLOAT_STYLE = setting(["big", "lines"], "big");
-export type FloatStyle = (typeof FLOAT_STYLE.values)[number];
+export const API_COST = setting(["off", "home", "header"], "header");
+export type ApiCost = (typeof API_COST.values)[number];
+
+/**
+ * Which limit pushes are sent: none, the ones about a limit running short
+ * (the threshold and the run-out), or also «will not last to its reset» and
+ * «the limit is back».
+ */
+export const LIMIT_PUSHES = setting(["off", "low", "all"], "all");
+export type LimitPushes = (typeof LIMIT_PUSHES.values)[number];
+
+/** How often the limits are polled: `auto` slows down while bb is idle (`pollMinutes`), a number of minutes stays the same. */
+export const POLL_EVERY = setting(["auto", "1", "3", "10"], "auto");
+export type PollEvery = (typeof POLL_EVERY.values)[number];
 
 /**
  * How the limits card (from the sidebar ring and from the header limits)
  * draws a provider: rows (one line per window with bar, percent and the time
  * to reset) or big numbers (each window's percent in large type over its
  * short label). Host tabs, provider names and the action row are the same.
+ * Not in the settings form: the card's own switch sets it, the server keeps it.
  */
 export const CARD_STYLE = setting(["rows", "big"], "rows");
 export type CardStyle = (typeof CARD_STYLE.values)[number];
@@ -92,13 +104,9 @@ export const ACCOUNT_POOL = setting(["off", "first", "after"], "off");
 export type AccountPool = (typeof ACCOUNT_POOL.values)[number];
 
 /**
- * Which Account Pooler accounts get limit pushes while the pool is shown:
- * none, the ones the pool gives new chats (`picked`), or all. bb before 0.52
- * does not say which it gives, so there `picked` sends nothing.
+ * Auto-compact: off, or when it runs once a thread at its threshold goes idle
+ * (see `compact-timing.ts`). A thread that turns it on for itself while this
+ * is off compacts at once.
  */
-export const NOTIFY_POOL = setting(["off", "picked", "all"], "picked");
-export type NotifyPool = (typeof NOTIFY_POOL.values)[number];
-
-/** When auto-compact runs once a thread at its threshold goes idle; see `compact-timing.ts`. */
-export const COMPACT_TIMING = setting(["idle", "cache"], "idle");
-export type CompactTiming = (typeof COMPACT_TIMING.values)[number];
+export const AUTO_COMPACT = setting(["off", "idle", "cache"], "off");
+export type AutoCompact = (typeof AUTO_COMPACT.values)[number];

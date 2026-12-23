@@ -114,7 +114,7 @@ describe("the thread's cost in the header", () => {
     expect(within(row).queryByTestId("header-thread-cost")).toBeNull();
     free.unmount();
     const off = backend({ tokens: priced(null) });
-    const view = render(HeaderLimits, {}, off, { settings: { showThreadCost: false } });
+    const view = render(HeaderLimits, {}, off, { settings: { apiCost: "home" } });
     await within(row).findByTestId("header-limits");
     expect(callsTo(off, "tokens")).toHaveLength(0);
     view.unmount();

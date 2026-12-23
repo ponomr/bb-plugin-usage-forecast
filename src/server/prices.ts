@@ -1,6 +1,6 @@
 // API prices from LiteLLM's public price table, for the cost estimate. The
 // only download the plugin makes on its own: one file from GitHub, at most
-// once a day, while the `apiPrices` setting is on; nothing is sent but the
+// once a day, unless the `apiCost` setting is off; nothing is sent but the
 // request itself. The table (about 6 MB) is kept in memory after a download;
 // storage keeps only the prices of the models seen, so a restart prices them
 // without downloading again.

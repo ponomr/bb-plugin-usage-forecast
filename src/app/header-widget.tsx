@@ -263,7 +263,7 @@ function PhoneDot({ view, percent }: { view: WindowView | null; percent: number 
   );
 }
 
-/** The app overlay; renders into the header: the limits by `headerShow`, the thread's cost by `showThreadCost`. */
+/** The app overlay; renders into the header: the limits by `headerShow`, the thread's cost by `apiCost`. */
 export function HeaderLimits() {
   const style = useHeaderShow();
   const cost = useThreadCost(usePathThreadId());
