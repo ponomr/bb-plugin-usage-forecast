@@ -121,18 +121,18 @@ describe("HeaderLimits", () => {
     expect(pill.getAttribute("aria-label")).toContain("Claude Code");
   });
 
-  it("draws bars by the setting, without ticks and with the label and the reset over each (the weekly one too), counts down the reset, and goes away when off", async () => {
+  it("draws bars by the setting, without ticks, one row per window in the card's order, counts down the reset, and goes away when off", async () => {
     headerRow();
     const b = backend({ snapshot: snapshot([provider("codex", [win("Current session", 42), weekly(7)])]) });
     const view = render(HeaderLimits, {}, b, { settings: { headerShow: "bars" } });
     const pill = await screen.findByTestId("header-limits");
     expect(pill.dataset.style).toBe("bars");
     await waitFor(() => expect(pill.querySelectorAll("[data-gauge] [aria-hidden]")).toHaveLength(2));
-    expect(desktop(pill).textContent).toMatch(/^5H(2h|1h59m)42%W(3d|2d23h)7%$/);
+    expect(desktop(pill).textContent).toMatch(/^5H42%(2h|1h59m)W7%(3d|2d23h)$/);
     expect(pill.querySelector("[data-even], [data-marker]")).toBeNull();
     const bars = Array.from(pill.querySelectorAll<HTMLElement>("[data-gauge] [aria-hidden]"));
     expect(bars.map((bar) => (bar.firstElementChild as HTMLElement).style.width)).toEqual(["42%", "7%"]);
-    expect(bars.map((bar) => bar.previousElementSibling!.textContent)).toEqual([expect.stringMatching(/^5H(2h|1h59m)$/), expect.stringMatching(/^W(3d|2d23h)$/)]);
+    expect(bars.map((bar) => [bar.previousElementSibling!.textContent, bar.nextElementSibling!.textContent])).toEqual([["5H", "42%"], ["W", "7%"]]);
     view.unmount();
     render(HeaderLimits, {}, b, { settings: { headerShow: "off" } });
     await act(async () => {});
@@ -321,7 +321,7 @@ describe("percent mode: left (the default)", () => {
     render(HeaderLimits, {}, b, { settings: { headerShow: "bars", percentMode: "left" } });
     const pill = await screen.findByTestId("header-limits");
     await waitFor(() => expect(pill.querySelectorAll("[data-gauge]")).toHaveLength(2));
-    expect(desktop(pill).textContent).toMatch(/^5H(2h|1h59m)58%W(3d|2d23h)93%$/);
+    expect(desktop(pill).textContent).toMatch(/^5H58%(2h|1h59m)W93%(3d|2d23h)$/);
     expect(pill.querySelector<HTMLElement>("[data-gauge] [aria-hidden] > span")!.style.width).toBe("58%");
     expect(pill.querySelector("[data-gauge]")!.getAttribute("title")).toMatch(/^5 Hour: 58% left/);
     expect(phone(pill).textContent).toBe("●58%");

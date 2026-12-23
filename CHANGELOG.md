@@ -4,6 +4,15 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.79 — 2026-12-23
+
+### Changed
+
+- The header's «Numbers and bars» is two rows, one per window, in the order of
+  the limits card: label, bar, percent, time to the reset. Everything stands in
+  columns, the bars are of one length, and the pill is about a quarter shorter
+  at the same height. The type is 12 px (was 13).
+
 ## 0.4.78 — 2026-12-23
 
 ### Changed
