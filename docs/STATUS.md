@@ -126,6 +126,10 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.83: a payback line sets the cost against the subscription's part for the
+  same time, «$296 vs $12 subscription 25×». «25× of Max $100/mo» read as 25
+  times $100. Not taken: «subscription for 4 days ≈ $12, paid off 25 times»,
+  which takes two lines per provider on a phone.
 - 0.4.82: one short name per window everywhere, «5H» / «5ч» and «W» / «Нед»
   (the owner: minimal names everywhere, 5H is a clear abbreviation). Not taken:
   short names in rows and words in sentences, tooltips and pushes.

@@ -37,7 +37,7 @@ describe("the Tokens widget's last answer", () => {
     let n = 0;
     render(Home, {}, backend({ snapshot: limits, tokenDays: ({ bounds }) => new Promise((resolve) => { n = bounds.length - 1; answer = resolve; }) }));
     expect(total()).toContain("5M");
-    expect(screen.getByTestId("tokens-panel").textContent).toContain("Plans: Max");
+    expect(screen.getByTestId("token-table").textContent).toContain("Max");
     expect(screen.getByTestId("tokens-panel").getAttribute("aria-busy")).toBe("true");
     await waitFor(() => expect(n).toBeGreaterThan(0));
     answer(days(n, 7_000_000));

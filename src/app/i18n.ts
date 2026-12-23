@@ -234,19 +234,20 @@ export const en = {
   tokensNoData: "No token data yet.",
   /** While the first collection runs. */
   tokensCollecting: "Counting earlier threads…",
-  /** The wide view's plan summary: "Plans: Max, Plus". */
-  tokensPlans: (plans: string) => `Plans: ${plans}`,
   /** `from` names the day costs start when the period began earlier. */
   tokensCost: (from: string | null) => (from === null ? "at API prices" : `at API prices from ${from}`),
   tokensCostTitle: "An estimate at the models' API prices (LiteLLM's table), not a bill: a subscription is not charged per token. Cache writes count at the input price.",
   /** The open thread's cost, in the header and the band; `at` is `tokensCost`. */
   threadCostTitle: (usd: string, at: string) => `This thread: ≈ ${usd} ${at}, up to its last finished turn.`,
   tokensPaybackRatio: (ratio: number) => `${ratioText(ratio, ".")}×`,
-  tokensPaybackPlan: (price: string) => `of ${price}/mo`,
-  /** Its hover text: the subscription's price for the compared time. */
-  /** `fromPlan`: the price is the plan's public list price, not the setting's. */
-  tokensPaybackTitle: (planUsd: string, days: number, fromPlan: boolean) =>
-    `The cost at API prices against the subscription for the same ${daysText(days, "en")} (${planUsd}); above 1× the subscription pays off. ${
+  /** After the cost: the subscription's price for the same time. */
+  tokensPaybackAgainst: (planUsd: string) => `vs ${planUsd} subscription`,
+  /**
+   * Its hover text: the compared time and the monthly price («Max $100»).
+   * `fromPlan`: that price is the plan's public list price, not the setting's.
+   */
+  tokensPaybackTitle: (planUsd: string, days: number, price: string, fromPlan: boolean) =>
+    `The cost at API prices against the subscription for the same ${daysText(days, "en")} (${planUsd} of ${price}/mo); above 1× the subscription pays off. ${
       fromPlan ? "The plan's public monthly price; «Subscription prices» overrides it." : "Price from «Subscription prices»."
     }`,
   /** The tab's note on where the numbers come from. */
@@ -539,14 +540,13 @@ export const ru: Strings = {
   tokensColumns: { agent: "Агент", cache: "Кэш", plan: "План" },
   tokensNoData: "Данных о токенах пока нет.",
   tokensCollecting: "Считаю прошлые треды…",
-  tokensPlans: (plans) => `Планы: ${plans}`,
   tokensCost: (from) => (from === null ? "по ценам API" : `по ценам API с ${from}`),
   tokensCostTitle: "Оценка по ценам моделей в API (таблица LiteLLM), а не счёт: подписка не платит за токены. Запись в кэш считается по цене входа.",
   threadCostTitle: (usd, at) => `Этот тред: ≈ ${usd} ${at}, по последний завершённый ход.`,
   tokensPaybackRatio: (ratio) => `${ratioText(ratio, ",")}×`,
-  tokensPaybackPlan: (price) => `от ${price}/мес`,
-  tokensPaybackTitle: (planUsd, days, fromPlan) =>
-    `Стоимость по ценам API против подписки за те же ${daysText(days, "ru")} (${planUsd}); больше 1× — подписка окупается. ${
+  tokensPaybackAgainst: (planUsd) => `против ${planUsd} подписки`,
+  tokensPaybackTitle: (planUsd, days, price, fromPlan) =>
+    `Стоимость по ценам API против подписки за те же ${daysText(days, "ru")} (${planUsd} от ${price}/мес); больше 1× — подписка окупается. ${
       fromPlan ? "Цена тарифа — публичная месячная; настройка «Цены подписок» её заменяет." : "Цена из настройки «Цены подписок»."
     }`,
   tokensSource: "Только треды BB, с чтением кэша. Тред, начатый до плагина, засчитан в день его последнего хода.",

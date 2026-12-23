@@ -52,7 +52,6 @@ describe("home Tokens widget", () => {
     await waitFor(() => expect(screen.getByTestId("token-total").textContent).toContain("4M"));
     expect(screen.getByTestId("token-breakdown").textContent).toBe("3.96M in · 35k out");
     expect(screen.getByTestId("token-cache").textContent).toBe("89% cached");
-    expect(screen.getByTestId("tokens-panel").textContent).toContain("Plans: Max, Plus");
     const rows = within(screen.getByTestId("token-table")).getAllByRole("row");
     expect(rows.map((r) => r.getAttribute("data-provider"))).toEqual([null, "claude-code", "codex"]);
     expect(rows[1]!.textContent).toContain("Max");
@@ -145,10 +144,26 @@ describe("home Tokens widget", () => {
     // Codex has no price in the setting: its Plus plan's list price fills in.
     await waitFor(() => expect(screen.getAllByTestId("token-payback")).toHaveLength(2));
     const line = screen.getAllByTestId("token-payback")[0]!;
-    expect(screen.getAllByTestId("token-payback")[1]!.textContent).toContain("of Plus $20/mo");
+    expect(screen.getAllByTestId("token-payback")[1]!.getAttribute("title")).toContain("of Plus $20/mo");
     // $40 against $200 a month for 2 days (≈ $13): about 3×.
-    expect(line.textContent).toBe("Claude Code $40 3.0× of $200/mo");
-    expect(line.getAttribute("title")).toContain("same 2 days ($13)");
+    expect(line.textContent).toBe("Claude Code $40 vs $13 subscription 3.0×");
+    expect(line.getAttribute("title")).toContain("same 2 days ($13 of $200/mo)");
+  });
+
+  it("names the subscription's part in whole dollars from $5, with cents below", async () => {
+    const costs = (input: TokenDaysInput) => {
+      const n = input.bounds.length - 1;
+      return ["claude-code", "codex"].map((providerId, k) => ({ providerId, sums: Array.from({ length: n }, (_, i) => (i === n - 1 ? 40 - k : 0)), before: 0 }));
+    };
+    const since = Date.now() - 2 * DAY_MS;
+    render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: since }) }), {
+      settings: { subscriptionPrices: "claude-code=73, codex=60" },
+    });
+    fireEvent.click(await screen.findByRole("radio", { name: "7d" }));
+    await waitFor(() => expect(screen.getAllByTestId("token-payback")).toHaveLength(2));
+    const [whole, cents] = screen.getAllByTestId("token-payback").map((l) => l.textContent);
+    expect(whole).toContain("vs $5 subscription");
+    expect(cents).toMatch(/vs \$3\.9\d subscription/);
   });
 
   it("prices a provider by its plan when the setting names none", async () => {
@@ -159,7 +174,7 @@ describe("home Tokens widget", () => {
     const since = Date.now() - 2 * DAY_MS;
     render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: since }) }));
     fireEvent.click(await screen.findByRole("radio", { name: "7d" }));
-    await waitFor(() => expect(screen.getByTestId("token-payback").textContent).toBe("Codex $4.00 3.0× of Plus $20/mo"));
+    await waitFor(() => expect(screen.getByTestId("token-payback").textContent).toMatch(/^Codex \$4\.00 vs \$1\.3\d subscription 3\.0×$/));
     expect(screen.getByTestId("token-payback").getAttribute("title")).toContain("public monthly price");
   });
 

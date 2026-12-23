@@ -233,6 +233,9 @@ function PeriodSwitch({ s, period }: { s: Strings; period: TokenPeriod }) {
   );
 }
 
+/** The subscription's part for the compared time: «$12», «$5»; cents stay below that, where whole dollars would not match the ratio beside them. */
+const shareUsd = (usd: number) => (usd >= 4.5 && usd < 10 ? `$${Math.round(usd)}` : formatUsd(usd));
+
 /** A day in words: "14 Dec", "212M", "210M in · 2M out", "≈ $38", "Claude Code 98%". Each part stays on one line. */
 function dayParts(s: Strings, day: HeatCell, nameOf: (id: string) => string): string[] {
   const parts =
@@ -675,7 +678,6 @@ export function TokensPanel() {
   if (data === undefined || model === null) {
     return query.error ? <Toned tone="amber">{errorText(query.error)}</Toned> : <span className="text-muted-foreground">{s.loading}</span>;
   }
-  const plans = [...new Set(model.rows.flatMap((r) => r.plans))];
   // No cost before the first priced turn: nothing to show yet.
   const priced = periodCost(data, bounds, period, hidden);
   const cost = priced === null || priced.since === null ? null : priced;
@@ -716,14 +718,10 @@ export function TokensPanel() {
             {inOut}
           </span>
         </div>
-        {view === "folded" ? (
-          cost === null ? null : (
-            <span className="text-muted-foreground text-xs tabular-nums" title={s.tokensCostTitle} data-testid="token-cost">
-              <strong className="font-semibold text-foreground text-sm">≈ {formatUsd(cost.usd)}</strong> {costLine}
-            </span>
-          )
-        ) : plans.length > 0 ? (
-          <span className="text-muted-foreground text-xs">{s.tokensPlans(plans.join(", "))}</span>
+        {view === "folded" && cost !== null ? (
+          <span className="text-muted-foreground text-xs tabular-nums" title={s.tokensCostTitle} data-testid="token-cost">
+            <strong className="font-semibold text-foreground text-sm">≈ {formatUsd(cost.usd)}</strong> {costLine}
+          </span>
         ) : null}
       </div>
       {cost === null || view === "folded" ? null : (
@@ -737,18 +735,17 @@ export function TokensPanel() {
               {paybacks.map((r) => (
                 <li
                   key={r.providerId}
-                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1.5 last:pb-0"
-                  title={s.tokensPaybackTitle(formatUsd(r.planUsd), ((r.planUsd / r.price) * MONTH_MS) / DAY_MS, r.providerId.toLowerCase() in subs.plans)}
+                  className="flex items-baseline justify-between gap-x-4 py-1.5 last:pb-0"
+                  title={s.tokensPaybackTitle(formatUsd(r.planUsd), ((r.planUsd / r.price) * MONTH_MS) / DAY_MS, priceText(r), r.providerId.toLowerCase() in subs.plans)}
                   data-testid="token-payback"
                 >
-                  <span className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <span className="font-medium">{nameOf(r.providerId)}</span>{" "}
-                    <span>{formatUsd(r.usd)}</span>
+                    <span>
+                      {formatUsd(r.usd)} <span className="text-muted-foreground">{s.tokensPaybackAgainst(shareUsd(r.planUsd))}</span>
+                    </span>
                   </span>{" "}
-                  <span className="text-muted-foreground">
-                    <strong className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground">{s.tokensPaybackRatio(r.ratio)}</strong>{" "}
-                    {s.tokensPaybackPlan(priceText(r))}
-                  </span>
+                  <strong className="shrink-0 rounded bg-muted px-1 py-0.5 font-semibold">{s.tokensPaybackRatio(r.ratio)}</strong>
                 </li>
               ))}
             </ul>
