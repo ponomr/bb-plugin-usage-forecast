@@ -4,6 +4,26 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.90 — 2026-12-23
+
+### Changed
+
+- The band with auto-compact on takes two lines instead of three or four: the
+  headline, the switch and Compact share one line and never wrap. What
+  auto-compact does next is shorter («Auto compact 80% · after the next turn»)
+  and is cut first when the line is full; its tooltip has the whole text.
+- On a phone, a band that only the context opened has the switch and Compact
+  in the first line; «On track to Thursday's reset.» is left out there, and
+  shown when the band is expanded.
+  A headline about a limit keeps a line of its
+  own there, so that band has three.
+
+### Removed
+
+- The question after switching auto-compact on past its threshold («Now» or
+  «After the next reply»). «Now» did what Compact beside it does, and the
+  switch already says «after the next turn».
+
 ## 0.4.89 — 2026-12-23
 
 ### Changed

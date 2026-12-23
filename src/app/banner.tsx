@@ -13,7 +13,7 @@ import type { LimitsSnapshot, ProviderLimits, ThreadState } from "../shared/cont
 import { planText } from "../shared/plan";
 import { formatPercent } from "../shared/thresholds";
 import { CompactButton, ContextPanel, ContextSummary } from "./context-row";
-import { threadCostTitle, contextPercent, formatClock, formatSpan, formatTokens, providerName, shortWindowLabel, statusText } from "./format";
+import { threadCostTitle, formatClock, formatSpan, formatTokens, providerName, shortWindowLabel, statusText } from "./format";
 import { autoCompactNext } from "./auto-compact-next";
 import { useCompact, useComposerThreadId, useExpanded, useHiddenProviders, useHideProvider, useNow, useProviderName, useSetOverride, useSnapshot, useThreadState, useTokens, type CompactState, useBandShown, useStrings } from "./hooks";
 import { bannerView, bandAlert, contextView, headline, threadHost, windowView, type BannerView } from "./model";
@@ -22,7 +22,7 @@ import { formatTokenCount, type TokenPair } from "../shared/tokens";
 import { RecentCompacts } from "./settings-section";
 import { CardActions } from "./card-actions";
 import { headerProviders } from "./header-model";
-import { CONTROL_HEIGHT, CONTROL_HOVER, ICON_BUTTON, Ink, PHONE_EDGE_36, SMALL_BUTTON, Switch, Toned } from "./ui";
+import { CONTROL_HEIGHT, CONTROL_HOVER, ICON_BUTTON, Ink, PHONE_EDGE_36, Switch, Toned } from "./ui";
 import { Button } from "../../components/ui/button";
 import { CollapsedRow, WindowList, WindowPercent, ProviderHeader, Credits, ProviderBlock, quietStatus } from "./banner-windows";
 
@@ -69,23 +69,13 @@ function Status({ view, now }: { view: BannerView; now: number }) {
 }
 
 /**
- * The switch acts on this thread's override at the thread's current threshold; turning it on past
- * the threshold asks first. The threshold itself is set in the plugin settings, or for one thread
- * in the context card, so a number typed here cannot silently become a thread override.
+ * The band header's controls, as direct items of its flex row: the switch with the threshold, what
+ * comes next, Compact. The switch acts on this thread's override at the thread's current threshold;
+ * past it the next turn's end compacts, and Compact beside it does so now. The threshold itself is
+ * set in the plugin settings, or for one thread in the context card, so a number typed here cannot
+ * silently become a thread override.
  */
-function AutoCompactControls({
-  state,
-  compact,
-  now,
-  onArm,
-  onDisarm,
-}: {
-  state: ThreadState;
-  compact: CompactState;
-  now: number;
-  onArm: (threshold: number) => void;
-  onDisarm: () => void;
-}) {
+function AutoCompactControls({ state, compact, now, expanded }: { state: ThreadState; compact: CompactState; now: number; expanded: boolean }) {
   const s = useStrings();
   const { set, pending, error } = useSetOverride(state.threadId);
   const mode = state.override.autoCompact;
@@ -95,35 +85,33 @@ function AutoCompactControls({
   const keep = state.override.limitTokens === undefined ? {} : { limitTokens: state.override.limitTokens };
 
   return (
-    <span className="flex flex-wrap items-center gap-2">
-      <span className="flex items-center gap-1.5" title={s.autoCompactHint}>
+    <>
+      <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap" title={s.autoCompactHint}>
         <Switch
           checked={enabled}
           label={s.autoCompact}
           disabled={pending}
-          onChange={(on) => {
-            if (on) {
-              set({ ...keep, autoCompact: "on", thresholdPercent: current });
-              onArm(current);
-            } else {
-              set({ ...keep, autoCompact: "off" });
-              onDisarm();
-            }
-          }}
+          onChange={(on) => set(on ? { ...keep, autoCompact: "on", thresholdPercent: current } : { ...keep, autoCompact: "off" })}
         />
         <span className="text-muted-foreground" data-testid="auto-compact-at">
           {s.autoCompactAt(formatPercent(state.autoCompact.effectiveThresholdPercent))}
         </span>
-        <NextText state={state} enabled={enabled} now={now} />
       </span>
-      <CompactButton state={state} compact={compact} />
+      <NextText state={state} enabled={enabled} now={now} expanded={expanded} />
+      <CompactButton state={state} compact={compact} className="ml-auto" />
       {error === null ? null : <Toned tone="red">{error}</Toned>}
-    </span>
+    </>
   );
 }
 
-/** Why auto-compact has not run yet, or when it will; nothing while it is off or the context is below its threshold, which the context's percent shows. */
-function NextText({ state, enabled, now }: { state: ThreadState; enabled: boolean; now: number }) {
+/**
+ * Why auto-compact has not run yet, or when it will; nothing while it is off or the context is below
+ * its threshold, which the context's percent shows. It is cut before anything else in the row: it only
+ * takes the room the rest leaves, as shrinking would take a hair off the headline too and wrap it. Under
+ * 28rem (a phone) there is no room beside the switch: the collapsed band leaves it out and the
+ * expanded one gives it the next line.
+ */
+function NextText({ state, enabled, now, expanded }: { state: ThreadState; enabled: boolean; now: number; expanded: boolean }) {
   const s = useStrings();
   const next = autoCompactNext(state, enabled, now);
   if (next === null || next.kind === "unknown" || next.kind === "below") return null;
@@ -135,8 +123,14 @@ function NextText({ state, enabled, now }: { state: ThreadState; enabled: boolea
         ? t.cooldown(formatClock(s, next.until, now))
         : t[next.kind];
   return (
-    <span className="text-muted-foreground" data-testid="auto-compact-next" data-next={next.kind}>
-      · {text}
+    <span
+      className={`-ml-1.5 min-w-0 flex-1 truncate text-muted-foreground @2xl:max-w-max @2xl:grow-[1000] ${expanded ? "@max-md:order-1 @max-md:ml-0 @max-md:basis-full" : "hidden @md:block"}`}
+      title={text}
+      data-testid="auto-compact-next"
+      data-next={next.kind}
+    >
+      <span className="@max-md:hidden">· </span>
+      {text}
     </span>
   );
 }
@@ -343,7 +337,6 @@ function Band() {
   const [expanded, setExpanded] = useExpanded();
   const now = useNow();
   const hidden = useHiddenProviders();
-  const [askAt, setAskAt] = useState<number | null>(null);
   if (threadId === null) return null;
 
   const state = thread.data;
@@ -357,41 +350,22 @@ function Band() {
   // A provider that is not set up here or gives no limits goes behind «No data»; one that needs the user (an expired sign-in, an error) keeps its line, and so does the thread's own.
   const listed = others.filter((p) => p.windows.length > 0 || p.providerId === own || !quietStatus(p.status));
   const ctx = state?.context ? contextView(state.context) : null;
-  const asking = askAt !== null && ctx !== null && Math.round(ctx.percent) >= askAt;
   const data = snapshot.data;
   // C2: while all is calm and the details are closed, the band is the one row of windows.
   const alert = bandAlert(view, ctx?.tone ?? null, now);
-  // Stale data (P4) or a provider error (an expired sign-in) keeps the full band, so its note stays in view.
-  const calm =
-    !expanded &&
-    !alert &&
+  // Nothing to say about the limits: every window lasts, no stale data (P4), no provider error (an expired sign-in).
+  const quiet =
     view.kind === "limits" &&
+    !bandAlert(view, null, now) &&
     view.staleSince === null &&
     statusText(s, view.primary.status, view.primary.message) === null;
-  const askRow =
-    asking && ctx !== null && askAt !== null ? (
-      <div className="flex flex-wrap items-center gap-2" role="alert">
-        <Toned tone="amber">{s.askPast(contextPercent(ctx.percent, ctx.estimated), formatPercent(askAt))}</Toned>
-        <Button
-          size="sm"
-          variant="outline"
-          className={SMALL_BUTTON}
-          disabled={state?.active || compact.pending}
-          onClick={() => {
-            compact.compact();
-            setAskAt(null);
-          }}
-        >
-          {s.now}
-        </Button>
-        <Button size="sm" variant="ghost" className={SMALL_BUTTON} onClick={() => setAskAt(null)}>
-          {s.afterNextReply}
-        </Button>
-      </div>
-    ) : null;
+  const calm = !expanded && !alert && quiet;
+  // Only the context opened the band: a narrow one leaves the headline out, so the controls get the first row.
+  const contextOnly = !expanded && quiet;
   const toggle = (
     // The vendored Button takes no title: the tooltip sits on a wrapper.
-    <span className="order-2 inline-flex shrink-0 @2xl:order-3" title={expanded ? s.hideDetails : s.showDetails}>
+    // Under 24rem it reaches into the band's padding: on a 360 px phone Compact fits beside the switch only so.
+    <span className="-mr-2 inline-flex shrink-0 @sm:mr-0" title={expanded ? s.hideDetails : s.showDetails}>
       <Button
         size="sm"
         variant="ghost"
@@ -407,40 +381,37 @@ function Band() {
 
   if (calm) {
     return (
-      <div className="@container flex flex-col gap-2 px-3 py-1.5 text-xs" data-testid="usage-banner" data-band="calm">
+      <div className="@container px-3 py-1.5 text-xs" data-testid="usage-banner" data-band="calm">
         <div className="flex min-w-0 items-center gap-x-3">
           <div className="min-w-0 flex-1">
             <CollapsedRow provider={primary} state={state} now={now} calm />
           </div>
           {toggle}
         </div>
-        {askRow}
       </div>
     );
   }
 
   return (
     <div className="@container flex flex-col gap-2 px-3 py-1.5 text-xs" data-testid="usage-banner" data-band={expanded ? "expanded" : alert ? "alert" : "full"}>
-      {/* Narrower than 42rem (a phone): the headline and the toggle share the first row; the
-          controls take the next one when expanded and are hidden when collapsed, so the
-          collapsed band is two lines. Wider: all in one row, the controls wrapping first. */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="order-1 min-w-0 flex-1 basis-0 @2xl:basis-[20rem]" data-testid="status">
+      {/* 42rem and wider: one row, never wrapped. The controls' box dissolves into it, so what
+          comes next is cut first and the headline keeps its words. Narrower (a phone): the
+          headline and the toggle share the first row; the controls take the next one when
+          expanded or on an alert, or the headline's place when it has nothing to say. */}
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 @sm:gap-x-3 @2xl:flex-nowrap">
+        <span className={`min-w-0 flex-1 @2xl:basis-auto ${contextOnly ? "hidden @2xl:block" : ""}`} data-testid="status">
           <Status view={view} now={now} />
         </span>
         {state === undefined ? null : (
           <div
-            // On an alert Compact is in view at any width.
-            className={`order-3 w-full @2xl:order-2 @2xl:block @2xl:w-auto ${expanded || alert ? "" : "hidden"}`}
+            className={`${expanded || alert ? "flex" : "hidden"} min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 @sm:gap-x-3 @2xl:contents ${contextOnly ? "flex-1" : "order-1 w-full"}`}
             data-testid="controls"
           >
-            <AutoCompactControls state={state} compact={compact} now={now} onArm={setAskAt} onDisarm={() => setAskAt(null)} />
+            <AutoCompactControls state={state} compact={compact} now={now} expanded={expanded} />
           </div>
         )}
         {toggle}
       </div>
-
-      {askRow}
 
       {expanded ? null : <CollapsedRow provider={primary} state={state} now={now} />}
 

@@ -31,9 +31,9 @@ right edge and the two rings in the sidebar footer.
   Thursday's reset.», «Tight: ~8% left by …», «Fable runs out Sat 2:06 AM.»,
   «5H limit runs out in 20m.», «Limit reached…»), an
   auto-compact switch that names the threshold it acts at and, while on,
-  what it does next («compacts after this turn», «compacts in 12m, before the
-  cache expires», «waits until 14:20 after the last try», «this agent cannot
-  compact»), and a Compact button. The collapsed
+  when it acts next («after this turn», «after the next turn», «in 12m, before
+  the cache expires») or why it does not («waits until 14:20 after the last
+  try», «this agent cannot compact»), and a Compact button. The collapsed
   row has a bar per limit window of the thread's provider (or of the worst
   provider) with time to reset, percent used and a marker where the pace ends
   at the reset, plus a context bar split into messages, tools and other.
@@ -44,7 +44,9 @@ right edge and the two rings in the sidebar footer.
   the tooltip. The bars stretch to fill the line. When a window runs out
   before its reset or hits its limit, or the context passes 80%, the band
   opens to two lines: the header and the row of bars, with the switch and
-  Compact in view at any width. Data from a host that cannot be read, or a
+  Compact in view at any width. In a band narrower than 42rem (a phone) the
+  controls take the headline's place when only the context opened it, and a
+  line of their own under a headline about a limit. Data from a host that cannot be read, or a
   provider error such as an expired sign-in, keeps the header too, for its
   note. In a narrow band the context's label is «Ctx» and the bars shrink,
   then the reset times and bars drop out, and last the word «used».
@@ -102,8 +104,8 @@ right edge and the two rings in the sidebar footer.
   (as in settings / off / on with its own threshold) and the per-thread
   limit. The band's switch turns the same per-thread mode on or off at the
   thread's threshold; the threshold itself is set in the settings or, for one
-  thread, in the context card. When the threshold is already passed, turning
-  the switch on asks whether to compact now or after the next reply. On the phone the context panel is in the expanded band.
+  thread, in the context card. Turned on past the threshold, it compacts after
+  the next turn; Compact beside it does so at once. On the phone the context panel is in the expanded band.
 - **Server-side work.** Limits are polled on the server, so history and
   auto-compact work with every client closed. Besides the interval, a
   thread's host is polled 15 s after each of its turns ends, so the numbers

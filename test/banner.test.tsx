@@ -196,34 +196,26 @@ describe("band, auto compact", () => {
     expect(screen.queryByTestId("auto-compact-next")).toBeNull();
     cleanup();
     render(Banner, {}, backend({ thread: threadState({ autoCompact: { ...autoCompact, effectiveThresholdPercent: 50, plannedAt: Date.now() + 12 * 60_000 } }) }));
-    expect((await screen.findByTestId("auto-compact-next")).textContent).toBe("· compacts in 12m, before the cache expires");
+    expect((await screen.findByTestId("auto-compact-next")).textContent).toBe("· in 12m, before the cache expires");
     cleanup();
     render(Banner, {}, backend());
     await toggle();
     expect(screen.queryByTestId("auto-compact-next")).toBeNull();
   });
 
-  it("asks before compacting when turned on past the threshold; Now compacts once", async () => {
+  it("asks nothing when turned on past the threshold: it says when, and Compact is beside it", async () => {
     const autoCompact = { enabled: false, thresholdPercent: 50, effectiveThresholdPercent: 50, effectiveThresholdTokens: 75_000, source: "settings" as const };
     const b = backend({ thread: threadState({ autoCompact }) });
     render(Banner, {}, b);
     fireEvent.click(await toggle());
     await waitFor(() => expect(b.overrides).toEqual([{ autoCompact: "on", thresholdPercent: 50 }]));
-    const ask = await screen.findByRole("alert");
-    expect(ask.textContent).toContain("Context is already at 60%, past 50%. Auto compact:");
-    fireEvent.click(within(ask).getByRole("button", { name: "Now" }));
-    await waitFor(() => expect(callsTo(b, "compact")).toEqual([{ method: "compact", input: { threadId: T } }]));
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("After the next reply leaves the compact to the idle check", async () => {
-    const autoCompact = { enabled: false, thresholdPercent: 55, effectiveThresholdPercent: 55, effectiveThresholdTokens: 82_500, source: "settings" as const };
-    const b = backend({ thread: threadState({ autoCompact }) });
-    render(Banner, {}, b);
-    fireEvent.click(await toggle());
-    fireEvent.click(await screen.findByRole("button", { name: "After the next reply" }));
+    const next = await screen.findByTestId("auto-compact-next");
+    expect(next.textContent).toBe("· after the next turn");
+    expect(next.title).toBe("after the next turn");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(callsTo(b, "compact")).toEqual([]);
+    fireEvent.click(within(screen.getByTestId("controls")).getByRole("button", { name: "Compact" }));
+    await waitFor(() => expect(callsTo(b, "compact")).toEqual([{ method: "compact", input: { threadId: T } }]));
   });
 });
 
@@ -470,6 +462,23 @@ describe("band, expanded", () => {
     expect(await screen.findByTestId("collapsed-row")).toBeTruthy();
     expect((await screen.findByTestId("controls")).className.split(" ")).not.toContain("hidden");
     expect(await screen.findByRole("button", { name: "Compact" })).toBeTruthy();
+  });
+
+  it("C2: opened by the context alone, a narrow band gives the headline's row to the controls", async () => {
+    const context = { ...threadState().context!, percent: 85 };
+    render(Banner, {}, backend({ snapshot: twoProviders(), thread: threadState({ context }) }));
+    await waitFor(() => expect(screen.getByTestId("usage-banner").getAttribute("data-band")).toBe("alert"));
+    const classes = (id: string) => screen.getByTestId(id).className.split(" ");
+    expect(classes("status")).toEqual(expect.arrayContaining(["hidden", "@2xl:block"]));
+    expect(classes("controls")).toEqual(expect.arrayContaining(["flex", "flex-1", "@2xl:contents"]));
+    expect(classes("controls")).not.toContain("w-full");
+    cleanup();
+    // A window that runs out has something to say: the headline keeps the first row.
+    const forecast = { ...forecastOf(160)!, current: { projectedPercent: 160, runOutAt: Date.now() + HOUR_MS } };
+    render(Banner, {}, backend({ snapshot: snapshot([provider("claude-code", [win("Current session", 70, { forecast })])]), thread: threadState({ context }) }));
+    await screen.findByTestId("headline");
+    expect(classes("status")).not.toContain("hidden");
+    expect(classes("controls")).toEqual(expect.arrayContaining(["flex", "order-1", "w-full"]));
   });
 
   it("C2: a reached limit is an alert too", async () => {

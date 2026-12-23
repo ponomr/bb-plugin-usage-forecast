@@ -28,12 +28,12 @@ import { Input } from "../../components/ui/input";
  * Hidden until the thread state is known, and when the provider cannot
  * compact and the summary fallback is off.
  */
-export function CompactButton({ state, compact }: { state: ThreadState | undefined; compact: CompactState }) {
+export function CompactButton({ state, compact, className = "" }: { state: ThreadState | undefined; compact: CompactState; className?: string }) {
   const s = useStrings();
   if (state === undefined || !(state.compactSupported || state.summaryClear)) return null;
   const title = state.active ? s.compactBusyTitle : state.summaryClear ? s.summaryClearTitle : s.compactTitle;
   return (
-    <span className="inline-flex items-center gap-2" title={title}>
+    <span className={`inline-flex items-center gap-2 ${className}`} title={title}>
       <Button
         size="sm"
         variant="outline"
