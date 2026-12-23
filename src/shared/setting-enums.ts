@@ -57,7 +57,7 @@ export type HeaderShow = (typeof HEADER_SHOW.values)[number];
 /**
  * The floating widget: off, or how its open panel draws the limits: lines
  * (one line per provider with its 5-hour and weekly percents) or big numbers
- * (per provider a small name over the two percents in large type). The fold
+ * (per provider the two percents in large type, as in the limits card). The fold
  * into the ring badge is the same for both.
  */
 export const FLOAT_WIDGET = setting(["off", "lines", "big"], "off");
@@ -86,8 +86,8 @@ export type PollEvery = (typeof POLL_EVERY.values)[number];
 /**
  * How the limits card (from the sidebar ring and from the header limits)
  * draws a provider: rows (one line per window with bar, percent and the time
- * to reset) or big numbers (each window's percent in large type over its
- * short label). Host tabs, provider names and the action row are the same.
+ * to reset) or big numbers (the 5-hour and weekly percents in large type under
+ * their labels and resets, other windows a line each). Host tabs, provider names and the action row are the same.
  * Not in the settings form: the card's own switch sets it, the server keeps it.
  */
 export const CARD_STYLE = setting(["rows", "big"], "rows");

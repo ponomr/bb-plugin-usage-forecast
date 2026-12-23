@@ -28,7 +28,7 @@ The same card from the rings in the sidebar footer.
 
 The floating widget in its Big numbers style.
 
-![The floating widget with each provider's 5-hour and weekly percents in large type](screenshots/float.png)
+![The floating widget with each provider's 5-hour and weekly percents in large type under their labels and resets](screenshots/float.png)
 
 The plugin's section of the thread context card.
 

@@ -26,7 +26,7 @@ import type { Strings } from "./i18n";
 import { loopTab } from "./keys";
 import { windowView, type WindowView } from "./model";
 import { LimitsCard } from "./sidebar-card";
-import { Bar, Ink, PHONE_EDGE_32, SURFACE, SURFACE_HOVER } from "./ui";
+import { Bar, CompactReset, Ink, PHONE_EDGE_32, SURFACE, SURFACE_HOVER } from "./ui";
 
 const HEADER_ROW = "[data-testid=app-page-header-content-row]";
 const DOCK = "data-bb-header-addons";
@@ -132,17 +132,6 @@ function gauge(s: Strings, w: LimitWindow, now: number): Gauge {
     reset,
     title: `${windowLabel(s, w.label, w.model)}: ${limitPercentText(s, w.usedPercent)}${state}${reset === null ? "" : `, ${formatResetIn(s, w.resetsAt, now)}`}`,
   };
-}
-
-/** The reset, its parts ("3h", "12m") closer than a space would put them, so it reads as one figure. */
-function CompactReset({ reset }: { reset: string | null }) {
-  return (
-    <span className="flex justify-end gap-0.5 font-normal text-muted-foreground tabular-nums">
-      {reset?.split(" ").map((part) => (
-        <span key={part}>{part}</span>
-      ))}
-    </span>
-  );
 }
 
 /**

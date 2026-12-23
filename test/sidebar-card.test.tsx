@@ -63,7 +63,7 @@ describe("SidebarCard", () => {
     expect(screen.queryByTestId("hosts-unavailable")).toBeNull();
   });
 
-  it("big numbers: percents only, tabs and actions stay, left or used", async () => {
+  it("big numbers: label and reset over the percent, tabs and actions stay, left or used", async () => {
     const b = () =>
       backend({
         snapshot: snapshot([], {
@@ -78,16 +78,33 @@ describe("SidebarCard", () => {
     await waitFor(() => expect(card().querySelector("[data-style=big]")).not.toBeNull());
     expect(screen.getAllByRole("tab")).toHaveLength(2);
     const claude = card().querySelector<HTMLElement>("[data-provider=claude-code] ul")!;
-    expect(Array.from(claude.querySelectorAll("[data-window]")).map((w) => w.textContent)).toEqual(["30%5H", "—W"]);
-    expect(card().querySelector("[data-testid=window-reset]")).toBeNull();
+    const texts = (el: HTMLElement) => Array.from(el.querySelectorAll("[data-window]")).map((w) => w.textContent!.replace(/^(5H|W)(2h|1h59m)/, "$1 2h "));
+    // A window that has not started has no reset to name.
+    expect(texts(claude)).toEqual(["5H 2h 30%", "W—"]);
     expect(card().querySelector("[data-provider] [aria-hidden]")).toBeNull();
     expect(screen.getByTestId("card-age")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "server" }));
-    expect(Array.from(card().querySelectorAll("[data-provider=codex] [data-window]")).map((w) => w.textContent)).toEqual(["70%5H", "60%W"]);
+    expect(texts(card().querySelector<HTMLElement>("[data-provider=codex]")!)).toEqual(["5H 2h 70%", "W 2h 60%"]);
     cleanup();
     render(SidebarCard, props, b(), { settings: { percentMode: "used" } });
     await waitFor(() => expect(card().querySelector("[data-style=big]")).not.toBeNull());
-    expect(card().querySelector("[data-provider=claude-code] [data-window]")!.textContent).toBe("70%5H");
+    expect(texts(card().querySelector<HTMLElement>("[data-provider=claude-code]")!)[0]).toBe("5H 2h 70%");
+  });
+
+  it("big numbers: a model's own window is a line under the two columns; without a 5-hour and a weekly window the first two are large", async () => {
+    const own = (label: string, used: number) => win(label, used, { model: label.toLowerCase() });
+    const b = backend({
+      snapshot: snapshot([provider("claude-code", [win("Current session", 30), own("Fable", 45), win("Weekly limit", 40)]), provider("acp-x", [own("One", 10), own("Two", 20), own("Three", 30)])], {
+        cardStyle: "big",
+      }),
+    });
+    render(SidebarCard, props, b, { settings: { percentMode: "left" } });
+    await waitFor(() => expect(card().querySelectorAll("[data-style=big]")).toHaveLength(2));
+    const lists = (id: string) =>
+      Array.from(card().querySelectorAll(`[data-provider=${id}] ul`)).map((ul) => Array.from(ul.querySelectorAll<HTMLElement>("[data-window]")).map((w) => w.dataset.window));
+    expect(lists("claude-code")).toEqual([["Current session", "Weekly limit"], ["Fable"]]);
+    expect(card().querySelector("[data-window=Fable]")!.textContent).toMatch(/^Fable.*55%(2h|1h59m)$/);
+    expect(lists("acp-x")).toEqual([["One", "Two"], ["Three"]]);
   });
 
   it("rows by default", async () => {

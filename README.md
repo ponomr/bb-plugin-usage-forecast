@@ -157,22 +157,23 @@ right edge and the two rings in the sidebar footer.
   («runs out at 3:39 PM»). With more than one
   host the hosts are tabs and the card shows one host at a time, first the
   host of the ring's worst window; an account shared by several hosts is in
-  each of their tabs («also laptop»). The Big numbers style shows
-  each window only as its percent in large type over its label. The plan and
-  the window's pace note are tooltips.
-- **Floating widget.** Off by default; the «Floating widget» setting
-  picks Lines or Big numbers. Lines: a small panel, about 120 px wide, at
-  the right edge of the
-  window at mid-height, one line per provider with its 5-hour and weekly
-  percents in their colours («Claude 5H 41% W 38%»): in a thread its own
-  provider first, as in the header. A press folds it into a 44 px round
-  badge with two rings (5-hour outside, weekly inside) and a press on the
-  badge opens it again. Drag it up or down (or press ↑/↓ while it has
-  focus); the place and the fold are kept per device. Big numbers: per
-  provider its name in small type over the 5-hour and weekly percents at
-  30 px, each with its 5H or W caption; the fold and the drag are the same.
-  The widget hides on the plugin's own settings page, where «How it looks»
-  draws it.
+  each of their tabs («also laptop»). The Big numbers style shows the 5-hour
+  and weekly percents in large type, in two columns, each under its label and
+  the time to its reset, and any other window, such as a model's own (Fable),
+  as a line below them: «Fable 57% 1d 7h». The plan and the window's pace note
+  are tooltips.
+- **Floating widget.** Off by default; the «Floating widget» setting picks
+  Lines or Big numbers. Lines: a small panel, about 120 px wide, at the right
+  edge of the window at mid-height, one line per provider with its 5-hour and
+  weekly percents in their colours («Claude 5H 41% W 38%»): in a thread its own
+  provider first, as in the header. A press folds it into a 44 px round badge
+  with two rings (5-hour outside, weekly inside) and a press on the badge opens
+  it again. Drag it up or down (or press ↑/↓ while it has focus); the place and
+  the fold are kept per device. Big numbers: the same look as the limits
+  card's, about 160 px wide: per provider its name over the 5-hour and weekly
+  percents at 30 px, each under its label and the time to its reset; the fold
+  and the drag are the same. The widget hides on the plugin's own settings
+  page, where «How it looks» draws it.
 - **Plan multiplier.** When bb reports a plan multiplier above 1 (the
   host's `plan.multiplier`), the tooltip of the provider name in the expanded
   band and in the limits card, the band's header while it has no forecast to
@@ -397,7 +398,7 @@ on the first load (see the [changelog](CHANGELOG.md)).
 | Percents | Left | Left, Used | What every limit indicator shows: the share of the window left (rings and bars drain) or the share used. Percents, notes, tooltips and limit pushes follow it; the colours do not, so little left is red. Context fill, thresholds and the CLI always speak of the share used |
 | Header | Bars, two rows | Bars, two rows; Bars, one line; Icon and 5H; All providers; Off | The limits at the top right of the page. Bars, two rows: each window is a row of label, bar, percent and the time to its reset. Bars, one line: both windows side by side, label, percent and reset over a bar. Icon and 5H: the provider's icon and the 5-hour percent in large type, or the weekly one, named, when the week will not last to its reset and is the worse. All providers: each provider's worst window by its icon. On a phone Icon and 5H stays as it is and every other look but Off is a dot and the worst percent. Off removes them |
 | Band above the composer | on | on (Auto), off | The limits and context band above the message field. On: one row of bars while all is calm; the headline, the switch and Compact appear when a window runs out or hits its limit, or the context passes 80%. Off: the band and its Compact button are gone; the context card, the sidebar ring, pushes and auto-compact work as before |
-| Floating widget | Off | Off, Lines, Big numbers | A panel at the right edge of the window. Lines: one line per provider with its 5-hour and weekly percents. Big numbers: per provider a small name over the two percents in large type. A press folds it into a round badge with two rings; drag it up or down. The place and the fold are kept per device |
+| Floating widget | Off | Off, Lines, Big numbers | A panel at the right edge of the window. Lines: one line per provider with its 5-hour and weekly percents. Big numbers: per provider its name over the two percents in large type, each under its label and the time to its reset. A press folds it into a round badge with two rings; drag it up or down. The place and the fold are kept per device |
 | TOKENS · Tokens on the home page | on | on, off | The wide Tokens widget under the new-thread composer. Off removes the section with its heading |
 | Cost at API prices | Home and header | Off, Home page, Home and header | An estimate of threads' cost at the models' API prices, from LiteLLM's public price table downloaded from GitHub at most once a day. Home page: in the Tokens widget and the band's token line. Home and header: also the open thread's cost in the page header, on a wide screen. Off: no download and no costs |
 | Subscription prices | empty | `id=USD`, comma-separated | Monthly price per provider for the payback line under the cost, e.g. `claude-code=200, codex=20`; ids as in `bb usage-forecast status`. A provider not named here is compared with its plan's public price where known (see Tokens view) |

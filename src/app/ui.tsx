@@ -122,6 +122,17 @@ export function Ink({ tone, className, children }: Children) {
   );
 }
 
+/** A time to a reset, its parts ("3h", "12m") closer than a space would put them, so it reads as one figure. */
+export function CompactReset({ reset, className }: { reset: string | null; className?: string }) {
+  return (
+    <span className={cn("flex justify-end gap-0.5 font-normal whitespace-nowrap text-muted-foreground tabular-nums", className)}>
+      {reset?.split(" ").map((part) => (
+        <span key={part}>{part}</span>
+      ))}
+    </span>
+  );
+}
+
 const clampPercent = (p: number) => Math.max(0, Math.min(100, p));
 
 /**
