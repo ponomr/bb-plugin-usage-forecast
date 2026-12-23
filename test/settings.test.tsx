@@ -141,7 +141,7 @@ describe("preview section", () => {
     const root = await screen.findByTestId("usage-preview");
     await waitFor(() => expect(root.querySelector("[data-testid=header-limits]")).toBeTruthy());
     expect(parts(root)).toEqual(["Header · off", "Sidebar icon", "Band above the composer · off", "Floating widget · off", "Limits card"]);
-    expect(root.querySelector("[data-testid=header-limits]")!.getAttribute("data-style")).toBe("numbers");
+    expect(root.querySelector("[data-testid=header-limits]")!.getAttribute("data-style")).toBe("bars");
     expect(Array.from(root.querySelectorAll("[data-testid=band-preview] [data-window]")).map((w) => w.getAttribute("data-window"))).toEqual([
       "Current session",
       "Weekly limit",

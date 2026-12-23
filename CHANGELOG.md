@@ -4,6 +4,21 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.89 — 2026-12-23
+
+### Changed
+
+- The «Header» setting's default is «Bars, two rows»: both windows with a bar,
+  percent and reset, in about the width «Numbers» had.
+
+### Removed
+
+- The header looks «Numbers» and «Forecast first». «Numbers» was the bars'
+  looks without the bars and the weekly reset; «Forecast first» was the same
+  until a window would not last, which the colour and the limits card say too.
+  Where one of them was chosen, the header shows «Bars, two rows»; nothing
+  needs to be set again.
+
 ## 0.4.88 — 2026-12-23
 
 ### Changed

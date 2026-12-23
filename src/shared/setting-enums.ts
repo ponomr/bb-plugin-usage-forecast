@@ -43,16 +43,15 @@ export const PERCENT_MODE = setting(["left", "used"], "left");
 export type PercentMode = (typeof PERCENT_MODE.values)[number];
 
 /**
- * How the page header shows the limits on a desktop: coloured percents with
- * the 5-hour reset (`numbers`), both windows with bars and resets in two rows
- * (`bars`) or in one line (`line`), the window that runs out first leading
- * with its forecast (`forecast`), every provider's worst window by its icon
- * (`providers`), the provider's icon and one large percent (`icon`), or
- * nothing. Narrower than 40rem (a phone) every mode but `icon` and `off`
- * shows a dot and the worst percent.
- * Values from 0.4.22 builds before this one ("rings") read as the default.
+ * How the page header shows the limits on a desktop: the 5-hour and weekly
+ * windows with bars and resets in two rows (`bars`) or in one line (`line`),
+ * the provider's icon and one large percent (`icon`), every provider's worst
+ * window by its icon (`providers`), or nothing. Narrower than 40rem (a phone)
+ * every mode but `icon` and `off` shows a dot and the worst percent. A value
+ * that is gone (`numbers` and `forecast` until 0.4.88) reads as the default,
+ * here and in bb.
  */
-export const HEADER_SHOW = setting(["numbers", "bars", "line", "icon", "forecast", "providers", "off"], "numbers");
+export const HEADER_SHOW = setting(["bars", "line", "icon", "providers", "off"], "bars");
 export type HeaderShow = (typeof HEADER_SHOW.values)[number];
 
 /**
