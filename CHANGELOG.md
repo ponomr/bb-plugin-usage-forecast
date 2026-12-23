@@ -4,6 +4,17 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.84 — 2026-12-23
+
+### Added
+
+- The «Header» setting has a second look with bars: «Numbers and bars, one
+  line» (`line`). Both windows stand side by side, each with its label,
+  percent and reset over a bar as wide as they are. The look in two rows is
+  unchanged and is now called «Numbers and bars, two rows»; its stored value
+  stays `bars`. The line is about 60 px wider. On a phone the header is the
+  same dot and percent in every look.
+
 ## 0.4.83 — 2026-12-23
 
 ### Changed

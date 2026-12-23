@@ -139,6 +139,27 @@ describe("HeaderLimits", () => {
     expect(screen.queryByTestId("header-limits")).toBeNull();
   });
 
+  it("line: both windows side by side, label, percent and reset over the bar, without ticks", async () => {
+    headerRow();
+    const two = snapshot([provider("codex", [win("Current session", 42), weekly(7)])]);
+    const view = render(HeaderLimits, {}, backend({ snapshot: two }), { settings: { headerShow: "line" } });
+    const pill = await screen.findByTestId("header-limits");
+    expect(pill.dataset.style).toBe("line");
+    await waitFor(() => expect(pill.querySelectorAll("[data-gauge]")).toHaveLength(2));
+    expect(desktop(pill).textContent).toMatch(/^5H42%(2h|1h59m)W7%(3d|2d23h)$/);
+    expect(pill.querySelector("[data-even], [data-marker]")).toBeNull();
+    const gauges = Array.from(pill.querySelectorAll<HTMLElement>("[data-gauge]"));
+    expect(gauges.map((g) => g.lastElementChild!.matches("[aria-hidden]"))).toEqual([true, true]);
+    expect(gauges.map((g) => (g.lastElementChild!.firstElementChild as HTMLElement).style.width)).toEqual(["42%", "7%"]);
+    view.unmount();
+    // A provider with one window, then with none: one column, a dash.
+    const one = render(HeaderLimits, {}, backend({ snapshot: snapshot([provider("codex", [weekly(7)])]) }), { settings: { headerShow: "line" } });
+    await waitFor(() => expect(desktop(screen.getByTestId("header-limits")).textContent).toMatch(/^W7%(3d|2d23h)$/));
+    one.unmount();
+    render(HeaderLimits, {}, backend({ snapshot: snapshot([]) }), { settings: { headerShow: "line" } });
+    await waitFor(() => expect(desktop(screen.getByTestId("header-limits")).textContent).toBe("—"));
+  });
+
   it("P4: without data shows a dash and says so", async () => {
     headerRow();
     render(HeaderLimits, {}, backend({ snapshot: snapshot([]) }));
@@ -152,7 +173,7 @@ describe("HeaderLimits", () => {
   it("B5: on a phone shows a dot and the worst window's percent in its tone, whatever the desktop mode", async () => {
     headerRow();
     const s = snapshot([provider("codex", [runsOut("Current session", 30, 20), weekly(61)])]);
-    for (const headerShow of ["numbers", "bars", "forecast", "providers"]) {
+    for (const headerShow of ["numbers", "bars", "line", "forecast", "providers"]) {
       const view = render(HeaderLimits, {}, backend({ snapshot: s }), { settings: { headerShow } });
       const pill = await screen.findByTestId("header-limits");
       await waitFor(() => expect(phone(pill).textContent).toBe("●30%"));
