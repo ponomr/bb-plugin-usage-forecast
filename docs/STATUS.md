@@ -139,6 +139,10 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.90: the band with auto-compact on fits two lines, the owner's request.
+  Out: the question after switching it on past the threshold, which repeated
+  Compact and the text beside the switch. On a phone a headline about a limit
+  still keeps its own line, so that case is three.
 - 0.4.89: five header values instead of seven, chosen from all of them on live
   numbers, calm and short. Out: «Numbers» (160-192 px against 163-177 of the
   two rows, without the weekly reset the owner wants in the header) and

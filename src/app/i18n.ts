@@ -145,13 +145,13 @@ export const en = {
   autoCompact: "Auto compact",
   autoCompactAt: (p: string) => `Auto compact ${p}`,
   autoCompactHint: "Auto compact for this thread. Threshold: settings or context card.",
-  /** What auto-compact does next, after its threshold in the band. */
+  /** When auto-compact acts next, or why it does not, right after «Auto compact 80%» in the band. */
   autoCompactNext: {
     unsupported: "this agent cannot compact",
-    planned: (span: string) => `compacts in ${span}, before the cache expires`,
+    planned: (span: string) => `in ${span}, before the cache expires`,
     cooldown: (time: string) => `waits until ${time} after the last try`,
-    afterTurn: "compacts after this turn",
-    nextTurn: "compacts after the next turn",
+    afterTurn: "after this turn",
+    nextTurn: "after the next turn",
   },
   thresholdLabel: "Auto compact threshold, %",
   thresholdShort: "Threshold, %",
@@ -164,9 +164,6 @@ export const en = {
     `Auto compact: on at ${at}${actsAt === null ? "" : `, acts at ${actsAt}`}${atTokens === null ? "" : ` (${atTokens})`}${
       thread ? " (this thread)" : ""
     }${paused === null ? "" : `, paused for ${paused}`}`,
-  askPast: (p: string, t: string) => `Context is already at ${p}, past ${t}. Auto compact:`,
-  now: "Now",
-  afterNextReply: "After the next reply",
   // Compact log
   recentCompacts: "Recent compacts",
   trigger: { auto: "auto", manual: "manual" } satisfies Record<CompactLogEntry["trigger"], string>,
@@ -475,10 +472,10 @@ export const ru: Strings = {
   autoCompactHint: "Авто-компакт треда. Порог — в настройках или карточке контекста.",
   autoCompactNext: {
     unsupported: "этот агент не умеет сжиматься",
-    planned: (span) => `сожмётся через ${span}, до конца кэша`,
+    planned: (span) => `через ${span}, до конца кэша`,
     cooldown: (time) => `ждёт до ${time} после прошлой попытки`,
-    afterTurn: "сожмётся после этого хода",
-    nextTurn: "сожмётся после следующего хода",
+    afterTurn: "после этого хода",
+    nextTurn: "после следующего хода",
   },
   thresholdLabel: "Порог авто-компакта, %",
   thresholdShort: "Порог, %",
@@ -491,9 +488,6 @@ export const ru: Strings = {
     `Авто-компакт: вкл на ${at}${actsAt === null ? "" : `, срабатывает на ${actsAt}`}${atTokens === null ? "" : ` (${atTokens})`}${
       thread ? " (для треда)" : ""
     }${paused === null ? "" : `, пауза ещё ${paused}`}`,
-  askPast: (p, t) => `Контекст уже ${p}, выше порога ${t}. Авто-компакт:`,
-  now: "Сейчас",
-  afterNextReply: "После следующего ответа",
   recentCompacts: "Последние сжатия",
   trigger: { auto: "авто", manual: "вручную" },
   result: { compacted: "сжат", failed: "ошибка", unsupported: "не поддерживается", cancelled: "отменён" },
