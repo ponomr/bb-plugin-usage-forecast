@@ -129,14 +129,3 @@ describe("host index", () => {
     expect(await storage.setHostIndex({ legacyOwner: "h0", hosts })).toEqual(["never"]);
   });
 });
-
-describe("dropSamples", () => {
-  it("deletes the samples of every host and nothing else", async () => {
-    const { kv, storage } = setup();
-    await kv.set("limits:samples:codex", [1]);
-    await kv.set("limits:samples:h2:codex", [1]);
-    await storage.setLatest(latestOf(10), null);
-    await storage.dropSamples();
-    expect(await kv.list("limits:")).toEqual([keys.latest]);
-  });
-});

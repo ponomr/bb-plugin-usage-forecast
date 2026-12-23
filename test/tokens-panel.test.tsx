@@ -4,7 +4,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FADE_ROOM, HomeTokens } from "../src/app/home-tokens";
-import { COLLAPSED_KEY, storedView, TOP_SCOPE_KEY, TOP_VIEW_KEY, VIEW_KEY } from "../src/app/tokens-panel";
+import { TOP_SCOPE_KEY, TOP_VIEW_KEY, VIEW_KEY } from "../src/app/tokens-panel";
 import { dayBounds } from "../src/app/tokens-model";
 import { LAST_KEY } from "../src/app/tokens-last";
 import type { TokenDays, TokenDaysInput, TokenProjects, TokenThreads } from "../src/shared/contract";
@@ -258,7 +258,7 @@ describe("home Tokens widget, weekly limit and top threads", () => {
 
   it("lists the period's top threads with their share, hidden providers left out; a click opens the thread", async () => {
     const b = backend({ snapshot: limits, tokenDays: async (input) => answer(input), tokenThreads: async () => threads });
-    render(HostSection, {}, b, { settings: { hiddenProviders: "omp" } });
+    const view = render(HostSection, {}, b, { settings: { hiddenProviders: "omp" } });
     // The period is kept across renders; start from all time.
     fireEvent.click(await screen.findByRole("radio", { name: "All time" }));
     const list = await screen.findByTestId("top-threads");
@@ -270,12 +270,8 @@ describe("home Tokens widget, weekly limit and top threads", () => {
     expect(callsTo(b, "tokenThreads").at(-1)!.input).toEqual({ from: null, limit: 20 });
     const link = within(list).getByRole("link", { name: "Fix the band" });
     expect(link.getAttribute("href")).toBe("/threads/thr_big");
-    const seen: string[] = [];
-    const onPop = () => seen.push(window.location.pathname);
-    window.addEventListener("popstate", onPop);
     fireEvent.click(link);
-    window.removeEventListener("popstate", onPop);
-    expect(seen).toEqual(["/threads/thr_big"]);
+    expect(view.inspection.navigateCalls).toEqual([{ method: "toThread", threadId: "thr_big" }]);
   });
 
   it("counts the top list over each provider's current window: no shares, automation runs as ×N, an empty window keeps the switch", async () => {
@@ -291,7 +287,7 @@ describe("home Tokens widget, weekly limit and top threads", () => {
       tokenThreads: async (input) => ("windows" in input && input.windows !== undefined ? inWindow : threads),
     });
     render(HostSection, {}, b);
-    const scope = (v: string) => screen.getByTestId("top-scope").querySelector(`[data-scope="${v}"]`)!;
+    const scope = (v: string) => screen.getByTestId("top-scope").querySelector(`[data-choice="${v}"]`)!;
     await screen.findByTestId("top-scope");
     fireEvent.click(scope("week"));
     await waitFor(() => expect(screen.getByTestId("top-threads").querySelector('[data-thread="thr_run"]')).not.toBeNull());
@@ -372,7 +368,7 @@ describe("home Tokens widget, weekly limit and top threads", () => {
       daysSince: 0,
     };
     const b = backend({ snapshot: limits, tokenDays: async (input) => answer(input), tokenThreads: async () => threads, tokenProjects: async () => projects });
-    render(HostSection, {}, b, { settings: { hiddenProviders: "omp" } });
+    const view = render(HostSection, {}, b, { settings: { hiddenProviders: "omp" } });
     fireEvent.click(await screen.findByRole("radio", { name: "All time" }));
     const list = await screen.findByTestId("top-threads");
     // Threads first; projects are not asked for until shown.
@@ -388,12 +384,8 @@ describe("home Tokens widget, weekly limit and top threads", () => {
     const link = within(list).getByRole("link", { name: "ai-hub" });
     expect(link.getAttribute("href")).toBe("/projects/proj_hub");
     expect(within(list).queryByRole("link", { name: "No project" })).toBeNull();
-    const seen: string[] = [];
-    const onPop = () => seen.push(window.location.pathname);
-    window.addEventListener("popstate", onPop);
     fireEvent.click(link);
-    window.removeEventListener("popstate", onPop);
-    expect(seen).toEqual(["/projects/proj_hub"]);
+    expect(view.inspection.navigateCalls).toEqual([{ method: "toProject", projectId: "proj_hub" }]);
     fireEvent.click(within(list).getByRole("radio", { name: "Threads" }));
     expect(list.querySelectorAll("[data-thread]")).toHaveLength(2);
     expect(window.localStorage.getItem(TOP_VIEW_KEY)).toBe("threads");
@@ -424,7 +416,7 @@ describe("home Tokens widget, weekly limit and top threads", () => {
 
 describe("home Tokens widget, views", () => {
   const costs = (input: TokenDaysInput) => [{ providerId: "claude-code", sums: Array.from({ length: input.bounds.length - 1 }, () => 1), before: 0 }];
-  const pick = (view: string) => fireEvent.click(screen.getByTestId("tokens-view").querySelector(`[data-view="${view}"]`)!);
+  const pick = (view: string) => fireEvent.click(screen.getByTestId("tokens-view").querySelector(`[data-choice="${view}"]`)!);
 
   it("switches between everything, the totals with the heatmap and the totals alone, and remembers it on the device", async () => {
     const b = backend({
@@ -462,18 +454,6 @@ describe("home Tokens widget, views", () => {
     pick("full");
     expect(screen.getByTestId("token-table")).toBeTruthy();
     expect(window.localStorage.getItem(VIEW_KEY)).toBe("full");
-  });
-
-  it("before a view is picked follows the fold of older versions", () => {
-    window.localStorage.removeItem(VIEW_KEY);
-    window.localStorage.setItem(COLLAPSED_KEY, "1");
-    expect(storedView()).toBe("folded");
-    window.localStorage.setItem(COLLAPSED_KEY, "0");
-    expect(storedView()).toBe("full");
-    window.localStorage.setItem(VIEW_KEY, "medium");
-    expect(storedView()).toBe("medium");
-    window.localStorage.removeItem(VIEW_KEY);
-    window.localStorage.removeItem(COLLAPSED_KEY);
   });
 });
 

@@ -1,7 +1,7 @@
 // `bb usage-forecast …`. Calls the same service as the RPC.
 
 import { cliCommand, defineCli, PluginCliError, type PluginCliRegistration } from "@get-bb/plugin-sdk";
-import { CONTEXT_LIMIT_MAX_TOKENS, CONTEXT_LIMIT_MIN_TOKENS, overrideSchema, threadIdSchema, THRESHOLD_MAX_PERCENT, THRESHOLD_MIN_PERCENT, type HostLimits, type LimitsSnapshot, type ThreadState } from "../shared/contract";
+import { CONTEXT_LIMIT_MAX_TOKENS, CONTEXT_LIMIT_MIN_TOKENS, overrideSchema, threadIdSchema, THRESHOLD_MAX_PERCENT, THRESHOLD_MIN_PERCENT, type HostLimits, type LimitsSnapshot, type ThreadState, type Tokens } from "../shared/contract";
 import { formatPercent } from "../shared/thresholds";
 import { isHidden } from "../shared/hidden-providers";
 import { headroomReport, windowVerdict } from "../shared/headroom";
@@ -9,7 +9,7 @@ import { formatTokenCount, localPeriodStarts, type TokenPair } from "../shared/t
 import { providerCompactsAtPercent } from "./threads";
 import type { Service } from "./rpc";
 import { CODEX_PROVIDER_ID } from "./codex-resets";
-import type { TokenCounter, TokenThreadRow, TokenView } from "./token-counter";
+import type { TokenCounter, TokenThreadRow } from "./token-counter";
 import { DEFAULT_HOST, formatHeadroom, formatDuration, formatStatus, formatResetResult, formatCredits } from "./cli-format";
 import { hostName } from "../shared/accounts";
 
@@ -171,7 +171,7 @@ interface TokensReport {
   timeZone: string;
   dayStart: number;
   monthStart: number;
-  providers: TokenView["providers"];
+  providers: Tokens["providers"];
   threads: TokenThreadRow[];
   backfill: { done: boolean; threadsRead: number; threadsFailed: number };
 }

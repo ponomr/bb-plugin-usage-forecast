@@ -39,7 +39,7 @@ import {
   type PluginSettings,
   type ThreadsSdk,
 } from "./threads";
-import { cleanMessage } from "./messages";
+import { cleanMessage } from "../shared/messages";
 
 export const COOLDOWN_MS = 10 * 60_000;
 export const AFTER_WAIT_MS = 2 * 60_000;

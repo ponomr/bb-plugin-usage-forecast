@@ -20,7 +20,7 @@
 import type { HostLimits, LimitsSnapshot } from "../shared/contract";
 import { RECENT_COMPACTIONS } from "../shared/contract";
 import type { PollEvery } from "../shared/setting-enums";
-import { cleanMessage } from "./messages";
+import { cleanMessage } from "../shared/messages";
 import { EMPTY_LATEST, scopeOf, type HostEntry, type HostIndex, type HostScope, type Storage, type StoredLatest, type StoredProvider } from "./storage";
 import { accountKeys, applyAnswer, groupAccounts, rememberAccounts, type Fetched, type KnownAccounts } from "./provider-data";
 

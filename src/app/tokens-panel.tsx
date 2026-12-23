@@ -3,7 +3,8 @@
 // and a table per agent, for the home page widget. Data: RPC
 // `tokenDays` (src/server/token-counter.ts); model: tokens-model.ts.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { cn } from "../../lib/utils";
 import { providerColors, type ProviderColor } from "../shared/provider-colors";
 import type { TokenProjects, TokenThreads } from "../shared/contract";
@@ -11,8 +12,6 @@ import { formatTokenCount } from "../shared/tokens";
 import { providerName } from "./format";
 import {
   errorText,
-  openProject,
-  openThread,
   projectPath,
   readStored,
   threadPath,
@@ -65,49 +64,78 @@ import { CONTROL_HEIGHT, CONTROL_HOVER, tabClass, Toned } from "./ui";
 /** The period the user picked last, for every token view on the page. */
 const periodStore = createStore<TokenPeriod>(DEFAULT_TOKEN_PERIOD);
 
+/** A choice kept per device under `key`; `fallback` until one is picked. */
+function storedChoice<T extends string>(key: string, values: readonly T[], fallback: T) {
+  const stored = readStored(key);
+  const store = createStore<T>(values.find((v) => v === stored) ?? fallback);
+  return {
+    ...store,
+    set(value: T) {
+      writeStored(key, value);
+      store.set(value);
+    },
+  };
+}
+
 /** How much the widget shows: the totals, the totals with the heatmap, or everything. */
 type TokensView = "folded" | "medium" | "full";
 const TOKENS_VIEWS: readonly TokensView[] = ["folded", "medium", "full"];
-/** Per device: the view picked last. */
 export const VIEW_KEY = "usage-forecast:tokensView";
-/** Before 0.4.62 the widget only folded, "1" for folded; read while no view was picked. */
-export const COLLAPSED_KEY = "usage-forecast:tokensCollapsed";
+const viewStore = storedChoice(VIEW_KEY, TOKENS_VIEWS, "full");
 
-export function storedView(): TokensView {
-  const stored = readStored(VIEW_KEY);
-  return TOKENS_VIEWS.find((v) => v === stored) ?? (readStored(COLLAPSED_KEY) === "1" ? "folded" : "full");
-}
-
-const viewStore = createStore<TokensView>(storedView());
-
-function setView(view: TokensView) {
-  writeStored(VIEW_KEY, view);
-  viewStore.set(view);
-}
-
+/** The top list shows threads or projects. */
 type TopView = "threads" | "projects";
 const TOP_VIEWS: readonly TopView[] = ["threads", "projects"];
-/** Per device: the top list shows threads or projects. */
 export const TOP_VIEW_KEY = "usage-forecast:tokensTopView";
-const topViewStore = createStore<TopView>(readStored(TOP_VIEW_KEY) === "projects" ? "projects" : "threads");
-
-function setTopView(view: TopView) {
-  writeStored(TOP_VIEW_KEY, view);
-  topViewStore.set(view);
-}
+const topViewStore = storedChoice(TOP_VIEW_KEY, TOP_VIEWS, "threads");
 
 /** What the top list counts: the panel's period, or each provider's current 5-hour or weekly limit window. */
 type TopScope = "period" | "five" | "week";
 const TOP_SCOPES: readonly TopScope[] = ["period", "five", "week"];
 const SCOPE_MS: Record<Exclude<TopScope, "period">, number> = { five: 5 * HOUR_MS, week: 7 * DAY_MS };
-/** Per device: the top list's scope. */
 export const TOP_SCOPE_KEY = "usage-forecast:tokensTopScope";
-const storedScope = readStored(TOP_SCOPE_KEY);
-const topScopeStore = createStore<TopScope>(storedScope === "five" || storedScope === "week" ? storedScope : "period");
+const topScopeStore = storedChoice(TOP_SCOPE_KEY, TOP_SCOPES, "period");
 
-function setTopScope(scope: TopScope) {
-  writeStored(TOP_SCOPE_KEY, scope);
-  topScopeStore.set(scope);
+/** A row of choices, one picked: a single Tab stop, arrows move and pick. With `icon` the text is the button's name. */
+function Choices<T extends string>({
+  label,
+  testId,
+  values,
+  value,
+  pick,
+  text,
+  icon,
+  className,
+}: {
+  label: string;
+  testId: string;
+  values: readonly T[];
+  value: T;
+  pick: (value: T) => void;
+  text: (value: T) => string;
+  icon?: (value: T) => ReactNode;
+  className?: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className={cn("flex gap-1", className)} data-testid={testId} onKeyDown={choiceKeys}>
+      {values.map((v) => (
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={v === value}
+          tabIndex={v === value ? 0 : -1}
+          aria-label={icon && text(v)}
+          title={icon && text(v)}
+          data-choice={v}
+          className={cn(tabClass(v === value), icon && "inline-grid h-6 w-7 place-items-center px-0 max-md:pointer-coarse:h-9 max-md:pointer-coarse:w-9")}
+          onClick={() => pick(v)}
+        >
+          {icon ? icon(v) : text(v)}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /** A muted text button with a chevron that turns when open. */
@@ -142,30 +170,6 @@ function ViewIcon({ view }: { view: TokensView }) {
         <rect key={`${x} ${y}`} x={x} y={y} width={width} height={height} rx={1} />
       ))}
     </svg>
-  );
-}
-
-/** The widget's views as a row of icons, the look of the period switch. */
-function ViewSwitch({ s, view }: { s: Strings; view: TokensView }) {
-  return (
-    <div role="radiogroup" aria-label={s.tokensViewLabel} className="flex shrink-0 gap-1" data-testid="tokens-view" onKeyDown={choiceKeys}>
-      {TOKENS_VIEWS.map((v) => (
-        <button
-          key={v}
-          type="button"
-          role="radio"
-          aria-checked={v === view}
-          tabIndex={v === view ? 0 : -1}
-          aria-label={s.tokensView[v]}
-          title={s.tokensView[v]}
-          data-view={v}
-          className={cn(tabClass(v === view), "inline-grid h-6 w-7 place-items-center px-0 max-md:pointer-coarse:h-9 max-md:pointer-coarse:w-9")}
-          onClick={() => setView(v)}
-        >
-          <ViewIcon view={v} />
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -216,27 +220,6 @@ function Dot({ color, dark }: { color: ProviderColor | undefined; dark: boolean 
       className="inline-block size-2 shrink-0 rounded-full"
       style={{ backgroundColor: color === undefined ? "currentColor" : dark ? color.dark : color.light }}
     />
-  );
-}
-
-function PeriodSwitch({ s, period }: { s: Strings; period: TokenPeriod }) {
-  return (
-    <div role="radiogroup" aria-label={s.tokenPeriodLabel} className="flex flex-wrap gap-1" data-testid="token-periods" onKeyDown={choiceKeys}>
-      {TOKEN_PERIODS.map((p) => (
-        <button
-          key={p}
-          type="button"
-          role="radio"
-          aria-checked={p === period}
-          tabIndex={p === period ? 0 : -1}
-          data-period={p}
-          className={tabClass(p === period)}
-          onClick={() => periodStore.set(p)}
-        >
-          {s.tokenPeriod[p]}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -539,21 +522,17 @@ function TopList({
     <div className="flex flex-col gap-1 border-border border-t pt-2" data-testid="top-threads" data-view={view}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">{s.tokensTop}</span>
-        <div role="radiogroup" aria-label={s.tokensTopViewLabel} className="flex gap-1" data-testid="top-view" onKeyDown={choiceKeys}>
-          {TOP_VIEWS.map((v) => (
-            <button key={v} type="button" role="radio" aria-checked={v === view} tabIndex={v === view ? 0 : -1} data-view={v} className={tabClass(v === view)} onClick={() => setTopView(v)}>
-              {s.tokensTopView[v]}
-            </button>
-          ))}
-        </div>
+        <Choices label={s.tokensTopViewLabel} testId="top-view" values={TOP_VIEWS} value={view} pick={topViewStore.set} text={(v) => s.tokensTopView[v]} />
       </div>
-      <div role="radiogroup" aria-label={s.tokensTopScopeLabel} className="flex flex-wrap gap-1" data-testid="top-scope" onKeyDown={choiceKeys}>
-        {TOP_SCOPES.map((v) => (
-          <button key={v} type="button" role="radio" aria-checked={v === scope} tabIndex={v === scope ? 0 : -1} data-scope={v} className={tabClass(v === scope)} onClick={() => setTopScope(v)}>
-            {v === "period" ? s.tokenPeriod[period] : s.tokensTopScope[v]}
-          </button>
-        ))}
-      </div>
+      <Choices
+        label={s.tokensTopScopeLabel}
+        testId="top-scope"
+        values={TOP_SCOPES}
+        value={scope}
+        pick={topScopeStore.set}
+        text={(v) => (v === "period" ? s.tokenPeriod[period] : s.tokensTopScope[v])}
+        className="flex-wrap"
+      />
       {body}
       {more > 0 ? (
         <div>
@@ -587,10 +566,11 @@ function ThreadRows({
   colors: Map<string, ProviderColor>;
   dark: boolean;
 }) {
+  const navigate = useBbNavigate();
   return (open ? rows : rows.slice(0, TOP_THREADS)).map((t) => (
     <div key={t.threadId} className="flex items-center gap-1.5 tabular-nums" data-thread={t.threadId}>
       <Dot color={colors.get(t.providerId)} dark={dark} />
-      <a href={threadPath(t.threadId)} className="min-w-0 flex-1 truncate hover:underline" onClick={routerClick(() => openThread(t.threadId))}>
+      <a href={threadPath(t.threadId)} className="min-w-0 flex-1 truncate hover:underline" onClick={routerClick(() => navigate.toThread(t.threadId))}>
         {t.title ?? s.tokensUntitled}
       </a>
       {t.runs !== undefined ? (
@@ -645,6 +625,7 @@ function visibleProjects(data: TokenProjects | undefined, hidden: readonly strin
 
 /** The projects, each with a bar against the first, its tokens, share of the period and thread count. */
 function ProjectRows({ s, data, hidden, open, total }: { s: Strings; data: TokenProjects; hidden: readonly string[]; open: boolean; total: number }) {
+  const navigate = useBbNavigate();
   const all = visibleProjects(data, hidden);
   if (all.length === 0) return <span className="text-muted-foreground">{s.tokensNoData}</span>;
   const max = all[0]!.all;
@@ -654,7 +635,7 @@ function ProjectRows({ s, data, hidden, open, total }: { s: Strings; data: Token
     return (
       <div key={p.key} className="flex items-center gap-1.5 tabular-nums" data-project={p.projectId ?? ""}>
         {named ? (
-          <a href={projectPath(p.projectId!)} className="w-60 min-w-0 max-w-[45%] shrink truncate hover:underline" onClick={routerClick(() => openProject(p.projectId!))}>
+          <a href={projectPath(p.projectId!)} className="w-60 min-w-0 max-w-[45%] shrink truncate hover:underline" onClick={routerClick(() => navigate.toProject(p.projectId!))}>
             {label}
           </a>
         ) : (
@@ -733,10 +714,19 @@ export function TokensPanel() {
   return (
     <div className="@container flex w-full min-w-0 flex-col gap-3 text-sm" aria-busy={query.data === undefined} data-testid="tokens-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <PeriodSwitch s={s} period={period} />
+        <Choices label={s.tokenPeriodLabel} testId="token-periods" values={TOKEN_PERIODS} value={period} pick={periodStore.set} text={(p) => s.tokenPeriod[p]} className="flex-wrap" />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {view !== "folded" && data.since !== null ? <span className="text-muted-foreground">{s.tokensSince(dayText(s, data.since, true))}</span> : null}
-          <ViewSwitch s={s} view={view} />
+          <Choices
+            label={s.tokensViewLabel}
+            testId="tokens-view"
+            values={TOKENS_VIEWS}
+            value={view}
+            pick={viewStore.set}
+            text={(v) => s.tokensView[v]}
+            icon={(v) => <ViewIcon view={v} />}
+            className="shrink-0"
+          />
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">

@@ -31,7 +31,7 @@ export function readCacheLife(row: unknown): CacheLife | null {
 }
 
 /** When the planned compact runs and when the cache expires. */
-export function cachePlan(life: CacheLife, leadMs = CACHE_LEAD_MS): { runAt: number; expiresAt: number } {
+export function cachePlan(life: CacheLife): { runAt: number; expiresAt: number } {
   const expiresAt = life.at + life.ttlMs;
-  return { runAt: Math.max(life.at, expiresAt - leadMs), expiresAt };
+  return { runAt: Math.max(life.at, expiresAt - CACHE_LEAD_MS), expiresAt };
 }

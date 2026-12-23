@@ -15,7 +15,6 @@ import {
 import { providerName } from "./format";
 import { STRINGS, type Strings } from "./i18n";
 import { createStore } from "./store";
-import { threadIdOfPath } from "./header-model";
 import {
   API_COST,
   browserLang,
@@ -84,95 +83,21 @@ export function useFloatWidget(): FloatWidget {
   return FLOAT_WIDGET.parse(useSettings().values?.floatWidget);
 }
 
-// A press on the card's style switch redraws every limits card at once,
-// before the snapshot follows the save. The pressed style stays while its
-// saves run and until the stored style leaves the value it had at the press (the save landed, or another window
-// changed it). A failed save brings the stored style back with a note.
-// Saves run one at a time, so a slow first one cannot land after a later one.
-
-/** `from`: the stored style at the press; `saving`: a save of this press is running or queued. */
-type StylePress = { style: CardStyle; from: CardStyle; saving: boolean };
-
-const stylePress = createStore<StylePress | null>(
-  null,
-  (a, b) => a === b || (a !== null && b !== null && a.style === b.style && a.from === b.from && a.saving === b.saving),
-);
-/** True after a failed save, until the next press or STYLE_ERROR_MS. */
-const styleFailed = createStore(false);
-const STYLE_ERROR_MS = 8_000;
-let styleErrorTimer: ReturnType<typeof setTimeout> | undefined;
-/** The save running now, and the style the last press wants after it. */
-let styleSending = false;
-let styleQueued: CardStyle | null = null;
-
-/** Drops a pressed style and its note; for tests, whose renders share this module. */
-export function clearCardStylePress() {
-  stylePress.set(null);
-  styleFailed.set(false);
-  clearTimeout(styleErrorTimer);
-  styleSending = false;
-  styleQueued = null;
-}
-
-function sendCardStyle(send: (style: CardStyle) => Promise<unknown>, style: CardStyle) {
-  styleSending = true;
-  send(style).then(
-    () => {
-      styleSending = false;
-      const queued = styleQueued;
-      styleQueued = null;
-      if (queued !== null && queued !== style) return sendCardStyle(send, queued);
-      const press = stylePress.get();
-      if (press !== null) stylePress.set({ ...press, saving: false });
-    },
-    () => {
-      styleSending = false;
-      styleQueued = null;
-      stylePress.set(null);
-      styleFailed.set(true);
-      clearTimeout(styleErrorTimer);
-      styleErrorTimer = setTimeout(() => styleFailed.set(false), STYLE_ERROR_MS);
-    },
-  );
-}
-
-/** The card's stored style; rows until the snapshot loads. */
-const useStoredCardStyle = (): CardStyle => CARD_STYLE.parse(useSnapshot().data?.cardStyle);
-
-/** The stored card style, or the style just pressed. */
+/** The limits card's stored style; rows until the snapshot loads. */
 export function useCardStyle(): CardStyle {
-  const stored = useStoredCardStyle();
-  const press = useSyncExternalStore(stylePress.subscribe, stylePress.get, stylePress.get);
-  const settled = press !== null && !press.saving && stored !== press.from;
-  useEffect(() => {
-    if (settled) stylePress.set(null);
-  }, [settled]);
-  return press === null || settled ? stored : press.style;
+  return CARD_STYLE.parse(useSnapshot().data?.cardStyle);
 }
 
-/** True for a while after the card's style failed to save. */
-export function useCardStyleFailed(): boolean {
-  return useSyncExternalStore(styleFailed.subscribe, styleFailed.get, styleFailed.get);
-}
-
-/** The card's style switch: the shown style and a choice that applies at once; choosing the shown style does nothing. */
-export function useCardStyleChoice(): { style: CardStyle; choose: (next: CardStyle) => void } {
-  const style = useCardStyle();
-  const stored = useStoredCardStyle();
-  const mutation = experimental_useRpcMutation({ contract: usageForecastContract, method: "setCardStyle" });
-  const choose = useCallback(
-    (next: CardStyle) => {
-      if (next === style) return;
-      clearTimeout(styleErrorTimer);
-      styleFailed.set(false);
-      const press = stylePress.get();
-      stylePress.set({ style: next, from: press?.saving ? press.from : stored, saving: true });
-      if (styleSending) styleQueued = next;
-      else sendCardStyle((cardStyle) => mutation.mutate({ cardStyle }), next);
-    },
-    [style, stored, mutation],
-  );
-  return { style, choose };
+/** Saves the card's style; every open card shows it at once, and a failed save brings the stored one back. */
+export function useSetCardStyle(): { choose: (cardStyle: CardStyle) => void; failed: boolean } {
+  const mutation = experimental_useRpcMutation({
+    contract: usageForecastContract,
+    method: "setCardStyle",
+    optimistic: ({ cardStyle }, cache) => cache.update("snapshot", null, (current) => ({ ...current, cardStyle })),
+  });
+  // `mutation.error` carries the failure to the card.
+  const choose = useCallback((cardStyle: CardStyle) => void mutation.mutate({ cardStyle }).catch(() => {}), [mutation]);
+  return { choose, failed: mutation.error !== null };
 }
 
 /** The `showBand` setting; on until the settings load and unless it is switched off. */
@@ -298,12 +223,6 @@ export function projectPath(projectId: string): string {
   return `/projects/${encodeURIComponent(projectId)}`;
 }
 
-/** Opens a project in the web app's router, as `openThread`. */
-export function openProject(projectId: string): void {
-  window.history.pushState(window.history.state, "", projectPath(projectId));
-  window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
-}
-
 /** Tokens since each mark, hour-exact; off with no marks. */
 export function useTokenMarks(marks: readonly number[]) {
   const query = experimental_useRpcQuery({
@@ -321,12 +240,6 @@ export function useTokenMarks(marks: readonly number[]) {
 /** The path of a thread in the web app. */
 export function threadPath(threadId: string): string {
   return `/threads/${encodeURIComponent(threadId)}`;
-}
-
-/** Opens a thread the way `useOpenSettings` opens the settings: push the route, let the router follow `popstate`. */
-export function openThread(threadId: string): void {
-  window.history.pushState(window.history.state, "", threadPath(threadId));
-  window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
 }
 
 /** False until bb has loaded the plugin's settings; the hooks above and below give their defaults meanwhile. */
@@ -503,11 +416,6 @@ export function usePathname(): string {
     };
   }, []);
   return path;
-}
-
-/** The open thread from the app path. */
-export function usePathThreadId(): string | null {
-  return threadIdOfPath(usePathname());
 }
 
 /** Re-renders every minute so "resets in 2h" and "5m ago" stay current. */

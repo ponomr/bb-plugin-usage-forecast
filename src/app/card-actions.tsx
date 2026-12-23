@@ -5,8 +5,9 @@
 
 import type { ReactNode } from "react";
 import { formatAgo, formatSpan } from "./format";
-import { useCardStyleChoice, useCardStyleFailed, useOpenSettings, useRefreshLimits, useStrings } from "./hooks";
+import { useCardStyle, useOpenSettings, useRefreshLimits, useSetCardStyle, useStrings } from "./hooks";
 import { CONTROL_HOVER, ICON_BUTTON, PHONE_EDGE_32, SELECTED, Toned } from "./ui";
+import type { CardStyle } from "../shared/setting-enums";
 import { cn } from "../../lib/utils";
 
 const ICON = "size-3.5";
@@ -47,9 +48,9 @@ const STYLES = [
 ] as const;
 
 /** The limits card's style: two segments, the shown one marked; a press on the other switches at once. */
-function StyleSwitch() {
+function StyleSwitch({ choose }: { choose: (style: CardStyle) => void }) {
   const s = useStrings();
-  const { style, choose } = useCardStyleChoice();
+  const style = useCardStyle();
   return (
     <div role="group" aria-label={s.cardStyleLabel} className="inline-flex shrink-0 gap-px rounded-md border border-border p-px" data-testid="card-style-toggle">
       {STYLES.map(({ style: option, Icon }) => {
@@ -62,7 +63,7 @@ function StyleSwitch() {
             title={s.cardStyleOption[option]}
             aria-label={s.cardStyleOption[option]}
             aria-pressed={on}
-            onClick={() => choose(option)}
+            onClick={on ? undefined : () => choose(option)}
             className={cn(
               "inline-flex h-6 w-7 cursor-pointer items-center justify-center rounded-[5px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
               "max-md:pointer-coarse:h-8 max-md:pointer-coarse:w-10",
@@ -76,12 +77,6 @@ function StyleSwitch() {
       })}
     </div>
   );
-}
-
-/** Shown under the actions after a failed style save. */
-function StyleError() {
-  const s = useStrings();
-  return useCardStyleFailed() ? <Toned tone="red">{s.cardStyleFailed}</Toned> : null;
 }
 
 /** An eight-toothed cog with a hole: the usual settings sign. */
@@ -145,12 +140,13 @@ export function CardActions({
   const s = useStrings();
   const { refresh, pending, error } = useRefreshLimits();
   const openSettings = useOpenSettings();
+  const { choose, failed } = useSetCardStyle();
   const full = pending ? s.refreshing : polledAt === null ? s.notPolledYet : s.updated(formatAgo(s, polledAt, now));
   const text = short && !pending && polledAt !== null ? formatSpan(s, Math.max(0, now - polledAt)) : full;
   return (
     <div className="flex flex-col gap-0.5" data-testid="card-actions">
       <div className="flex items-center gap-1">
-        {styleToggle ? <StyleSwitch /> : null}
+        {styleToggle ? <StyleSwitch choose={choose} /> : null}
         <span
           // A phone's larger buttons leave less room: there the age wraps instead of being cut.
           className={cn("min-w-0 flex-1 truncate text-muted-foreground max-md:pointer-coarse:whitespace-normal", short && "text-right tabular-nums")}
@@ -174,7 +170,7 @@ export function CardActions({
         {children}
       </div>
       {error === null ? null : <Toned tone="red">{error}</Toned>}
-      {styleToggle ? <StyleError /> : null}
+      {failed ? <Toned tone="red">{s.cardStyleFailed}</Toned> : null}
     </div>
   );
 }

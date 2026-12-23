@@ -10,10 +10,6 @@
 import { defineRpcContract } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 
-/** The outcomes `account/rateLimitResetCredit/consume` documents; another string passes through. */
-export const RESET_OUTCOMES = ["reset", "nothingToReset", "noCredit", "alreadyRedeemed"] as const;
-export type ResetOutcome = (typeof RESET_OUTCOMES)[number];
-
 const creditSchema = z.object({
   /** The credit's title from Codex, e.g. "Full reset (Weekly + 5 hr)". */
   title: z.string().nullable(),
@@ -111,18 +107,6 @@ export function parseResetConsume(result: unknown): ResetConsumeAnswer {
   const parsed = consumeSchema.safeParse(result);
   if (!parsed.success) return { status: "error", message: "Codex answered in an unknown format." };
   return { status: "ok", outcome: parsed.data.outcome };
-}
-
-/** @public True for an outcome the Codex docs list; unknown strings pass through elsewhere. */
-export function isKnownOutcome(outcome: string): outcome is ResetOutcome {
-  return (RESET_OUTCOMES as readonly string[]).includes(outcome);
-}
-
-/** Error text safe to log and show: one line, no e-mail addresses, at most 200 characters. */
-export function safeMessage(text: string): string {
-  const line = text.replace(/\s+/g, " ").trim();
-  const clean = line.replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "<redacted>");
-  return clean.length > 200 ? `${clean.slice(0, 199)}…` : clean || "Unknown error.";
 }
 
 // --- The server's view --------------------------------------------------------

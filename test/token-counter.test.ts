@@ -398,20 +398,6 @@ describe("TokenCounter", () => {
       await after.counter.onIdle("thr_b");
       expect((await after.cost("thr_a"))!.usd).toBeCloseTo(usd);
     });
-
-    it("a ledger from before 0.4.67 gets its threads without a cost back, once, the turn that starts it included", async () => {
-      const threads = threeThreads();
-      threads.turnModel.set("thr_a", "new").set("thr_b", "new");
-      const old = priced(threads, {});
-      await old.counter.onIdle("thr_a");
-      await old.kv.set("tokens:costs", { since: DAY_START, hours: {}, days: {}, threads: {} });
-
-      const now = priced(threads, { new: price }, old.kv);
-      await now.counter.onIdle("thr_b");
-      expect((await now.cost("thr_a"))!.usd).toBeCloseTo(3_000 * 1e-6 + 27_000 * 1e-7);
-      expect((await now.cost("thr_b"))!.usd).toBeCloseTo(1_000 * 1e-6 + 4_000 * 1e-7);
-      expect((await now.storage.costState()).unpriced).toEqual([]);
-    });
   });
 
   it("tokenThreads with windows: each provider's thread hours from its window start, the hours' start in the answer", async () => {

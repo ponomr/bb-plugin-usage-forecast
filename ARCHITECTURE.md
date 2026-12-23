@@ -71,20 +71,20 @@ Local imports use file stems except for the pool and codex-resets modules.
 | components/ui/coarse-pointer-sizing.ts | Pointer sizes | — |
 | components/ui/input.tsx | Input | coarse-pointer-sizing, motion, utils, react |
 | components/ui/motion.ts | Motion | — |
-| host.ts | Host dispatch | codex-app-server, src/shared/codex-resets.ts, @get-bb/plugin-sdk/host |
+| host.ts | Host dispatch | codex-app-server, src/shared/codex-resets.ts, messages, @get-bb/plugin-sdk/host |
 | lib/utils.ts | Class merging | clsx, tailwind-merge |
-| server.ts | Server wiring | i18n, auto-compact, cli, src/server/codex-resets.ts, extra-sources, form-language, limit-notifier, messages, poller, src/server/pool.ts, prices, rpc, storage, threads, token-counter, turn-poll, src/shared/codex-resets.ts, contract, setting-enums, @get-bb/plugin-sdk, zod |
+| server.ts | Server wiring | i18n, auto-compact, cli, src/server/codex-resets.ts, extra-sources, form-language, limit-notifier, poller, src/server/pool.ts, prices, rpc, storage, threads, token-counter, turn-poll, src/shared/codex-resets.ts, contract, setting-enums, @get-bb/plugin-sdk, zod |
 | src/app/auto-compact-next.ts | Auto-compact next step | contract |
 | src/app/banner-windows.tsx | Limit rows and bars | utils, format, hooks, model, reset-credits, ui, contract, plan, thresholds |
 | src/app/banner.tsx | Composer band | button, auto-compact-next, banner-windows, card-actions, context-row, format, header-model, hooks, model, settings-section, tokens-panel, ui, contract, plan, thresholds, tokens, react |
-| src/app/card-actions.tsx | Card controls | utils, format, hooks, ui, react |
+| src/app/card-actions.tsx | Card controls | utils, format, hooks, ui, setting-enums, react |
 | src/app/context-row.tsx | Context panel | button, input, format, hooks, i18n, model, ui, contract, thresholds, @get-bb/plugin-sdk/app, react |
 | src/app/float-widget.tsx | Floating widget | format, header-model, hooks, i18n, model, ring-icon, ui, contract, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
 | src/app/format.ts | Display formatting | i18n, contract, thresholds, windows |
 | src/app/header-model.ts | Header projection | i18n, indicator, model, contract |
 | src/app/header-widget.tsx | Header overlay | format, header-model, hooks, i18n, indicator, model, sidebar-card, ui, contract, setting-enums, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
 | src/app/home-tokens.tsx | Home widget | hooks, tokens-panel, @get-bb/plugin-sdk/app, react |
-| src/app/hooks.ts | SDK subscriptions | header-model, i18n, store, tokens-model, contract, hidden-providers, setting-enums, subscription-prices, tokens, @get-bb/plugin-sdk/app, react |
+| src/app/hooks.ts | SDK subscriptions | i18n, store, tokens-model, contract, hidden-providers, setting-enums, subscription-prices, tokens, @get-bb/plugin-sdk/app, react |
 | src/app/i18n.ts | Bilingual text | tokens-model, contract, pace, setting-enums, summary |
 | src/app/indicator-store.ts | Indicator feeder | format, header-model, hooks, i18n, indicator, model, store, contract, setting-enums, @get-bb/plugin-sdk/app, react |
 | src/app/indicator.ts | Worst window | format, i18n, model, src/app/pool.ts, accounts, contract, hidden-providers, pace, thresholds |
@@ -93,7 +93,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/app/preview-section.tsx | Live preview | banner, float-widget, header-widget, hooks, ring-icon, sidebar-card, react |
 | src/app/reset-credits.tsx | Credit confirmation | button, utils, format, hooks, ui, src/shared/codex-resets.ts, react |
 | src/app/ring-icon.tsx | Footer arcs | utils, indicator-store, model, theme, ui, thresholds, react |
-| src/app/settings-section.tsx | Plugin settings | button, format, hooks, model, ui, contract, @get-bb/plugin-sdk/app, react |
+| src/app/settings-section.tsx | Plugin settings | button, format, hooks, model, ui, contract, setting-enums, @get-bb/plugin-sdk/app |
 | src/app/sidebar-card.tsx | Provider cards | utils, banner, card-actions, format, hooks, i18n, indicator, model, src/app/pool.ts, reset-credits, ui, src/shared/codex-resets.ts, contract, plan, @get-bb/plugin-sdk/app, react |
 | src/app/store.ts | External stores | — |
 | src/app/theme.ts | Dark mode | react |
@@ -104,11 +104,10 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/server/auto-compact.ts | Compaction policy | i18n, messages, storage, threads, compact-timing, contract, summary |
 | src/server/cli-format.ts | CLI presentation | accounts, src/shared/codex-resets.ts, contract, forecast, headroom, hidden-providers, pace, plan, thresholds, windows |
 | src/server/cli.ts | CLI commands | cli-format, src/server/codex-resets.ts, rpc, threads, token-counter, accounts, contract, headroom, hidden-providers, thresholds, tokens, @get-bb/plugin-sdk |
-| src/server/codex-resets.ts | Reset cache | src/shared/codex-resets.ts, contract, node:crypto |
-| src/server/extra-sources.ts | Other plugins' limits | messages, src/server/pool.ts, zod |
+| src/server/codex-resets.ts | Reset cache | src/shared/codex-resets.ts, contract, messages, node:crypto |
+| src/server/extra-sources.ts | Other plugins' limits | poller, src/server/pool.ts, messages, zod |
 | src/server/form-language.ts | Form reload | messages, setting-enums |
 | src/server/limit-notifier.ts | Limit pushes | format, i18n, messages, storage, threads, accounts, forecast, hidden-providers, thresholds, windows |
-| src/server/messages.ts | Message cleaning | — |
 | src/server/poller.ts | Host polling | messages, provider-data, storage, contract |
 | src/server/pool.ts | Pool source | messages, poller, storage, contract, headroom, setting-enums, node:crypto, zod |
 | src/server/prices.ts | API price table | storage, costs |
@@ -116,7 +115,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/server/rpc.ts | RPC service | auto-compact, src/server/codex-resets.ts, poller, src/server/pool.ts, storage, threads, contract, hidden-providers, setting-enums |
 | src/server/storage.ts | KV persistence | contract, costs, forecast, pace, setting-enums, tokens, @get-bb/plugin-sdk |
 | src/server/threads.ts | Thread operations | storage, contract, hidden-providers, setting-enums, zod |
-| src/server/token-counter.ts | Token collection | storage, threads, costs, tokens |
+| src/server/token-counter.ts | Token collection | storage, threads, contract, costs, tokens |
 | src/server/turn-poll.ts | Poll after a turn | — |
 | src/shared/accounts.ts | Account grouping | contract |
 | src/shared/codex-resets.ts | Host schemas | @get-bb/plugin-sdk, zod |
@@ -126,6 +125,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/shared/forecast.ts | Window projection | thresholds, windows |
 | src/shared/headroom.ts | CLI verdicts | accounts, contract, forecast, hidden-providers, pace, thresholds |
 | src/shared/hidden-providers.ts | Provider visibility | — |
+| src/shared/messages.ts | Message cleaning | — |
 | src/shared/pace.ts | Pace hysteresis | forecast, thresholds |
 | src/shared/plan-prices.ts | Plan prices | — |
 | src/shared/plan.ts | Plan labels | — |
@@ -149,11 +149,11 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
 | test/banner-hosts.test.tsx | app.tsx, test/app-fixtures.tsx |
 | test/banner-providers.test.tsx | src/app/model.ts, src/shared/contract.ts, test/app-fixtures.tsx, test/banner-fixtures.tsx |
 | test/banner.test.tsx | src/app/model.ts, src/shared/contract.ts, src/shared/windows.ts, test/app-fixtures.tsx, test/banner-fixtures.tsx |
-| test/card-style.test.tsx | src/app/hooks.ts, src/app/sidebar-card.tsx, test/app-fixtures.tsx |
+| test/card-style.test.tsx | src/app/sidebar-card.tsx, test/app-fixtures.tsx |
 | test/cli-headroom.fixture.ts | src/shared/contract.ts, src/shared/forecast.ts, src/shared/windows.ts |
 | test/cli-headroom.test.ts | src/server/cli.ts, src/server/rpc.ts, src/shared/contract.ts, src/shared/headroom.ts, src/shared/windows.ts, test/cli-headroom.fixture.ts |
 | test/cli.test.ts | src/server/auto-compact.ts, src/server/cli.ts, src/server/poller.ts, src/server/rpc.ts, src/server/threads.ts, src/server/token-counter.ts, src/shared/contract.ts, src/shared/forecast.ts, src/shared/windows.ts, test/helpers.ts |
-| test/closed-windows.test.ts | src/server/poller.ts, src/server/storage.ts, src/shared/forecast.ts, src/shared/windows.ts, test/helpers.ts |
+| test/closed-windows.test.ts | src/server/poller.ts, src/shared/windows.ts, test/helpers.ts |
 | test/codex-resets-card.test.tsx | src/app/sidebar-card.tsx, test/app-fixtures.tsx |
 | test/codex-resets.test.ts | src/host/codex-app-server.ts, src/server/cli.ts, src/server/codex-resets.ts, src/server/rpc.ts, src/shared/codex-resets.ts, src/shared/contract.ts, test/helpers.ts |
 | test/compact-timing.test.ts | src/shared/compact-timing.ts, src/shared/setting-enums.ts |
@@ -179,7 +179,7 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
 | test/plan.test.ts | src/shared/plan.ts |
 | test/plugin.test.ts | server.ts, src/shared/contract.ts, src/shared/windows.ts, test/helpers.ts |
 | test/poller-hosts.test.ts | src/server/poller.ts, src/server/storage.ts, src/shared/accounts.ts, src/shared/windows.ts, test/helpers.ts |
-| test/poller.test.ts | src/server/limit-notifier.ts, src/server/messages.ts, src/server/poller.ts, src/server/storage.ts, src/shared/contract.ts, src/shared/windows.ts, test/helpers.ts |
+| test/poller.test.ts | src/server/limit-notifier.ts, src/server/poller.ts, src/server/storage.ts, src/shared/contract.ts, src/shared/messages.ts, src/shared/windows.ts, test/helpers.ts |
 | test/pool-app.test.ts | src/app/i18n.ts, src/app/indicator.ts, src/app/model.ts, src/app/pool.ts, src/server/cli.ts, src/server/rpc.ts, src/shared/contract.ts, src/shared/headroom.ts, src/shared/windows.ts, test/cli-headroom.fixture.ts |
 | test/pool.test.ts | src/server/pool.ts, src/server/storage.ts, src/shared/setting-enums.ts, src/shared/windows.ts, test/helpers.ts |
 | test/prices.test.ts | src/server/prices.ts, src/server/storage.ts |

@@ -583,4 +583,3 @@ export const usageForecastContract = defineRpcContract({
     output: codexResetResultSchema,
   },
 });
-export type UsageForecastContract = typeof usageForecastContract;

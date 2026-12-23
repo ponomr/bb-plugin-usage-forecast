@@ -18,8 +18,9 @@
 // be costly for them (it runs a terminal command there).
 
 import { z } from "zod";
-import { cleanMessage } from "./messages";
+import { cleanMessage } from "../shared/messages";
 import { poolUsage } from "./pool";
+import { withTimeout } from "./poller";
 
 export const LIST_METHOD = "provider-usage.v1.listResources";
 const GET_METHOD = "provider-usage.v1.getResource";
@@ -76,14 +77,6 @@ interface Resource {
   hostId: string | null;
 }
 
-function timeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const expired = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`no answer in ${Math.round(ms / 1000)} s`)), ms);
-  });
-  return Promise.race([promise, expired]).finally(() => clearTimeout(timer));
-}
-
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 export class ExtraSources {
@@ -131,7 +124,7 @@ export class ExtraSources {
 
   private async read(r: Resource): Promise<unknown> {
     try {
-      const answer = await timeout(this.deps.rpc(r.pluginId, GET_METHOD, { resourceId: r.id, refresh: false }, resourceOutput), this.callTimeout);
+      const answer = await withTimeout(this.deps.rpc(r.pluginId, GET_METHOD, { resourceId: r.id, refresh: false }, resourceOutput), this.callTimeout);
       const usage = poolUsage(answer.usage);
       if (usage === null) return { status: "error", message: `${r.pluginId}: unreadable usage` };
       this.warn(r.pluginId, null);
@@ -156,7 +149,7 @@ export class ExtraSources {
     const lists = await Promise.all(
       ids.map(async (pluginId) => {
         try {
-          const out = await timeout(this.deps.rpc(pluginId, LIST_METHOD, {}, resourcesOutput), this.callTimeout);
+          const out = await withTimeout(this.deps.rpc(pluginId, LIST_METHOD, {}, resourcesOutput), this.callTimeout);
           return out.resources.map((r) => ({
             pluginId,
             id: r.id,
