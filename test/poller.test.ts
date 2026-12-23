@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanMessage } from "../src/server/messages";
+import { cleanMessage } from "../src/shared/messages";
 import { backoffMinutes, IDLE_AFTER_MS, Poller, pollMinutes, toSnapshot } from "../src/server/poller";
 import { MAX_CLOSED_WINDOWS } from "../src/server/storage";
 import { HOUR_MS, windowKey } from "../src/shared/windows";
@@ -360,10 +360,12 @@ describe("pace state", () => {
 });
 
 describe("cleanMessage", () => {
-  it("masks e-mails and bounds the length", () => {
+  it("makes one line, masks e-mails and bounds the length", () => {
     expect(cleanMessage(new Error("bad token for a.b+c@mail.example.org"))).toBe("bad token for <email>");
     expect(cleanMessage("x".repeat(600))).toHaveLength(500);
     expect(cleanMessage({})).toBe("Unknown error");
+    expect(cleanMessage("  ")).toBe("Unknown error");
+    expect(cleanMessage("Not signed in as owner@example.com\n  try again")).toBe("Not signed in as <email> try again");
     expect(iso(0)).toBe("1970-01-01T00:00:00.000Z");
   });
 });

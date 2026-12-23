@@ -18,15 +18,13 @@ import {
   TOKEN_RETENTION_MS,
   tokenEventFromRow,
   withOutSince,
-  type ProjectSum,
-  type ProviderDays,
   type TokenEvent,
   type TokenPair,
   type ThreadSum,
   type TokenState,
 } from "../shared/tokens";
-import { addCost, costByBounds, costOf, emptyCostState, missedGrowth, threadCost, threadPeriodCost, withUnpriced, type CostState, type ModelGrowth, type Price, type ProviderCosts } from "../shared/costs";
-import type { ThreadCost } from "../shared/contract";
+import { addCost, costByBounds, costOf, emptyCostState, threadCost, threadPeriodCost, withUnpriced, type CostState, type ModelGrowth, type Price } from "../shared/costs";
+import type { TokenDays, TokenMarks, TokenProjects, Tokens, TokenThreads } from "../shared/contract";
 import { MAX_VALUE_BYTES, type Storage } from "./storage";
 import { readThreadInfo, type ThreadsSdk } from "./threads";
 
@@ -58,43 +56,6 @@ interface TokenCounterDeps {
   sleep?: (ms: number) => Promise<void>;
 }
 
-export interface TokenView {
-  thread: (TokenPair & { cost?: ThreadCost }) | null;
-  providers: Array<{ providerId: string; today: TokenPair; month: TokenPair }>;
-  backfillDone: boolean;
-}
-
-/** RPC `tokenDays`: the buckets summed into the caller's local days. */
-export interface TokenDaysView {
-  providers: ProviderDays[];
-  outSince: number | null;
-  /** The start of the earliest bucket; null with none. */
-  since: number | null;
-  backfillDone: boolean;
-  costs?: ProviderCosts[];
-  costSince?: number | null;
-}
-
-/** RPC `tokenThreads`. */
-export interface TokenThreadsView {
-  threads: Array<{ threadId: string; providerId: string; title: string | null; all: number; updatedAt: number; estimated: boolean; runs?: number; cost?: number }>;
-  daysSince: number | null;
-  hoursSince?: number | null;
-}
-
-/** RPC `tokenProjects`. */
-export interface TokenProjectsView {
-  projects: Array<ProjectSum & { name: string | null; personal: boolean }>;
-  daysSince: number | null;
-}
-
-/** RPC `tokenMarks`. */
-export interface TokenMarksView {
-  providers: Array<{ providerId: string; sums: number[] }>;
-  since: number | null;
-  backfillDone: boolean;
-}
-
 /** Thread titles kept in memory for the most-tokens list. */
 const TITLE_CACHE = 200;
 /** The thread-to-project index is read again after this long… */
@@ -122,7 +83,7 @@ const AUTOMATIONS_PLUGIN_ID = "automations";
 /** How many rows per asked row are read to find the runs of one automation. */
 const AUTOMATION_LOOKAHEAD = 3;
 
-type TopRow = TokenThreadsView["threads"][number];
+type TopRow = TokenThreads["threads"][number];
 
 /**
  * Rows in token order with titles; the runs of one automation (same
@@ -260,13 +221,10 @@ export class TokenCounter {
     try {
       if (!(await costs.enabled())) return;
       let next = await this.loadedCosts();
-      const growths = [...(next.unpriced ?? (await this.missed(next, tokens)))];
-      // The missed growth is read from the token table, which holds this turn already.
-      if (next.unpriced !== undefined || !growths.some((g) => g.threadId === threadId)) {
-        const model = await this.modelOf(threadId);
-        if (model !== null) growths.push({ ...growth, model, providerId, threadId });
-      }
-      if (growths.length === 0 && next.unpriced !== undefined) return;
+      const growths = [...(next.unpriced ?? [])];
+      const model = await this.modelOf(threadId);
+      if (model !== null) growths.push({ ...growth, model, providerId, threadId });
+      if (growths.length === 0) return;
       const waiting: ModelGrowth[] = [];
       for (const g of growths) {
         const price = await costs.priceOf(g.model);
@@ -280,18 +238,6 @@ export class TokenCounter {
     } catch (cause) {
       this.deps.log.warn(`token cost skipped for ${threadId}: ${errorClass(cause)}`);
     }
-  }
-
-  /** What a ledger from before 0.4.67 lost (`missedGrowth`), by each thread's model; a thread that cannot be read is left out. */
-  private async missed(costs: CostState, tokens: TokenState): Promise<ModelGrowth[]> {
-    const models = new Map<string, string | null>();
-    const result: ModelGrowth[] = [];
-    for (const g of missedGrowth(costs, tokens.threads)) {
-      if (!models.has(g.threadId)) models.set(g.threadId, await this.modelOf(g.threadId).catch(() => null));
-      const model = models.get(g.threadId);
-      if (typeof model === "string") result.push({ ...g, model });
-    }
-    return result;
   }
 
   /** The model of the thread's newest turn request (`execution.model`), or null. */
@@ -481,7 +427,7 @@ export class TokenCounter {
   }
 
   /** R7: the thread's lifetime totals and each provider's sums from the given starts. */
-  async view(threadId: string | null, dayStart: number, monthStart: number): Promise<TokenView> {
+  async view(threadId: string | null, dayStart: number, monthStart: number): Promise<Tokens> {
     const state = await this.serial(() => this.loaded());
     const entry = threadId === null ? undefined : state.threads[threadId];
     const providers = Object.keys(state.hours)
@@ -502,9 +448,9 @@ export class TokenCounter {
   }
 
   /** RPC `tokenDays`: every bucket summed into the intervals of `bounds`. */
-  async days(bounds: readonly number[]): Promise<TokenDaysView> {
+  async days(bounds: readonly number[]): Promise<TokenDays> {
     const state = await this.serial(() => this.loaded());
-    const view: TokenDaysView = { providers: sumByBounds(state, bounds), outSince: state.outSince, since: countedFrom(state), backfillDone: state.backfill.done };
+    const view: TokenDays = { providers: sumByBounds(state, bounds), outSince: state.outSince, since: countedFrom(state), backfillDone: state.backfill.done };
     const costs = await this.shownCosts();
     return costs === null ? view : { ...view, costs: costByBounds(costs, bounds), costSince: costs.since };
   }
@@ -516,7 +462,7 @@ export class TokenCounter {
   }
 
   /** RPC `tokenThreads`: the threads with the most tokens since `from` (null: ever), with their titles. */
-  async topThreads(from: number | null, limit: number, windows?: Readonly<Record<string, number>>): Promise<TokenThreadsView> {
+  async topThreads(from: number | null, limit: number, windows?: Readonly<Record<string, number>>): Promise<TokenThreads> {
     const state = await this.serial(() => this.loaded());
     const sums = windows === undefined ? threadSums(state, from) : threadWindowSums(state, windows);
     // Runs of one automation become one row; only the leading rows are read,
@@ -537,7 +483,7 @@ export class TokenCounter {
    * RPC `tokenProjects`: the period's thread sums (as `topThreads`) summed by
    * project. Threads bb no longer lists go under a null project.
    */
-  async topProjects(from: number | null, windows?: Readonly<Record<string, number>>): Promise<TokenProjectsView> {
+  async topProjects(from: number | null, windows?: Readonly<Record<string, number>>): Promise<TokenProjects> {
     const state = await this.serial(() => this.loaded());
     const rows = windows === undefined ? threadSums(state, from) : threadWindowSums(state, windows);
     const index = await this.projectsOf(rows.map((r) => r.threadId));
@@ -582,7 +528,7 @@ export class TokenCounter {
   }
 
   /** RPC `tokenMarks`: each provider's tokens from the hour of each mark on. */
-  async marks(marks: readonly number[]): Promise<TokenMarksView> {
+  async marks(marks: readonly number[]): Promise<TokenMarks> {
     const state = await this.serial(() => this.loaded());
     const providers = Object.keys(state.hours)
       .sort()

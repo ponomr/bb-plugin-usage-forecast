@@ -4,14 +4,14 @@
 // its refresh and settings buttons on a press.
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { CardActions } from "../src/app/card-actions";
-import { headerProviders, headerView, headerWindows, leadWindow, threadIdOfPath, worstWindowOf } from "../src/app/header-model";
+import { headerProviders, headerView, headerWindows, leadWindow, worstWindowOf } from "../src/app/header-model";
 import { HeaderLimits } from "../src/app/header-widget";
 import { pluginSettingsPath } from "../src/app/hooks";
 import { en } from "../src/app/i18n";
 import { DAY_MS } from "../src/shared/windows";
-import { backend, callsTo, forecastOf, host, provider, render, snapshot, T, threadState, win } from "./app-fixtures";
+import { backend, callsTo, forecastOf, host, provider, render, snapshot, threadState, win } from "./app-fixtures";
 
 const desktop = (pill: HTMLElement) => within(pill).getByTestId("header-limits-desktop");
 const phone = (pill: HTMLElement) => within(pill).getByTestId("header-limits-phone");
@@ -31,19 +31,12 @@ function headerRow(): HTMLElement {
   return row;
 }
 
-beforeEach(() => window.history.replaceState(null, "", `/projects/p1/threads/${T}`));
 afterEach(() => {
   cleanup();
   document.body.innerHTML = "";
 });
 
 describe("header model", () => {
-  it("reads the thread id from the app path", () => {
-    expect(threadIdOfPath("/projects/p1/threads/thr_abc")).toBe("thr_abc");
-    expect(threadIdOfPath("/projects/p1/threads/thr_abc/files")).toBe("thr_abc");
-    expect(threadIdOfPath("/")).toBeNull();
-  });
-
   it("takes the 5-hour window and the weekly window of all models", () => {
     const fable = win("Fable", 90, { model: "fable", durationMs: 7 * DAY_MS });
     const w = headerWindows(provider("claude-code", [fable, weekly(20), win("Current session", 40)]));
@@ -118,9 +111,8 @@ describe("the thread's cost in the header", () => {
     await within(row).findByTestId("header-limits");
     expect(callsTo(off, "tokens")).toHaveLength(0);
     view.unmount();
-    window.history.replaceState(null, "", "/");
     const home = backend({ tokens: priced(null) });
-    render(HeaderLimits, {}, home);
+    render(HeaderLimits, {}, home, { threadId: null });
     await within(row).findByTestId("header-limits");
     expect(callsTo(home, "tokens")).toHaveLength(0);
   });

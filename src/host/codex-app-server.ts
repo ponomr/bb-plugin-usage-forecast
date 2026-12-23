@@ -25,7 +25,6 @@ export interface AppServerOptions {
   signal?: AbortSignal;
   /** The command to run; `codex` from PATH by default. */
   command?: string;
-  clientVersion?: string;
 }
 
 const INIT_ID = 1;
@@ -118,7 +117,7 @@ export function appServerRequest(method: string, params: unknown, options: AppSe
     send({
       id: INIT_ID,
       method: "initialize",
-      params: { clientInfo: { name: "bb-usage-forecast", title: "Ultimate Usage Widgets", version: options.clientVersion ?? "0" } },
+      params: { clientInfo: { name: "bb-usage-forecast", title: "Ultimate Usage Widgets", version: "0" } },
     });
   });
 }

@@ -101,8 +101,3 @@ export function leadWindow(session: LimitWindow | null, weekly: LimitWindow | nu
   return short && worstWindowOf([session, weekly], now) === weekly ? weekly : session;
 }
 
-/** The thread id of an app path such as `/projects/<id>/threads/<threadId>`, or null. */
-export function threadIdOfPath(pathname: string): string | null {
-  const match = /\/threads\/([^/?#]+)/.exec(pathname);
-  return match === null ? null : decodeURIComponent(match[1]!);
-}

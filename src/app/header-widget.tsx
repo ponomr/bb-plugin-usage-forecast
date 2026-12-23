@@ -13,7 +13,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { experimental_ProviderIcon as ProviderIcon, experimental_usePluginId, experimental_useProviders } from "@get-bb/plugin-sdk/app";
+import { experimental_ProviderIcon as ProviderIcon, experimental_usePluginId, experimental_useProviders, useBbContext } from "@get-bb/plugin-sdk/app";
 import type { LimitWindow, ProviderLimits, ThreadCost } from "../shared/contract";
 import { formatUsd } from "../shared/costs";
 import type { HeaderShow } from "../shared/setting-enums";
@@ -21,7 +21,7 @@ import { formatPercent } from "../shared/thresholds";
 import { threadCostTitle, formatResetIn, formatSpan, limitPercent, limitPercentText, providerName, shortWindowLabel, windowLabel } from "./format";
 import { headerProviders, headerView, leadWindow, worstWindowOf } from "./header-model";
 import { providerStaleAt, staleNote } from "./indicator";
-import { useHeaderShow, useHiddenProviders, useNow, usePathThreadId, useSnapshot, useStrings, useThreadCost, useThreadState } from "./hooks";
+import { useHeaderShow, useHiddenProviders, useNow, useSnapshot, useStrings, useThreadCost, useThreadState } from "./hooks";
 import type { Strings } from "./i18n";
 import { loopTab } from "./keys";
 import { windowView, type WindowView } from "./model";
@@ -255,7 +255,7 @@ function PhoneDot({ view, percent }: { view: WindowView | null; percent: number 
 /** The app overlay; renders into the header: the limits by `headerShow`, the thread's cost by `apiCost`. */
 export function HeaderLimits() {
   const style = useHeaderShow();
-  const cost = useThreadCost(usePathThreadId());
+  const cost = useThreadCost(useBbContext().threadId);
   const host = useHeaderHost(style !== "off" || cost !== null);
   if (host === null) return null;
   return createPortal(
@@ -279,7 +279,7 @@ function ThreadCostText({ cost }: { cost: ThreadCost }) {
 
 export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
   const s = useStrings();
-  const threadId = usePathThreadId();
+  const { threadId } = useBbContext();
   const now = useNow();
   const hidden = useHiddenProviders();
   const snapshot = useSnapshot().data;

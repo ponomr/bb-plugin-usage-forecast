@@ -7,7 +7,8 @@
 // it runs only from an explicit RPC or CLI call, never on a schedule.
 
 import { randomUUID } from "node:crypto";
-import { safeMessage, summarize, type ResetConsumeAnswer, type ResetCreditsAnswer, type ResetCreditsSummary } from "../shared/codex-resets";
+import { summarize, type ResetConsumeAnswer, type ResetCreditsAnswer, type ResetCreditsSummary } from "../shared/codex-resets";
+import { cleanMessage } from "../shared/messages";
 import type { CodexResetResult } from "../shared/contract";
 
 export const CODEX_PROVIDER_ID = "codex";
@@ -90,7 +91,7 @@ export class CodexResets {
     try {
       answer = await this.deps.host.credits(hostId);
     } catch (error) {
-      answer = { status: "error", message: safeMessage(error instanceof Error ? error.message : String(error)) };
+      answer = { status: "error", message: cleanMessage(error) };
     }
     const now = this.now();
     let summary: ResetCreditsSummary | null;
@@ -130,7 +131,7 @@ export class CodexResets {
     try {
       answer = await this.deps.host.consume(hostId, key);
     } catch (error) {
-      answer = { status: "error", message: safeMessage(error instanceof Error ? error.message : String(error)) };
+      answer = { status: "error", message: cleanMessage(error) };
     }
     this.deps.log?.info(`codex reset on host ${hostId}: ${answer.status === "ok" ? answer.outcome : answer.status}`);
     // Whatever the answer, the count may have changed.

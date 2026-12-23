@@ -32,7 +32,7 @@ import { PROVIDER_STATUSES, type LimitWindow, type PoolAccount, type PoolLimits,
 import { DAY_MS } from "../shared/windows";
 import { STALE_AFTER_MS } from "../shared/headroom";
 import type { NotifyAccount } from "./limit-notifier";
-import { cleanMessage } from "./messages";
+import { cleanMessage } from "../shared/messages";
 import { applyAnswer, backoffMinutes, withTimeout } from "./poller";
 import {
   EMPTY_LATEST,

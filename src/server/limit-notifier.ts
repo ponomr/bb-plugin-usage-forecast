@@ -44,7 +44,7 @@ import { windowKey } from "../shared/windows";
 import { formatResetIn, formatSpan, limitPercent, showsLeft, providerName, windowLabel } from "../app/format";
 import { MIN_MS } from "../shared/windows";
 import { STRINGS } from "../app/i18n";
-import { cleanMessage } from "./messages";
+import { cleanMessage } from "../shared/messages";
 import { poolScope, type Notified, type Storage, type StoredProvider } from "./storage";
 import type { PluginSettings } from "./threads";
 

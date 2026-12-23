@@ -132,21 +132,10 @@ export function withOutSince(state: TokenState, now: number): TokenState {
   };
 }
 
-/** Adds `all` to the thread's hour of `at` and keeps the hours of the last `THREAD_HOURS_MS` up to `now`. */
-function addThreadHour(hours: readonly [number, number][], at: number, all: number, now: number): Array<[number, number]> {
-  const hour = hourStart(at);
-  const oldest = hourStart(now) - THREAD_HOURS_MS;
-  const next = hours.filter(([h]) => h >= oldest).map(([h, a]): [number, number] => [h, h === hour ? a + all : a]);
-  if (hour >= oldest && !next.some(([h]) => h === hour)) next.push([hour, all]);
-  return next.sort((a, b) => a[0] - b[0]);
-}
-
-/** Adds `all` to the thread's day of `at` and keeps the days of the last `THREAD_DAYS` up to `now`. */
-function addThreadDay(days: readonly [number, number][], at: number, all: number, now: number): Array<[number, number]> {
-  const day = dayStart(at);
-  const oldest = dayStart(now) - (THREAD_DAYS - 1) * DAY_MS;
-  const next = days.filter(([d]) => d >= oldest).map(([d, a]): [number, number] => [d, d === day ? a + all : a]);
-  if (day >= oldest && !next.some(([d]) => d === day)) next.push([day, all]);
+/** Adds `all` to the thread's bucket that starts at `start` and keeps the buckets from `oldest` on. */
+function addThreadBucket(buckets: readonly [number, number][], start: number, oldest: number, all: number): Array<[number, number]> {
+  const next = buckets.filter(([b]) => b >= oldest).map(([b, a]): [number, number] => [b, b === start ? a + all : a]);
+  if (start >= oldest && !next.some(([b]) => b === start)) next.push([start, all]);
   return next.sort((a, b) => a[0] - b[0]);
 }
 
@@ -281,10 +270,10 @@ export function applyEvents(state: TokenState, thread: ThreadRef, events: readon
       growth = { work: (growth?.work ?? 0) + work, all: (growth?.all ?? 0) + all, out: (growth?.out ?? 0) + out, at: event.at };
     }
     const oldDays: Array<[number, number]> = entry?.days ?? [];
-    const days: Array<[number, number]> = countsNow && all > 0 ? addThreadDay(oldDays, event.at, all, now) : oldDays;
+    const days: Array<[number, number]> = countsNow && all > 0 ? addThreadBucket(oldDays, dayStart(event.at), dayStart(now) - (THREAD_DAYS - 1) * DAY_MS, all) : oldDays;
     const began: number | undefined = entry === undefined ? undefined : threadFirstDay(entry);
     const firstDay: number | undefined = began !== undefined && !days.some(([day]) => day === began) ? began : undefined;
-    const hours: Array<[number, number]> = countsNow && all > 0 ? addThreadHour(entry?.hours ?? [], event.at, all, now) : (entry?.hours ?? []);
+    const hours: Array<[number, number]> = countsNow && all > 0 ? addThreadBucket(entry?.hours ?? [], hourStart(event.at), hourStart(now) - THREAD_HOURS_MS, all) : (entry?.hours ?? []);
     const lastBefore: number | undefined = entry?.lastBefore ?? (entry !== undefined && daysSince !== null && entry.updatedAt < daysSince ? entry.updatedAt : undefined);
     entry = {
       providerId: thread.providerId,

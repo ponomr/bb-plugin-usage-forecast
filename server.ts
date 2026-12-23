@@ -40,7 +40,6 @@ import { parseSettings, type ThreadsSdk } from "./src/server/threads";
 import { FORM } from "./src/app/i18n";
 import { formRelabeler, takesClientLanguage } from "./src/server/form-language";
 import { TurnPoll } from "./src/server/turn-poll";
-import { cleanMessage } from "./src/server/messages";
 import { downloadText, Prices } from "./src/server/prices";
 
 export const POLL_SCHEDULE = "poll-limits";
@@ -66,6 +65,18 @@ export const CONTEXT_INVALIDATE_MIN_MS = 2_000;
 /** 10000 → "10k", 2000000 → "2M". */
 const tokensShort = (n: number) => (n >= 1_000_000 ? `${n / 1_000_000}M` : `${n / 1_000}k`);
 
+/** A settings field that takes one value of a fixed list: its texts in the form and its values. */
+function select<V extends string>(texts: { label: string; description: string; options: Record<V, string> }, setting: { values: readonly V[]; default: V }) {
+  return {
+    type: "select" as const,
+    label: texts.label,
+    description: texts.description,
+    options: [...setting.values],
+    experimental_optionLabels: texts.options,
+    default: setting.default,
+  };
+}
+
 export default async function plugin(bb: BbPluginApi) {
   const storage = new Storage(bb.storage.kv);
   // bb takes the form's labels only here; a new language reloads the plugin
@@ -73,57 +84,15 @@ export default async function plugin(bb: BbPluginApi) {
   const formLang = await storage.formLanguage();
   const f = FORM[formLang];
   const settingsHandle = bb.settings.define({
-    language: {
-      type: "select",
-      label: f.language.label,
-      description: f.language.description,
-      options: [...LANGUAGE.values],
-      experimental_optionLabels: f.language.options,
-      default: LANGUAGE.default,
-    },
-    percentMode: {
-      type: "select",
-      label: f.percentMode.label,
-      description: f.percentMode.description,
-      options: [...PERCENT_MODE.values],
-      experimental_optionLabels: f.percentMode.options,
-      default: PERCENT_MODE.default,
-    },
-    headerShow: {
-      type: "select",
-      label: f.headerShow.label,
-      description: f.headerShow.description,
-      options: [...HEADER_SHOW.values],
-      experimental_optionLabels: f.headerShow.options,
-      default: HEADER_SHOW.default,
-    },
+    language: select(f.language, LANGUAGE),
+    percentMode: select(f.percentMode, PERCENT_MODE),
+    headerShow: select(f.headerShow, HEADER_SHOW),
     showBand: { type: "boolean", label: f.showBand.label, description: f.showBand.description, default: true },
-    floatWidget: {
-      type: "select",
-      label: f.floatWidget.label,
-      description: f.floatWidget.description,
-      options: [...FLOAT_WIDGET.values],
-      experimental_optionLabels: f.floatWidget.options,
-      default: FLOAT_WIDGET.default,
-    },
+    floatWidget: select(f.floatWidget, FLOAT_WIDGET),
     showHomeTokens: { type: "boolean", label: f.showHomeTokens.label, description: f.showHomeTokens.description, default: true },
-    apiCost: {
-      type: "select",
-      label: f.apiCost.label,
-      description: f.apiCost.description,
-      options: [...API_COST.values],
-      experimental_optionLabels: f.apiCost.options,
-      default: API_COST.default,
-    },
+    apiCost: select(f.apiCost, API_COST),
     subscriptionPrices: { type: "string", label: f.subscriptionPrices.label, description: f.subscriptionPrices.description, default: "" },
-    limitPushes: {
-      type: "select",
-      label: f.limitPushes.label,
-      description: f.limitPushes.description,
-      options: [...LIMIT_PUSHES.values],
-      experimental_optionLabels: f.limitPushes.options,
-      default: LIMIT_PUSHES.default,
-    },
+    limitPushes: select(f.limitPushes, LIMIT_PUSHES),
     limitNotifyPercent: {
       type: "number",
       label: f.limitNotifyPercent.label,
@@ -131,23 +100,9 @@ export default async function plugin(bb: BbPluginApi) {
       default: LIMIT_NOTIFY_DEFAULT_PERCENT,
       experimental_schema: limitNotifySchema,
     },
-    pollEvery: {
-      type: "select",
-      label: f.pollEvery.label,
-      description: f.pollEvery.description(AUTO_POLL_MINUTES, IDLE_POLL_MINUTES),
-      options: [...POLL_EVERY.values],
-      experimental_optionLabels: f.pollEvery.options,
-      default: POLL_EVERY.default,
-    },
+    pollEvery: select({ ...f.pollEvery, description: f.pollEvery.description(AUTO_POLL_MINUTES, IDLE_POLL_MINUTES) }, POLL_EVERY),
     hiddenProviders: { type: "string", label: f.hiddenProviders.label, description: f.hiddenProviders.description, default: "" },
-    accountPool: {
-      type: "select",
-      label: f.accountPool.label,
-      description: f.accountPool.description,
-      options: [...ACCOUNT_POOL.values],
-      experimental_optionLabels: f.accountPool.options,
-      default: ACCOUNT_POOL.default,
-    },
+    accountPool: select(f.accountPool, ACCOUNT_POOL),
     contextLimitTokens: {
       type: "number",
       label: f.contextLimitTokens.label,
@@ -169,14 +124,7 @@ export default async function plugin(bb: BbPluginApi) {
       default: PROVIDER_LIMIT_AUTO,
       experimental_schema: providerLimitSchema,
     },
-    autoCompact: {
-      type: "select",
-      label: f.autoCompact.label,
-      description: f.autoCompact.description,
-      options: [...AUTO_COMPACT.values],
-      experimental_optionLabels: f.autoCompact.options,
-      default: AUTO_COMPACT.default,
-    },
+    autoCompact: select(f.autoCompact, AUTO_COMPACT),
     autoCompactThresholdPercent: {
       type: "number",
       label: f.autoCompactThresholdPercent.label,
@@ -321,13 +269,6 @@ export default async function plugin(bb: BbPluginApi) {
 
   const service = createService({ threads, storage, settings, poller, pool, compactor, invalidateThread, resets, invalidateLimits });
 
-  // Before the first poll, so no poll writes a list while it is checked.
-  try {
-    const dropped = await storage.dropEarlyClosedWindows(Date.now());
-    if (dropped > 0) bb.log.info(`dropped ${dropped} closed windows that ended early`);
-  } catch (err) {
-    bb.log.warn(`closed windows check failed: ${cleanMessage(err)}`);
-  }
   bb.background.schedule(POLL_SCHEDULE, TICK_CRON, async () => {
     // The pool never throws; the hosts' tick may, to mark the schedule failed.
     await pool.tick();
@@ -425,8 +366,6 @@ export default async function plugin(bb: BbPluginApi) {
   // of the threads that ended before it; each returns at once when storage
   // says it is done.
   void counter.backfill().then(() => counter.collectOld());
-  // Samples written before 0.4.16 were never read; free their storage.
-  void storage.dropSamples().catch(() => {});
   // The first load after an upgrade, or a change made while the plugin was
   // off: the form was defined in another language or with the old settings. Last, so the reload never
   // starts while this load is still registering.

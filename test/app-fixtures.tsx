@@ -181,6 +181,8 @@ export function render<P extends object>(
   b: Backend,
   options: {
     threadContextKind?: "banner" | "card";
+    /** The thread open in the app, `T` by default; null for a page without one. */
+    threadId?: string | null;
     settings?: Record<string, string | number | boolean>;
     providers?: NonNullable<Parameters<typeof renderSlot>[2]>["providers"];
   } = {},
@@ -196,6 +198,7 @@ export function render<P extends object>(
     pluginId: "usage-forecast",
     composer: { scope: { kind: "thread", threadId: T } },
     threadContextKind: options.threadContextKind ?? "card",
+    context: { threadId: options.threadId === undefined ? T : options.threadId },
     ...(options.providers === undefined ? {} : { providers: options.providers }),
     // The tests below were written for the share used; the share left (the default) has its own tests.
     settings: { percentMode: "used", ...(options.settings ?? { autoCompact: "off", autoCompactThresholdPercent: 80 }) },

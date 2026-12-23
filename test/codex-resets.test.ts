@@ -10,7 +10,7 @@ import { appServerRequest, METHOD_NOT_FOUND, type SpawnFn } from "../src/host/co
 import { createCli, formatCredits, formatResetResult, formatStatus } from "../src/server/cli";
 import { CodexResets, codexHosts, CREDITS_RETRY_MS, CREDITS_TTL_MS, type CodexHostCalls } from "../src/server/codex-resets";
 import { withResetCredits, type Service } from "../src/server/rpc";
-import { parseResetConsume, parseResetCredits, safeMessage, type ResetCreditsAnswer } from "../src/shared/codex-resets";
+import { parseResetConsume, parseResetCredits, type ResetCreditsAnswer } from "../src/shared/codex-resets";
 import type { CodexResetResult, HostLimits, LimitsSnapshot, ProviderLimits } from "../src/shared/contract";
 import { Clock, MIN, NOW } from "./helpers";
 
@@ -51,12 +51,6 @@ describe("parsers", () => {
   it("reads the consume outcome", () => {
     expect(parseResetConsume({ outcome: "reset" })).toEqual({ status: "ok", outcome: "reset" });
     expect(parseResetConsume({})).toMatchObject({ status: "error" });
-  });
-
-  it("safeMessage: one line, no e-mail, at most 200 characters", () => {
-    expect(safeMessage("Not signed in as owner@example.com\n  try again")).toBe("Not signed in as <redacted> try again");
-    expect(safeMessage("x".repeat(300))).toHaveLength(200);
-    expect(safeMessage("  ")).toBe("Unknown error.");
   });
 });
 

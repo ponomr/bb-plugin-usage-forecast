@@ -1,7 +1,7 @@
 // Cost at API prices: LiteLLM entries, model keys, pricing a growth, the ledger and its sums.
 
 import { describe, expect, it } from "vitest";
-import { addCost, costByBounds, costOf, emptyCostState, formatUsd, missedGrowth, modelKeys, priceOfEntry, threadCost, threadPeriodCost, withUnpriced } from "../src/shared/costs";
+import { addCost, costByBounds, costOf, emptyCostState, formatUsd, modelKeys, priceOfEntry, threadCost, threadPeriodCost, withUnpriced } from "../src/shared/costs";
 import { TOKEN_RETENTION_MS } from "../src/shared/tokens";
 import { DAY_MS, HOUR_MS } from "../src/shared/windows";
 
@@ -116,17 +116,6 @@ describe("ledger", () => {
     expect(Math.min(...kept.map((k) => k.at))).toBe(NOW - 149 * HOUR_MS);
     // A booking keeps what waits.
     expect(addCost({ ...emptyCostState(), unpriced: merged }, { providerId: "codex", threadId: "b", at: NOW, usd: 1 }, { b: live }, NOW).unpriced).toEqual(merged);
-  });
-
-  it("missed growth: threads without a cost whose every token came after costs began, by hour", () => {
-    const entry = { providerId: "codex", work: 20, all: 100, out: 10, sumWork: 20, sumAll: 100, updatedAt: NOW, seq: 1, days: [], hours: [[NOW - HOUR_MS, 25], [NOW, 75]] as Array<[number, number]> };
-    const state = { since: NOW - HOUR_MS + 5, threads: { priced: 1 } };
-    const entries = { a: entry, priced: entry, older: { ...entry, hours: [[NOW - 2 * HOUR_MS, 100]] as Array<[number, number]> }, cut: { ...entry, sumAll: 101 } };
-    expect(missedGrowth(state, entries)).toEqual([
-      { providerId: "codex", threadId: "a", at: NOW - HOUR_MS, all: 25, work: 5, out: 2.5 },
-      { providerId: "codex", threadId: "a", at: NOW, all: 75, work: 15, out: 7.5 },
-    ]);
-    expect(missedGrowth({ ...state, since: null }, entries)).toEqual([]);
   });
 
   it("a thread's period cost is its booked cost in its share of tokens", () => {

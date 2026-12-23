@@ -1,19 +1,16 @@
 // @vitest-environment jsdom
 // The limits card's style switch: the card switches at the press, before the
-// save answers; a press on the shown style does nothing; a failed save brings the stored style back with a note;
-// saves run one at a time and a press that comes back to the running save's
-// style sends nothing more.
+// save answers; a press on the shown style does nothing; a failed save brings
+// the stored style back with a note.
 
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearCardStylePress } from "../src/app/hooks";
 import { SidebarCard } from "../src/app/sidebar-card";
 import { backend, callsTo, provider, render, snapshot, win } from "./app-fixtures";
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  clearCardStylePress();
 });
 
 const props = { dismiss: () => {} };
@@ -74,19 +71,16 @@ describe("limits card style switch", () => {
     expect(shown()).toBe("rows");
   });
 
-  it("saves one at a time: a press during a save waits for it, then sends the last style", async () => {
+  it("two quick presses send both saves in order and show the last style", async () => {
     const saves = deferredSaves();
     const b = backend({ snapshot: snapshot([provider("codex", [win("Weekly limit", 40)])]), setCardStyle: saves.save });
     await open(b);
     fireEvent.click(option("big"));
     fireEvent.click(option("rows"));
     expect(shown()).toBe("rows");
-    await waitFor(() => expect(saves.pending).toHaveLength(1));
-    saves.pending[0]!.resolve();
-    await waitFor(() => expect(saves.pending).toHaveLength(2));
-    expect(saves.pending.map((s) => s.input.cardStyle)).toEqual(["big", "rows"]);
-    saves.pending[1]!.resolve();
-    await waitFor(() => expect(callsTo(b, "setCardStyle")).toHaveLength(2));
+    await waitFor(() => expect(saves.pending.map((s) => s.input.cardStyle)).toEqual(["big", "rows"]));
+    for (const save of saves.pending) save.resolve();
+    await new Promise((r) => setTimeout(r, 50));
     expect(shown()).toBe("rows");
   });
 
@@ -97,21 +91,6 @@ describe("limits card style switch", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(callsTo(b, "setCardStyle")).toHaveLength(0);
     expect(shown()).toBe("rows");
-  });
-
-  it("a press back to the running save's style sends nothing more", async () => {
-    const saves = deferredSaves();
-    const b = backend({ snapshot: snapshot([provider("codex", [win("Weekly limit", 40)])]), setCardStyle: saves.save });
-    await open(b);
-    fireEvent.click(option("big"));
-    fireEvent.click(option("rows"));
-    fireEvent.click(option("big"));
-    expect(shown()).toBe("big");
-    await waitFor(() => expect(saves.pending).toHaveLength(1));
-    saves.pending[0]!.resolve();
-    await new Promise((r) => setTimeout(r, 50));
-    expect(saves.pending.map((s) => s.input.cardStyle)).toEqual(["big"]);
-    expect(shown()).toBe("big");
   });
 
   it("an open card keeps its tallest height, so a shorter style does not move the host tabs", async () => {

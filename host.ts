@@ -7,10 +7,10 @@ import {
   codexHostContract,
   parseResetConsume,
   parseResetCredits,
-  safeMessage,
   type ResetConsumeAnswer,
   type ResetCreditsAnswer,
 } from "./src/shared/codex-resets";
+import { cleanMessage } from "./src/shared/messages";
 
 type Failure = Extract<ResetCreditsAnswer, { status: "not_installed" | "unsupported" | "error" }>;
 
@@ -19,9 +19,9 @@ function failure(answer: Exclude<AppServerResult, { kind: "result" }>): Failure 
     case "not-installed":
       return { status: "not_installed" };
     case "rpc-error":
-      return answer.code === METHOD_NOT_FOUND ? { status: "unsupported" } : { status: "error", message: safeMessage(answer.message) };
+      return answer.code === METHOD_NOT_FOUND ? { status: "unsupported" } : { status: "error", message: cleanMessage(answer.message) };
     case "failed":
-      return { status: "error", message: safeMessage(answer.message) };
+      return { status: "error", message: cleanMessage(answer.message) };
   }
 }
 

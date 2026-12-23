@@ -8,7 +8,7 @@
 // schema showed the new labels within a second (checked 2026-12-09, bb 0.51.0).
 
 import type { Lang } from "../shared/setting-enums";
-import { cleanMessage } from "./messages";
+import { cleanMessage } from "../shared/messages";
 
 /**
  * A reported browser language that differs from the stored one is taken only

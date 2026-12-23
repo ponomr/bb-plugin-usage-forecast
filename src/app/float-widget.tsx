@@ -10,12 +10,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { experimental_usePluginId } from "@get-bb/plugin-sdk/app";
+import { experimental_usePluginId, useBbContext } from "@get-bb/plugin-sdk/app";
 import type { ProviderLimits } from "../shared/contract";
 import { formatPercent } from "../shared/thresholds";
 import { limitPercent, limitPercentText, providerName, shortWindowLabel } from "./format";
 import { headerProviders, headerView, headerWindows } from "./header-model";
-import { pluginSettingsPath, readStored, useFloatWidget, useHiddenProviders, useNow, usePathname, usePathThreadId, useSnapshot, useStrings, useThreadState, writeStored } from "./hooks";
+import { pluginSettingsPath, readStored, useFloatWidget, useHiddenProviders, useNow, usePathname, useSnapshot, useStrings, useThreadState, writeStored } from "./hooks";
 import type { Strings } from "./i18n";
 import { ringWindow, windowView } from "./model";
 import { Rings } from "./ring-icon";
@@ -133,7 +133,7 @@ function FloatWidget() {
   const big = useFloatWidget() !== "lines";
   const hidden = useHiddenProviders();
   const snapshot = useSnapshot().data;
-  const threadId = usePathThreadId();
+  const { threadId } = useBbContext();
   const thread = useThreadState(threadId).data;
   const pluginId = experimental_usePluginId();
   const topKey = `${pluginId}:float-top`;

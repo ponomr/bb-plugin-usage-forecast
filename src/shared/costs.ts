@@ -68,23 +68,6 @@ export function withUnpriced(state: CostState, list: readonly ModelGrowth[], now
   return { ...state, unpriced: [...merged.values()].sort((a, b) => a.at - b.at).slice(-UNPRICED_MAX) };
 }
 
-/**
- * The threads a ledger from before 0.4.67 left without any cost though all
- * their tokens came after costs were counted: their models had no price then.
- * Each comes as its growth by hour, work and output in proportion.
- */
-export function missedGrowth(state: Pick<CostState, "since" | "threads">, entries: Readonly<Record<string, ThreadEntry>>): Array<Omit<ModelGrowth, "model">> {
-  const { since } = state;
-  if (since === null) return [];
-  return Object.entries(entries).flatMap(([threadId, entry]) => {
-    const hours = entry.hours ?? [];
-    if (Object.hasOwn(state.threads, threadId) || hours.length === 0 || hours[0]![0] < hourStart(since)) return [];
-    if (hours.reduce((sum, [, all]) => sum + all, 0) !== entry.sumAll) return [];
-    const out = Math.min(entry.out ?? 0, entry.sumWork);
-    return hours.map(([at, all]) => ({ providerId: entry.providerId, threadId, at, all, work: (entry.sumWork * all) / entry.sumAll, out: (out * all) / entry.sumAll }));
-  });
-}
-
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 
 /** A LiteLLM entry's price, or null without input and output prices. */

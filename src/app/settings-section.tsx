@@ -2,18 +2,16 @@
 // rejects out-of-range values); this section shows what the plugin is doing
 // with them.
 
-import { useState } from "react";
-import { useRpc, useSettings } from "@get-bb/plugin-sdk/app";
+import { useSettings } from "@get-bb/plugin-sdk/app";
 import {
   CONTEXT_LIMIT_DEFAULT_TOKENS,
   PROVIDER_LIMIT_SETTINGS,
   THRESHOLD_DEFAULT_PERCENT,
   type CompactLogEntry,
-  type UsageForecastContract,
 } from "../shared/contract";
 import { AUTO_COMPACT, POLL_EVERY } from "../shared/setting-enums";
 import { compactEntryText, formatAgo, providerName, shortTokens, statusText } from "./format";
-import { errorText, useNow, useSnapshot, useStrings } from "./hooks";
+import { useNow, useRefreshLimits, useSnapshot, useStrings } from "./hooks";
 import { providersOfHosts } from "./model";
 import { Toned } from "./ui";
 import { Button } from "../../components/ui/button";
@@ -48,10 +46,8 @@ export function SettingsSection() {
   const s = useStrings();
   const settings = useSettings();
   const snapshot = useSnapshot();
-  const rpc = useRpc<UsageForecastContract>();
   const now = useNow();
-  const [refreshing, setRefreshing] = useState(false);
-  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const { refresh, pending, error } = useRefreshLimits();
 
   const values = settings.values ?? {};
   const enabled = AUTO_COMPACT.parse(values.autoCompact) !== "off";
@@ -65,16 +61,6 @@ export function SettingsSection() {
   };
   const data = snapshot.data;
   const providers = providersOfHosts(data?.hosts ?? []);
-
-  const refresh = () => {
-    setRefreshing(true);
-    setRefreshError(null);
-    rpc
-      .call("refresh", null)
-      .then(() => snapshot.refetch())
-      .catch((e: unknown) => setRefreshError(errorText(e)))
-      .finally(() => setRefreshing(false));
-  };
 
   return (
     <div className="flex flex-col gap-3 text-sm" data-testid="usage-settings">
@@ -93,12 +79,12 @@ export function SettingsSection() {
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
           <span>{data?.polledAt == null ? s.notPolledYet : s.lastPoll(formatAgo(s, data.polledAt, now))}</span>
-          <Button size="sm" variant="outline" disabled={refreshing} onClick={refresh}>
-            {refreshing ? s.refreshing : s.refresh}
+          <Button size="sm" variant="outline" disabled={pending} onClick={refresh}>
+            {pending ? s.refreshing : s.refresh}
           </Button>
         </div>
         {data?.pollError ? <Toned tone="amber">{s.pollError(data.pollError)}</Toned> : null}
-        {refreshError === null ? null : <Toned tone="red">{refreshError}</Toned>}
+        {error === null ? null : <Toned tone="red">{error}</Toned>}
         {providers.length ? (
           <ul className="flex flex-col">
             {providers.map((p) => (
