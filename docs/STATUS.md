@@ -6,15 +6,16 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Installed
 
-- 0.4.87 is installed on the owner's server host from the git source `^0.4.0`
-  (checked 2026-12-23 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
-- Settings there (2026-12-19): auto-compact off globally (`autoCompactTiming`
-  idle), `summaryClearEnabled` on, `codexContextLimitTokens = 250000`, limit
-  push on at 90 % with the pace and reset pushes, `pollSlowWhenIdle` on,
-  `apiPrices` on, `subscriptionPrices` empty (the payback line falls back to
-  the plans' public prices in `src/shared/plan-prices.ts`, see «Checked
-  live»), `accountPool = after` while the `account-pool` plugin is disabled
-  (one log warning per load).
+- 0.4.88 is installed on the owner's server host from the git source `^0.4.0`
+  (checked 2026-12-23 with `bb plugin list`; settings moved, see «Checked
+  live»). Update with `bb plugin update usage-forecast --yes`.
+- Settings there (2026-12-23): `floatWidget` big, `apiCost` header,
+  `limitPushes` all at 90 %, `pollEvery` auto, `autoCompact` off,
+  `summaryClearEnabled` on, `contextLimitTokens` and
+  `codexContextLimitTokens` 300000, `subscriptionPrices` empty (the payback
+  line falls back to the plans' public prices in `src/shared/plan-prices.ts`,
+  see «Checked live»), `accountPool = after` while the `account-pool` plugin
+  is disabled (one log warning per load).
 - The BB marketplace lists the plugin self-published since 0.4.60 (crawl of
   2026-12-20 17:42 UTC: `listed`, version 0.4.60, `replaces: legacy`, no
   warnings). The live catalog (`https://getbb.app/marketplace/v2/marketplace.json`)
@@ -26,6 +27,14 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Checked live
 
+- 2026-12-23, 0.4.88: the settings move on the owner's own settings: 14 values
+  kept, the five merged ones as the mapping says, the card style (big) from
+  its old setting; the form has 19 fields after one reload. In a browser the
+  floating widget, the header cost and the card follow the moved values. That
+  reload took 30 s, against 0.1 s in the throwaway plugin; the cause was not
+  looked into (bb lets calls in flight finish before a reload). Unchecked: the
+  native phone app; the move with pushes or auto-compact changed was checked
+  in the throwaway plugin only.
 - 2026-12-22, 0.4.65 and 0.4.67, in a browser on the server: the thread's
   cost stands beside the header limits at 1440 and 1024 px (at 1024 px with
   the sidebar open the title is cut to about 100 px) and is hidden at 390 px;
