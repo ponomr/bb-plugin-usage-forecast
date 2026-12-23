@@ -3,7 +3,7 @@
 import type { LimitWindow, ProviderLimits, ProviderStatus, ThreadState } from "../shared/contract";
 import { planText } from "../shared/plan";
 import { formatPercent } from "../shared/thresholds";
-import { contextPercent, formatClock, formatCost, limitPercent, formatResetAt, formatRunOut, formatSpan, shortWindowLabel, statusText, usedOfLimit, windowLabel } from "./format";
+import { contextTitle, formatClock, formatCost, limitPercent, formatResetAt, formatRunOut, formatSpan, shortWindowLabel, statusText, windowLabel } from "./format";
 import { useProviderName, useStrings } from "./hooks";
 import { contextView, paceDetails, windowBudget, windowNote, windowView, type WindowView } from "./model";
 import { ResetCreditsRow } from "./reset-credits";
@@ -13,9 +13,17 @@ import { cn } from "../../lib/utils";
 /** Hidden in a band narrower than 36rem. */
 const NARROW_HIDDEN = "hidden shrink-0 @xl:inline";
 /** A collapsed-row item: its content plus an equal share of the free space, so the bars grow alike. */
-const ITEM_CLASS = "flex min-w-0 flex-auto items-center gap-1.5 overflow-hidden";
+const ITEM_CLASS = "flex min-w-0 flex-auto items-center gap-1 overflow-hidden @sm:gap-1.5";
 /** A collapsed-row bar: fills its item, hidden in a band narrower than 24rem. */
 const BAR_FIT = "hidden min-w-3 flex-1 @sm:flex";
+/**
+ * The context's «used» on a phone: shown where it fits beside three windows, else the
+ * windows' labels would be cut. The calm row shares its line with the toggle, 3rem.
+ */
+const USED_FIT = {
+  calm: { word: "hidden @min-[20.5rem]:inline", bare: "@min-[20.5rem]:hidden" },
+  full: { word: "hidden @min-[17.5rem]:inline", bare: "@min-[17.5rem]:hidden" },
+};
 
 /** A window's bar: the part left or used, the forecast tick and the even-pace tick, mirrored with it. */
 export function WindowBar({ view, ticks = true, className }: { view: WindowView; ticks?: boolean; className?: string }) {
@@ -50,14 +58,16 @@ export function ResetTime({ resetsAt, now, exact = false, className = NARROW_HID
   );
 }
 
-export function CollapsedRow({ provider, state, now }: { provider: ProviderLimits | null; state: ThreadState | undefined; now: number }) {
+/** `calm`: the row is the whole band, with the toggle on its line. */
+export function CollapsedRow({ provider, state, now, calm = false }: { provider: ProviderLimits | null; state: ThreadState | undefined; now: number; calm?: boolean }) {
   const s = useStrings();
   const ctx = state?.context ? contextView(state.context) : null;
+  const used = USED_FIT[calm ? "calm" : "full"];
   return (
     // One line at any width. The free space goes to the items in equal shares and their bars
-    // stretch to fill it; when space runs out the bars shrink, the reset times and the
-    // context size drop out below 36rem and the bars below 24rem (a phone).
-    <div className="flex min-w-0 flex-nowrap items-center gap-x-4 overflow-hidden" data-testid="collapsed-row">
+    // stretch to fill it; when space runs out the bars shrink, the reset times drop out
+    // and the context's label gets short below 36rem, and the bars drop out below 24rem (a phone).
+    <div className="flex min-w-0 flex-nowrap items-center gap-x-2 overflow-hidden @sm:gap-x-4" data-testid="collapsed-row">
       {provider?.windows.map((w) => {
         const v = windowView(w, now);
         return (
@@ -75,14 +85,14 @@ export function CollapsedRow({ provider, state, now }: { provider: ProviderLimit
         );
       })}
       {ctx === null ? null : (
-        <span className={ITEM_CLASS} data-window="context" title={s.contextTitle(ctx.limitTokens, ctx.windowTokens)}>
-          <span className="shrink-0 font-semibold">{s.contextShort}</span>
-          <span className={`${NARROW_HIDDEN} text-muted-foreground tabular-nums`}>
-            {usedOfLimit(ctx.usedTokens, ctx.limitTokens, ctx.estimated)}
-          </span>
+        <span className={ITEM_CLASS} data-window="context" title={contextTitle(s, ctx)}>
+          <span className={`${NARROW_HIDDEN} font-semibold`}>{s.context}</span>
+          <span className="shrink-0 font-semibold @xl:hidden">{s.contextShort}</span>
           <SegmentBar view={ctx} className={BAR_FIT} />
+          {/* In words: the limits beside it may show the share left. The tokens are in the tooltip and the expanded band. */}
           <Ink tone={ctx.tone} className="shrink-0 font-medium tabular-nums">
-            {contextPercent(ctx.percent, ctx.estimated)}
+            <span className={used.word}>{s.contextUsed(formatPercent(ctx.percent))}</span>
+            <span className={used.bare}>{formatPercent(ctx.percent)}</span>
           </Ink>
         </span>
       )}

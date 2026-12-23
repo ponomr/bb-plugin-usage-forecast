@@ -1,7 +1,7 @@
 // Formatters for the UI text: provider names, statuses, spans, token counts,
 // times. Each takes the string table of the current language.
 
-import type { CompactLogEntry, ProviderStatus, ThreadCost } from "../shared/contract";
+import type { CompactLogEntry, ProviderStatus, ThreadContext, ThreadCost } from "../shared/contract";
 import { formatUsd } from "../shared/costs";
 import { formatPercent } from "../shared/thresholds";
 import { DAY_MS, HOUR_MS, MIN_MS, showsModelTag } from "../shared/windows";
@@ -29,9 +29,15 @@ export function contextPercent(percent: number, estimated: boolean): string {
   return `${estimated ? "~" : ""}${formatPercent(percent)}`;
 }
 
-/** "~90k / 150k": the fill against the working limit. */
-export function usedOfLimit(usedTokens: number, limitTokens: number, estimated: boolean): string {
-  return `${estimated ? "~" : ""}${shortTokens(usedTokens)} / ${shortTokens(limitTokens)}`;
+/** "90k / 150k": the fill against the working limit. */
+export function usedOfLimit(usedTokens: number, limitTokens: number): string {
+  return `${shortTokens(usedTokens)} / ${shortTokens(limitTokens)}`;
+}
+
+/** The hover text of the context's row: the fill against the working limit, and the model window when it is larger. */
+export function contextTitle(s: Strings, ctx: Pick<ThreadContext, "usedTokens" | "limitTokens" | "windowTokens" | "estimated">): string {
+  const used = `${ctx.estimated ? "~" : ""}${shortTokens(ctx.usedTokens)}`;
+  return s.contextTitle(used, shortTokens(ctx.limitTokens), ctx.limitTokens < ctx.windowTokens ? shortTokens(ctx.windowTokens) : null);
 }
 
 /** The hover text of a thread's cost: the figure, from when it counts, and what it is an estimate of. */

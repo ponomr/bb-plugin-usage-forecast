@@ -410,7 +410,7 @@ function Band() {
       <div className="@container flex flex-col gap-2 px-3 py-1.5 text-xs" data-testid="usage-banner" data-band="calm">
         <div className="flex min-w-0 items-center gap-x-3">
           <div className="min-w-0 flex-1">
-            <CollapsedRow provider={primary} state={state} now={now} />
+            <CollapsedRow provider={primary} state={state} now={now} calm />
           </div>
           {toggle}
         </div>

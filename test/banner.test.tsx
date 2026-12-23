@@ -102,12 +102,41 @@ describe("band, collapsed", () => {
   it("draws the context bar and colours its fill: 85% red, 60% amber", async () => {
     render(Banner, {}, backend({ thread: threadState({ context: { ...threadState().context!, percent: 85 } }) }));
     const ctx = await findWindow("context");
-    expect(ctx.textContent).toBe("Ctx90k / 150k85%");
-    expect(within(ctx).getByText("85%").getAttribute("data-tone")).toBe("red");
+    // In words, as the limits beside it may show the share left; the tokens are the tooltip.
+    expect(within(ctx).getByText("85% used").parentElement!.getAttribute("data-tone")).toBe("red");
+    expect(ctx.textContent).not.toContain("150k");
+    expect(ctx.title).toMatch(/^Context: ~?90k used of 150k/);
     expect(ctx.querySelector('[data-segment="messages"]')).toBeTruthy();
     cleanup();
     render(Banner, {}, backend());
-    expect(within(await findWindow("context")).getByText("60%").getAttribute("data-tone")).toBe("amber");
+    expect(within(await findWindow("context")).getByText("60% used").parentElement!.getAttribute("data-tone")).toBe("amber");
+  });
+
+  it("names the context in full, and in short in a narrow band", async () => {
+    render(Banner, {}, backend());
+    const ctx = await findWindow("context");
+    expect(within(ctx).getByText("Context").className).toContain("@xl:inline");
+    expect(within(ctx).getByText("Ctx").className).toContain("@xl:hidden");
+  });
+
+  it("drops «used» on a phone later when the row has its line to itself than when the toggle shares it", async () => {
+    render(Banner, {}, backend({ snapshot: twoProviders() }));
+    await waitFor(() => expect(screen.getByTestId("usage-banner").getAttribute("data-band")).toBe("calm"));
+    const calm = await findWindow("context");
+    expect(within(calm).getByText("60% used").className).toContain("@min-[20.5rem]:inline");
+    expect(within(calm).getByText("60%").className).toContain("@min-[20.5rem]:hidden");
+    cleanup();
+    render(Banner, {}, backend({ snapshot: twoProviders(), thread: threadState({ context: { ...threadState().context!, percent: 85 } }) }));
+    await waitFor(() => expect(screen.getByTestId("usage-banner").getAttribute("data-band")).toBe("alert"));
+    expect(within(await findWindow("context")).getByText("85% used").className).toContain("@min-[17.5rem]:inline");
+  });
+
+  it("keeps the estimate's sign and the model window in the context's tooltip", async () => {
+    const context = { ...threadState().context!, estimated: true, limitTokens: 150_000, windowTokens: 1_000_000 };
+    render(Banner, {}, backend({ thread: threadState({ context }) }));
+    const ctx = await findWindow("context");
+    expect(ctx.textContent).not.toContain("~");
+    expect(ctx.title).toBe("Context: ~90k used of 150k (window 1M)");
   });
 });
 
