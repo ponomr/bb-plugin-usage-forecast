@@ -124,7 +124,7 @@ right edge and the two rings in the sidebar footer.
 - **Limits in the page header.** At the top right of every page, next to
   bb's own header buttons, the open thread's provider shows its 5-hour and
   weekly windows (on a page without a thread: the provider of the worst
-  window) in a pill: «5H 4h 41m 97%  W 61%», each percent in its window's
+  window) in a small box: «5H 4h 41m 97%  W 61%», each percent in its window's
   colour, with the time to the 5-hour reset. «Numbers and bars» gives
   each window a row, one under the other: label, bar, percent and the time to
   its reset. «Forecast first» shows the numbers while all is calm; once a

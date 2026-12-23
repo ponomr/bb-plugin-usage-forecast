@@ -1,4 +1,5 @@
-// The header limits at the top right of the page, in a pill, by the
+// The header limits at the top right of the page, in a pill with the corners
+// of bb's own header buttons (`rounded-md`, so they follow the theme), by the
 // `headerShow` setting: the 5-hour and weekly windows of one provider (each
 // window's label, the 5-hour reset and the percent in its tone; with `bars`
 // one row per window, both with a bar and their reset), with `forecast` the window that runs out first
@@ -362,7 +363,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
       <button
         ref={button}
         type="button"
-        className={`inline-flex h-8 cursor-pointer items-center justify-center gap-3 rounded-full px-2 text-[13px] leading-none sm:px-3 ${PHONE_EDGE_32} ${SURFACE} ${SURFACE_HOVER} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
+        className={`inline-flex h-8 cursor-pointer items-center justify-center gap-3 rounded-md px-2 text-[13px] leading-none sm:px-3 ${PHONE_EDGE_32} ${SURFACE} ${SURFACE_HOVER} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
         aria-label={label}
         title={label}
         aria-expanded={open}

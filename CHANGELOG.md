@@ -4,6 +4,14 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.81 — 2026-12-23
+
+### Changed
+
+- The header limits have the corners of bb's own buttons beside them instead
+  of fully round ends, on a computer and on a phone. The radius follows the
+  theme.
+
 ## 0.4.80 — 2026-12-23
 
 ### Changed
