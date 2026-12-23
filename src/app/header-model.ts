@@ -6,6 +6,7 @@
 // for its provider (`sourceHosts`).
 
 import type { LimitWindow, LimitsSnapshot, ProviderLimits } from "../shared/contract";
+import { paceRank } from "../shared/pace";
 import type { Strings } from "./i18n";
 import { compareWorst, indicatorView } from "./indicator";
 import { bannerView, isWeekly, windowView } from "./model";
@@ -85,6 +86,19 @@ export function worstWindowOf(windows: readonly LimitWindow[], now: number): Lim
   const ranked = windows.map((w) => ({ w, state: windowView(w, now).pace, usedPercent: w.usedPercent, resetsAt: w.resetsAt }));
   ranked.sort(compareWorst);
   return ranked[0]?.w ?? null;
+}
+
+/**
+ * The one window of the `icon` look: the 5-hour one, or the weekly one when
+ * it will not last to its reset (or is used up) and is the worse of the two:
+ * a full 5-hour window says nothing then. By the held pace, as the colour, so
+ * it does not flicker.
+ */
+export function leadWindow(session: LimitWindow | null, weekly: LimitWindow | null, now: number): LimitWindow | null {
+  if (session === null || weekly === null) return session ?? weekly;
+  const pace = windowView(weekly, now).pace;
+  const short = pace !== null && paceRank(pace) >= paceRank("short");
+  return short && worstWindowOf([session, weekly], now) === weekly ? weekly : session;
 }
 
 /** The thread id of an app path such as `/projects/<id>/threads/<threadId>`, or null. */

@@ -4,9 +4,10 @@
 // window's label, the 5-hour reset and the percent in its tone; with `bars`
 // one row per window and with `line` one line, both windows with a bar and
 // their reset), with `forecast` the window that runs out first
-// leading with when it runs out, or with `providers` each provider's worst
-// window by its bb icon. Narrower than 40rem (a phone) the pill is a dot and
-// the worst percent. A press opens the limits card below them. bb has no header slot, so an app overlay moves its
+// leading with when it runs out, with `providers` each provider's worst
+// window by its bb icon, or with `icon` the provider's icon and one large
+// percent. Narrower than 40rem (a phone) the pill is a dot and the worst
+// percent, with `icon` the same as on a desktop. A press opens the limits card below them. bb has no header slot, so an app overlay moves its
 // own element into the visible page header row, before the header's actions,
 // as the Downshift plugin does; a page without a header row (home) gets the
 // fixed dock that plugins share (docs/host-facts.md, Page header).
@@ -19,7 +20,7 @@ import { formatUsd } from "../shared/costs";
 import type { HeaderShow } from "../shared/setting-enums";
 import { formatPercent } from "../shared/thresholds";
 import { threadCostTitle, formatResetIn, formatRunOut, formatSpan, limitPercent, limitPercentText, providerName, shortWindowLabel, windowLabel } from "./format";
-import { headerProviders, headerView, worstWindowOf } from "./header-model";
+import { headerProviders, headerView, leadWindow, worstWindowOf } from "./header-model";
 import { providerStaleAt, staleNote } from "./indicator";
 import { useHeaderShow, useHiddenProviders, useNow, usePathThreadId, useSnapshot, useStrings, useThreadCost, useThreadState } from "./hooks";
 import type { Strings } from "./i18n";
@@ -114,7 +115,7 @@ interface Gauge {
   view: WindowView;
   /** The used percent, 0–100. */
   percent: number;
-  /** The time left to the reset; the weekly window carries it only with `bars` and `line`. */
+  /** The time left to the reset; the weekly window carries it only with `bars`, `line` and `icon`. */
   reset: string | null;
   /**
    * For `forecast`: when a window on course to run out does ("out 14:20", or
@@ -167,7 +168,7 @@ function forecastGauges(gauges: readonly Gauge[]): Gauge[] {
   return [...out, ...rest];
 }
 
-type TextStyle = Exclude<HeaderShow, "off" | "providers" | "bars" | "line">;
+type TextStyle = Exclude<HeaderShow, "off" | "providers" | "bars" | "line" | "icon">;
 
 /** The reset, its parts ("3h", "12m") closer than a space would put them, so it reads as one figure. */
 function CompactReset({ reset }: { reset: string | null }) {
@@ -235,12 +236,10 @@ function HeaderGauge({ g, style }: { g: Gauge; style: TextStyle }) {
   );
 }
 
-/** One provider for `providers`: bb's icon (or a short label), its worst window's percent and that window's reset. */
+/** One provider for `providers`: its worst window's percent and that window's reset. */
 interface ProviderGauge {
   providerId: string;
   name: string;
-  /** The label when bb has no icon for the provider. */
-  short: string;
   view: WindowView;
   percent: number;
   reset: string | null;
@@ -252,8 +251,7 @@ function providerGauge(s: Strings, p: ProviderLimits, now: number): ProviderGaug
   if (w === null) return null;
   const g = gauge(s, w, now, true);
   const name = providerName(s, p.providerId);
-  const short = Object.hasOwn(s.providerShort, p.providerId) ? s.providerShort[p.providerId]! : name.slice(0, 2).toUpperCase();
-  return { providerId: p.providerId, name, short, view: g.view, percent: g.percent, reset: g.reset, title: `${name} · ${g.title}` };
+  return { providerId: p.providerId, name, view: g.view, percent: g.percent, reset: g.reset, title: `${name} · ${g.title}` };
 }
 
 /** bb's record of an agent provider when it has artwork, else null. */
@@ -268,17 +266,37 @@ function useProviderArt(): (id: string) => { id: string; logoUrl?: string | null
 
 type ProviderArt = ReturnType<typeof useProviderArt>;
 
+/** bb's icon of the provider, or a short label when bb has none. */
+function ProviderMark({ id, artOf, className }: { id: string; artOf: ProviderArt; className: string }) {
+  const s = useStrings();
+  const art = artOf(id);
+  const name = providerName(s, id);
+  if (art !== null) return <ProviderIcon providerKind="agent" provider={art} className={`${className} shrink-0`} aria-label={name} />;
+  return (
+    <span className="font-semibold" data-provider-label="">
+      {Object.hasOwn(s.providerShort, id) ? s.providerShort[id]! : name.slice(0, 2).toUpperCase()}
+    </span>
+  );
+}
+
+/** `icon`: the provider's icon and one window's percent in large type; the window is named only when it is not the 5-hour one. */
+function IconGauge({ g, providerId, artOf }: { g: Gauge; providerId: string; artOf: ProviderArt }) {
+  const named = g.label !== shortWindowLabel(useStrings(), "Current session");
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap" data-gauge={g.key} data-provider={providerId} data-tone={g.view.tone}>
+      <ProviderMark id={providerId} artOf={artOf} className="size-[18px]" />
+      {named ? <span className="font-semibold">{g.label}</span> : null}
+      <Ink tone={g.view.tone} className="text-xl leading-none font-semibold tabular-nums">
+        {formatPercent(g.percent)}
+      </Ink>
+    </span>
+  );
+}
+
 function ProviderItem({ g, artOf }: { g: ProviderGauge; artOf: ProviderArt }) {
-  const art = artOf(g.providerId);
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={g.title} data-provider={g.providerId} data-tone={g.view.tone}>
-      {art === null ? (
-        <span className="font-semibold" data-provider-label="">
-          {g.short}
-        </span>
-      ) : (
-        <ProviderIcon providerKind="agent" provider={art} className="size-3.5 shrink-0" aria-label={g.name} />
-      )}
+      <ProviderMark id={g.providerId} artOf={artOf} className="size-3.5" />
       <Ink tone={g.view.tone} className="font-semibold tabular-nums">
         {formatPercent(g.percent)}
       </Ink>
@@ -364,7 +382,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
   }, [open]);
 
   const windowGauges =
-    view === null ? [] : [view.session, view.weekly].flatMap((w, i) => (w === null ? [] : [gauge(s, w, now, i === 0 || style === "bars" || style === "line")]));
+    view === null ? [] : [view.session, view.weekly].flatMap((w, i) => (w === null ? [] : [gauge(s, w, now, i === 0 || style === "bars" || style === "line" || style === "icon")]));
   const gauges = style === "forecast" ? forecastGauges(windowGauges) : windowGauges;
   const providers =
     style === "providers" ? headerProviders(s, snapshot, own, now, hidden).flatMap((p) => providerGauge(s, p, now) ?? []) : [];
@@ -377,6 +395,12 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
       : [view?.session ?? null, view?.weekly ?? null].filter((w): w is LimitWindow => w !== null);
   const worst = worstWindowOf(candidates, now);
   const worstView = worst === null ? null : windowView(worst, now);
+
+  const lead = style === "icon" && view !== null ? leadWindow(view.session, view.weekly, now) : null;
+  const icon =
+    view === null || lead === null ? null : (
+      <IconGauge g={gauge(s, lead, now, false)} providerId={view.provider.providerId} artOf={artOf} />
+    );
 
   const name = view === null ? null : providerName(s, view.provider.providerId);
   const staleAt = view === null || snapshot === undefined ? null : providerStaleAt(snapshot, view.provider.providerId, now);
@@ -401,18 +425,20 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
         data-data={empty ? "none" : staleAt === null ? "current" : "stale"}
         onClick={() => setOpen(!open)}
       >
-        {/* Narrower than 40rem (a phone) the header has no room for the windows: B5, a dot and the worst percent. */}
+        {/* Narrower than 40rem (a phone) the header has no room for the windows: B5, a dot and the worst percent; `icon` fits. */}
         <span className="sm:hidden" data-testid="header-limits-phone">
-          <PhoneDot view={empty ? null : worstView} percent={worst === null ? null : limitPercent(s, Math.max(0, Math.min(100, worst.usedPercent)))} />
+          {icon ?? <PhoneDot view={empty ? null : worstView} percent={worst === null ? null : limitPercent(s, Math.max(0, Math.min(100, worst.usedPercent)))} />}
         </span>
         <span
           className={empty ? DESKTOP_ROW : style === "bars" ? DESKTOP_GRID : style === "line" ? DESKTOP_LINE : DESKTOP_ROW}
           data-testid="header-limits-desktop"
         >
           {empty ? <span className="text-muted-foreground">—</span> : null}
-          {style === "providers"
-            ? providers.map((g) => <ProviderItem key={g.providerId} g={g} artOf={artOf} />)
-            : gauges.map((g) =>
+          {style === "icon"
+            ? icon
+            : style === "providers"
+              ? providers.map((g) => <ProviderItem key={g.providerId} g={g} artOf={artOf} />)
+              : gauges.map((g) =>
                 style === "bars" ? <HeaderBarRow key={g.key} g={g} /> : style === "line" ? <HeaderLineGauge key={g.key} g={g} /> : <HeaderGauge key={g.key} g={g} style={style} />,
               )}
         </span>

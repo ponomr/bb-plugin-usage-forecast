@@ -132,9 +132,13 @@ right edge and the two rings in the sidebar footer.
   numbers while all is calm; once a window is on course to run out before its
   reset, it goes first with when: «5H 82% · out 14:20», or on a later day «W
   74% · short by 1d 6h». «All providers» shows every provider of the host by
-  bb's provider icon with its worst window's percent and reset. Pressing it
-  opens the same card as the sidebar ring. On a phone every mode shows only a
-  dot in the worst window's colour and its percent («● 97%»).
+  bb's provider icon with its worst window's percent and reset. «Icon and 5H»
+  shows only the provider's icon and the 5-hour percent in large type; when the
+  weekly window will not last to its reset and is the worse of the two, its
+  percent stands there instead, named: «W 47%». Pressing the box opens the same
+  card as the sidebar ring. On a phone «Icon and 5H» looks the same; every
+  other mode shows only a dot in the worst window's colour and its percent («●
+  97%»).
 - **Refresh and settings in every card.** The expanded band, the sidebar
   card and the header card end with the time of the last poll, a button that
   polls the limits now and a button that opens the plugin's settings. The
@@ -392,7 +396,7 @@ in the styles chosen above.
 | --- | --- | --- | --- |
 | DISPLAY · Language | Auto | Auto, English, Русский | Language of the plugin UI. Auto: Russian in a browser set to Russian, else English; pushes and the settings form use the language a browser reported last (English before any) |
 | Percents | Left | Left, Used | What every limit indicator shows: the share of the window left (rings and bars drain) or the share used. Percents, notes, tooltips and limit pushes follow it; the colours do not, so little left is red. Context fill, thresholds and the CLI always speak of the share used |
-| Header | Numbers | Numbers; Bars, two rows; Bars, one line; Forecast first; All providers; Off | The limits at the top right of the page. Numbers: the 5-hour and weekly windows as coloured percents with the time to the 5-hour reset. Bars, two rows: each window is a row of label, bar, percent and the time to its reset. Bars, one line: both windows side by side, label, percent and reset over a bar. Forecast first: a window that runs out before its reset goes first, with when. All providers: each provider's worst window by its icon. On a phone every mode but Off is a dot and the worst percent. Off removes them |
+| Header | Numbers | Numbers; Bars, two rows; Bars, one line; Icon and 5H; Forecast first; All providers; Off | The limits at the top right of the page. Numbers: the 5-hour and weekly windows as coloured percents with the time to the 5-hour reset. Bars, two rows: each window is a row of label, bar, percent and the time to its reset. Bars, one line: both windows side by side, label, percent and reset over a bar. Icon and 5H: the provider's icon and the 5-hour percent in large type, or the weekly one, named, when the week will not last to its reset and is the worse. Forecast first: a window that runs out before its reset goes first, with when. All providers: each provider's worst window by its icon. On a phone Icon and 5H stays as it is and every other mode but Off is a dot and the worst percent. Off removes them |
 | Sidebar icon | Two rings | Two rings, One ring | The limits button in the sidebar footer: the 5-hour (outside) and weekly (inside) windows of the worst window's provider, or one ring for the worst window with the even-pace tick. There is no Off: More → Customize footer → Remove Usage limits takes the button out of the footer |
 | Band above the composer | on | on (Auto), off | The limits and context band above the message field. On: one row of bars while all is calm; the headline, the switch and Compact appear when a window runs out or hits its limit, or the context passes 80%. Off: the band and its Compact button are gone; the context card, the sidebar ring, pushes and auto-compact work as before |
 | Floating widget | off | on, off | A panel at the right edge of the window; a press folds it into a round badge with two rings; drag it up or down. The place and the fold are kept per device |

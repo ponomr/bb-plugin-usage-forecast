@@ -126,6 +126,13 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.87: the header's look «Icon and 5H» (`icon`), the owner's request: only
+  the model's icon and the 5-hour percent, large, on a phone too (80 px there
+  against 52 for the dot, so the thread's title keeps about two letters). The
+  week stands in when it will not last: on the day of the choice Codex had
+  100% of its 5 hours and too little of its week, and a green 100% would have
+  hidden that. Not taken: the time to the reset beside it (138 px; on a phone
+  no room was left for the title).
 - 0.4.86: the daily grid starts with the first week with data, at a fixed cell
   size, with the day's figures beside it. The year it was drawn for was mostly
   empty, and the figures above it took three lines on a phone. Not taken: half
