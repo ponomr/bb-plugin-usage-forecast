@@ -4,6 +4,20 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.83 — 2026-12-23
+
+### Changed
+
+- The payback lines of the home Tokens section compare two sums for the same
+  time: «Claude Code $296 vs $12 subscription», with «25×» at the end. They
+  said «25× of Max $100/mo», which read as 25 times $100. The plan's name and
+  monthly price moved to the hover text.
+
+### Removed
+
+- The «Plans: Max, Plus» line above them. The plans are in the full view's
+  table of agents.
+
 ## 0.4.82 — 2026-12-23
 
 ### Changed

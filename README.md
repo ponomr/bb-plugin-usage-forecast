@@ -315,13 +315,14 @@ right edge and the two rings in the sidebar footer.
   period lies wholly after it). Tokens on a model missing from the table add
   nothing until the table lists it; they wait for that up to 14 days.
   With «Subscription prices» set (USD a month per provider, for example
-  `claude-code=200, codex=20`), a line per priced provider compares that
-  cost with the subscription for the same time: «Claude Code: $640 · 3.2×
-  of $200/mo». The subscription is prorated from the later of the period's
-  start and the first priced turn; above 1× it pays off. A provider the
-  setting does not name is compared with its plan's public monthly price
-  when bb's plan name tells it (one per account, hosts that share an account
-  count once), read from the providers' pricing pages on 2026-12-19:
+  `claude-code=200, codex=20`), a line per priced provider compares that cost
+  with the subscription for the same time: «Claude Code $296 vs $12
+  subscription 25×» for 4 days of a $100 plan. The subscription is prorated
+  from the later of the period's start and the first priced turn; above 1× it
+  pays off. A provider the setting does not name is compared with its plan's
+  public monthly price when bb's plan name tells it (one per account, hosts
+  that share an account count once), read from the providers' pricing pages on
+  2026-12-19:
 
   | Provider | Plans (USD a month) |
   | --- | --- |
@@ -330,13 +331,14 @@ right edge and the two rings in the sidebar footer.
   | Google AI ([plans](https://gemini.google/subscriptions/)) | AI Plus 4.99, AI Pro 19.99, AI Ultra 5x 99.99, AI Ultra 20x 199.99 |
   | Kimi ([pricing](https://www.kimi.com/membership/pricing)) | Plus 19, Pro 39, Max 99, Ultra 199 (also the older Moderato, Allegretto, Allegro, Vivace) |
 
-  Monthly billing; yearly plans cost less, team seats are not covered. A
-  name that fits several prices («Pro» at ChatGPT, «Ultra» at Google) gives
-  none; set it in the setting. The line names the plan, «of Max $100/mo». Three icons at the
-  top right pick the view, remembered by the browser: the totals only, the
-  totals with the payback and the heatmap, or everything. On a page load the
-  widget shows its last numbers from this browser until the fresh ones
-  arrive. The setting «Tokens on the home page» turns the home widget off.
+  Monthly billing; yearly plans cost less, team seats are not covered. A name
+  that fits several prices («Pro» at ChatGPT, «Ultra» at Google) gives none;
+  set it in the setting. The line's hover text has the days compared and the
+  monthly price, «$12 of Max $100/mo». Three icons at the top right pick the
+  view, remembered by the browser: the totals only, the totals with the
+  payback and the heatmap, or everything. On a page load the widget shows its
+  last numbers from this browser until the fresh ones arrive. The setting
+  «Tokens on the home page» turns the home widget off.
 - **Thread cost.** The page header (1024 px and wider) and the band's token
   line show what the open thread would have cost at API prices, up to its last
   finished turn: an estimate, not a bill. A thread with tokens on a model
