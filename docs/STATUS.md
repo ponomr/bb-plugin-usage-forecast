@@ -6,9 +6,9 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Installed
 
-- 0.4.90 is installed on the owner's server host from the git source `^0.4.0`
+- 0.4.91 is installed on the owner's server host from the git source `^0.4.0`
   (checked 2026-12-23 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
-- Settings there (2026-12-23): `headerShow` line, `floatWidget` big, `apiCost` header,
+- Settings there (2026-12-23): `headerShow` line, `floatWidget` off, `apiCost` header,
   `limitPushes` all at 90 %, `pollEvery` auto, `autoCompact` off,
   `summaryClearEnabled` on, `contextLimitTokens` and
   `codexContextLimitTokens` 300000, `subscriptionPrices` empty (the payback
@@ -26,6 +26,13 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Checked live
 
+- 2026-12-23, 0.4.91, in a browser on the server, on one frozen snapshot: big
+  numbers in the sidebar card (253 × 284 px, 225 high before), the header card
+  (350 × 283) and the floating widget (170 px wide in Russian, 156 in English),
+  light and dark, and at 390 px. On the build before the release also: 100%
+  with the longest resets, a window not started, labels too long for a column,
+  and three providers (376 px, no scrolling at a 900 px window, one scroll at
+  700). Unchecked: the native phone app.
 - 2026-12-23, 0.4.90, in a browser on the server, the context at 85% and
   auto-compact on: the band is two lines at 1440, 1100, 780, 700, 600, 390,
   375 and 360 px in both languages, three below 42rem with a headline about a
