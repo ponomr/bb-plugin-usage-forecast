@@ -22,8 +22,8 @@ export const en = {
   unit: { d: "d", h: "h", m: "m" },
   // Headline
   limitReached: (at: string | null) => (at === null ? "Limit reached." : `Limit reached. Back ${at}.`),
-  /** A window as the headline's subject; any other goes by its label ("Fable"). */
-  windowSubject: { "Current session": "5-hour limit", "Weekly limit": "Weekly limit" } as Readonly<Record<string, string>>,
+  /** The 5-hour or weekly window as the headline's subject; any other goes by its label ("Fable"). */
+  windowSubject: (window: string) => `${window} limit`,
   /** A window that runs out before its reset; `when` from runsOutShort. */
   willRunOut: (window: string, when: string) => `${window} ${when}.`,
   /** A window that runs out within a tenth of its length: the span until then. */
@@ -38,8 +38,8 @@ export const en = {
   /** When usage resumes: "4:30 PM" today, else "Wednesday 4:30 PM". */
   resumesAt: (time: string, day: number | null) => (day === null ? time : `${EN_WEEKDAYS[day]} ${time}`),
   // Windows
+  /** The windows' only names, in rows, sentences, tooltips and pushes alike (the owner's choice). */
   shortWindow: { "Current session": "5H", "Weekly limit": "W" } as Readonly<Record<string, string>>,
-  fullWindow: { "Current session": "5 Hour", "Weekly limit": "Weekly" } as Readonly<Record<string, string>>,
   hitNote: (reset: string | null) => (reset === null ? "Limit reached" : `Limit reached – ${reset}`),
   /** The one-line form of `runsOut`: under a window's row and in the headline. */
   runsOutShort: (time: string, day: string | null) => `runs out ${day === null ? `at ${time}` : `${day} ${time}`}`,
@@ -252,7 +252,7 @@ export const en = {
   /** The tab's note on where the numbers come from. */
   tokensSource: "BB threads only, cache reads included. A thread from before the plugin counts on the day of its last turn.",
   /** Heading of the weekly-limit lines. */
-  tokensPerPercentHeading: "Weekly limit",
+  tokensPerPercentHeading: "W limit",
   /** "1% ≈ 25.1M · 61% left ≈ 1.53B"; `left` is the share of the weekly window left, as a whole percent. */
   tokensPerPercent: (perPercent: string, left: number, leftTokens: string) => `1% ≈ ${perPercent} · ${left}% left ≈ ${leftTokens}`,
   /** The line's tooltip: what the estimate is made of; `start` is when the weekly window began. */
@@ -264,7 +264,7 @@ export const en = {
   tokensTopViewLabel: "Show",
   tokensTopView: { threads: "Threads", projects: "Projects" },
   tokensTopScopeLabel: "Count over",
-  tokensTopScope: { five: "5H window", week: "Week window" },
+  tokensTopScope: { five: "5H", week: "W" },
   tokensNoWindow: "No provider reports this window.",
   tokensWindowEmpty: "No thread tokens in this window yet.",
   tokensWindowFrom: (date: string) => `In limit windows threads are counted by hour from ${date}; earlier tokens of the window are missing (≈).`,
@@ -386,7 +386,7 @@ export const ru: Strings = {
   percentLeft: (p) => `осталось ${p}`,
   unit: { d: "д", h: "ч", m: "м" },
   limitReached: (at) => (at === null ? "Лимит исчерпан." : `Лимит исчерпан. Снова ${at}.`),
-  windowSubject: { "Current session": "Лимит 5 часов", "Weekly limit": "Недельный лимит" },
+  windowSubject: (window) => `Лимит ${window}`,
   willRunOut: (window, when) => `${window} ${when}.`,
   runOutIn: (window, span) => `${window} кончится через ${span}.`,
   tightHeadline: (p, reset, left) => (left ? `Впритык: останется ~${p}% до ${reset}.` : `Впритык: ~${p}% до ${reset}.`),
@@ -395,7 +395,6 @@ export const ru: Strings = {
   resetOnDay: (day) => `сброса ${RU_WEEKDAYS_ACC[day]}`,
   resumesAt: (time, day) => (day === null ? `в ${time}` : `${RU_WEEKDAYS_ACC[day]} в ${time}`),
   shortWindow: { "Current session": "5ч", "Weekly limit": "Нед" },
-  fullWindow: { "Current session": "5 часов", "Weekly limit": "Неделя" },
   hitNote: (reset) => (reset === null ? "Лимит исчерпан" : `Лимит исчерпан – ${reset}`),
   runsOutShort: (time, day) => `кончится ${day === null ? `в ${time}` : `в ${day} ${time}`}`,
   headerOut: (time) => `кончится ${time}`,
@@ -551,7 +550,7 @@ export const ru: Strings = {
       fromPlan ? "Цена тарифа — публичная месячная; настройка «Цены подписок» её заменяет." : "Цена из настройки «Цены подписок»."
     }`,
   tokensSource: "Только треды BB, с чтением кэша. Тред, начатый до плагина, засчитан в день его последнего хода.",
-  tokensPerPercentHeading: "Недельный лимит",
+  tokensPerPercentHeading: "Лимит Нед",
   tokensPerPercent: (perPercent, left, leftTokens) => `1% ≈ ${perPercent} · осталось ${left}% ≈ ${leftTokens}`,
   tokensPerPercentTitle: (tokens, used, start) =>
     `${tokens} в тредах BB с начала окна (${start}) на ${used}% лимита. Оценка: в лимит идёт и работа вне BB, а модели и кэш лимит взвешивает по-своему.`,
@@ -559,7 +558,7 @@ export const ru: Strings = {
   tokensTopViewLabel: "Показать",
   tokensTopView: { threads: "Треды", projects: "Проекты" },
   tokensTopScopeLabel: "Считать за",
-  tokensTopScope: { five: "Окно 5H", week: "Окно недели" },
+  tokensTopScope: { five: "5ч", week: "Нед" },
   tokensNoWindow: "Ни один провайдер не сообщает такое окно.",
   tokensWindowEmpty: "В этом окне у тредов пока нет токенов.",
   tokensWindowFrom: (date) => `В окнах лимитов треды считаются по часам с ${date}; более ранних токенов окна нет (≈).`,
@@ -673,7 +672,7 @@ const FORM_EN = {
     options: { numbers: "Numbers", bars: "Numbers and bars", forecast: "Forecast first", providers: "All providers", off: "Off" } satisfies Record<HeaderShow, string>,
   },
   sidebarShow: { label: "Sidebar icon",
-    description: "Two rings: 5-hour outside, weekly inside. One ring: the worst window. To remove: More (…) → Customize footer.",
+    description: "Two rings: 5H outside, W inside. One ring: the worst window. To remove: More (…) → Customize footer.",
     options: { rings: "Two rings", ring: "One ring" } satisfies Record<SidebarShow, string>,
   },
   showBand: { label: "Band above the composer", description: "Limits and context over the message field; opens by itself when a limit runs short or context passes 80%.", },
@@ -752,7 +751,7 @@ export const FORM: Record<Lang, FormStrings> = {
       options: { numbers: "Цифры", bars: "Цифры и полосы", forecast: "Сначала прогноз", providers: "Все провайдеры", off: "Выкл." },
     },
     sidebarShow: { label: "Значок в сайдбаре",
-      description: "Два кольца: снаружи 5 часов, внутри неделя. Одно кольцо: худшее окно. Убрать: More (…) → Customize footer.",
+      description: "Два кольца: снаружи 5ч, внутри Нед. Одно кольцо: худшее окно. Убрать: More (…) → Customize footer.",
       options: { rings: "Два кольца", ring: "Одно кольцо" },
     },
     showBand: { label: "Полоса над чатом", description: "Лимиты и контекст над полем сообщения; раскрывается сама, когда лимит на исходе или контекст выше 80%.", },

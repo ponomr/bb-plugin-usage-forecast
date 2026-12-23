@@ -111,8 +111,7 @@ export function WindowRow({ window: w, now, band = false, said = false }: { wind
   const s = useStrings();
   const v = windowView(w, now);
   const title = [windowNote(s, v, now), windowBudget(s, v, now), paceDetails(s, w)].filter((line) => line != null).join("\n");
-  // A label with no short form ("Fable") stays whole: its first letter says nothing here.
-  const label = Object.hasOwn(s.shortWindow, w.label) ? shortWindowLabel(s, w.label, w.model) : windowLabel(s, w.label, w.model);
+  const label = windowLabel(s, w.label, w.model);
   // A window nobody has used since its last reset has no reset yet: a dash, not 100% left or 0% used.
   const notStarted = w.resetsAt === null && w.usedPercent === 0;
   const runOut = v.status === "out" && v.runOutAt !== null && !said ? formatRunOut(s, v.runOutAt, now) : null;

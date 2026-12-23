@@ -159,27 +159,26 @@ function groupOf(label: string, model: string | null): string | null {
   return word === "" ? null : word;
 }
 
-/** A label outside the table that names a span: "<group> <span>" in the table's words, or null. */
-function spanLabel(table: Readonly<Record<string, string>>, label: string, model: string | null): string | null {
+/** A window's name when it is, or its label spells out, the 5-hour or the weekly one; else null. */
+function spanName(s: Strings, label: string, model: string | null): string | null {
+  if (Object.hasOwn(s.shortWindow, label)) return withModel(s.shortWindow[label]!, label, model);
   const span = spanOf(label);
-  if (span === null || !Object.hasOwn(table, span)) return null;
+  if (span === null) return null;
   const group = groupOf(label, model);
-  return group === null ? table[span]! : `${group} ${table[span]!}`;
-}
-
-/** "Current session" → "5 Hour"; the model tag, when any, goes in brackets. */
-export function windowLabel(s: Strings, label: string, model: string | null = null): string {
-  if (Object.hasOwn(s.fullWindow, label)) return withModel(s.fullWindow[label]!, label, model);
-  return spanLabel(s.fullWindow, label, model) ?? withModel(label, label, model);
+  return group === null ? s.shortWindow[span]! : `${group} ${s.shortWindow[span]!}`;
 }
 
 /**
- * The collapsed row's label: "Current session" → "5H"; Antigravity's "Gemini Models: Five Hour Limit"
- * [Gemini] → "Gemini 5H"; a label with no short form, such as "Fable", → its first letter.
+ * "Current session" → "5H", with the model tag, when any, in brackets; Antigravity's
+ * "Gemini Models: Five Hour Limit" [Gemini] → "Gemini 5H"; any other label ("Fable") as it is.
  */
+export function windowLabel(s: Strings, label: string, model: string | null = null): string {
+  return spanName(s, label, model) ?? withModel(label, label, model);
+}
+
+/** The same for the tight rows of the header, the collapsed band and the floating widget: "Fable" → "F". */
 export function shortWindowLabel(s: Strings, label: string, model: string | null = null): string {
-  if (Object.hasOwn(s.shortWindow, label)) return withModel(s.shortWindow[label]!, label, model);
-  return spanLabel(s.shortWindow, label, model) ?? withModel((Array.from(label)[0] ?? "").toUpperCase(), label, model);
+  return spanName(s, label, model) ?? withModel((Array.from(label)[0] ?? "").toUpperCase(), label, model);
 }
 
 /** True while limit indicators show the share left (the `percentMode` setting). */

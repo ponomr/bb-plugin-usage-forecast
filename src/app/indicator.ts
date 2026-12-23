@@ -222,7 +222,7 @@ export function worstSource(s: Strings, worst: Pick<WorstWindow, "hostName" | "p
   return worst.pool ? s.poolTab : worst.hostName;
 }
 
-/** The ring's title, e.g. "laptop · Claude Code · 5 Hour: 92%, critical". */
+/** The ring's title, e.g. "laptop · Claude Code · 5H: 92%, critical". */
 export function indicatorTitle(s: Strings, worst: WorstWindow | null, now: number): string {
   if (worst === null) return `${s.indicatorLabel}: ${s.noLimitsData}`;
   const value = limitPercentText(s, worst.usedPercent);

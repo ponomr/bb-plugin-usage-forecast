@@ -126,6 +126,9 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.82: one short name per window everywhere, «5H» / «5ч» and «W» / «Нед»
+  (the owner: minimal names everywhere, 5H is a clear abbreviation). Not taken:
+  short names in rows and words in sentences, tooltips and pushes.
 - 0.4.81: the header pill's ends are no longer fully round, the owner's choice
   from three radii shown live: bb's own button radius (`rounded-md`, 10 px in
   their theme). Not taken: 8 and 6 px, straighter than bb's buttons beside it.

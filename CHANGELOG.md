@@ -4,6 +4,17 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.82 — 2026-12-23
+
+### Changed
+
+- The limit windows have one short name each, «5H» and «W», wherever the
+  widgets name them. Tooltips and pushes said «5 Hour» and «Weekly», the
+  band's headline «5-hour limit», the Tokens section «5H window», «Week
+  window» and «Weekly limit». In Russian it is «5ч» and «Нед» everywhere; the
+  Tokens section had a Latin «5H» there. The CLI keeps the providers' own
+  labels.
+
 ## 0.4.81 — 2026-12-23
 
 ### Changed

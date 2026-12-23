@@ -160,16 +160,16 @@ describe("pace state", () => {
   it("AE2: will not last is amber; thirty minutes before the run-out it is critical and red", () => {
     expect(view(short())).toMatchObject({ status: "out", raw: "short", tone: "amber" });
     const soon = short();
-    expect(head([soon])).toMatchObject({ text: `5-hour limit runs out at ${formatTime(en, view(soon).runOutAt!)}.`, tone: "amber", runsOut: soon });
+    expect(head([soon])).toMatchObject({ text: `5H limit runs out at ${formatTime(en, view(soon).runOutAt!)}.`, tone: "amber", runsOut: soon });
     // 90 % after 4 h: 22.5 %/h, out in 27 minutes.
     const w = win("Current session", 90, HOUR_MS, FIVE_HOURS);
     expect(view(w)).toMatchObject({ status: "out", raw: "critical", pace: "critical", tone: "red" });
     expect(note(w)).toMatch(/^Runs out at .+, 33m before reset$/);
-    expect(head([w])).toMatchObject({ text: "5-hour limit runs out in 27m.", tone: "red", runsOut: w });
-    expect(head([w], ru)?.text).toBe("Лимит 5 часов кончится через 27м.");
+    expect(head([w])).toMatchObject({ text: "5H limit runs out in 27m.", tone: "red", runsOut: w });
+    expect(head([w], ru)?.text).toBe("Лимит 5ч кончится через 27м.");
     // The weekly window has its own name, any other goes by its label.
     const named = (label: string) => head([{ ...w, label }], ru)?.text;
-    expect(named("Weekly limit")).toBe("Недельный лимит кончится через 27м.");
+    expect(named("Weekly limit")).toBe("Лимит Нед кончится через 27м.");
     expect(named("Fable")).toBe("Fable кончится через 27м.");
   });
 
@@ -200,7 +200,7 @@ describe("pace state", () => {
   it("turns critical between polls when the run-out comes within a tenth of the window", () => {
     const w = { ...win("Current session", 90, HOUR_MS, FIVE_HOURS), pace: "short" as const };
     expect(view(w)).toMatchObject({ raw: "critical", pace: "critical", tone: "red" });
-    expect(head([w])?.text).toBe("5-hour limit runs out in 27m.");
+    expect(head([w])?.text).toBe("5H limit runs out in 27m.");
   });
 
   it("AE8: a tight weekly window speaks over a calm session", () => {
