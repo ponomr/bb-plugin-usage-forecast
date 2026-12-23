@@ -6,7 +6,7 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Installed
 
-- 0.4.89 is installed on the owner's server host from the git source `^0.4.0`
+- 0.4.90 is installed on the owner's server host from the git source `^0.4.0`
   (checked 2026-12-23 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-23): `headerShow` line, `floatWidget` big, `apiCost` header,
   `limitPushes` all at 90 %, `pollEvery` auto, `autoCompact` off,
@@ -26,6 +26,15 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Checked live
 
+- 2026-12-23, 0.4.90, in a browser on the server, the context at 85% and
+  auto-compact on: the band is two lines at 1440, 1100, 780, 700, 600, 390,
+  375 and 360 px in both languages, three below 42rem with a headline about a
+  limit. The build was checked at every width, the installed version at 1440
+  and 390. A long note («waits until … after the last try») is cut with its
+  tooltip, and a failed Compact shows its reason. Seen on the way: letting the
+  note shrink 1000 times faster than the headline still took a fraction of a
+  pixel off the headline and wrapped it, so the note grows into the free room
+  instead.
 - 2026-12-23, 0.4.89, in a browser on the server: the four header looks at
   1024 px (two rows 170 px, one line 228, all providers 226, icon 88), a dot
   or the icon at 390 px, two rows where `numbers` or `forecast` is set, and

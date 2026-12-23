@@ -14,9 +14,8 @@ listed here.
   and is cut first when the line is full; its tooltip has the whole text.
 - On a phone, a band that only the context opened has the switch and Compact
   in the first line; «On track to Thursday's reset.» is left out there, and
-  shown when the band is expanded.
-  A headline about a limit keeps a line of its
-  own there, so that band has three.
+  shown when the band is expanded. A headline about a limit keeps a line of
+  its own there, so that band has three.
 
 ### Removed
 
