@@ -4,6 +4,14 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.78 — 2026-12-23
+
+### Changed
+
+- The header's «Numbers and bars» shows the time to the weekly reset too, as
+  it does for the 5-hour one. The labels and times are as large as the
+  percents (13 px, were 11), over a thinner bar.
+
 ## 0.4.77 — 2026-12-22
 
 ### Changed
