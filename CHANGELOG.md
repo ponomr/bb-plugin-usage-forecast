@@ -4,6 +4,17 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.86 — 2026-12-23
+
+### Changed
+
+- The daily grid of the home Tokens section starts with the first week with
+  data instead of a mostly empty year. Its cells are larger (16 px), months
+  are named above it and a «less … more» scale explains the brightness. The
+  pointed day's figures stand beside the grid, a line each, so the section
+  keeps its height. As history grows, the last weeks that fit are shown: 29 in
+  a card on a computer, 12 on a 440 px phone (they were 52 and 29).
+
 ## 0.4.85 — 2026-12-23
 
 ### Fixed

@@ -3,6 +3,8 @@ import {
   cachedPercent,
   dayBounds,
   HEAT_WEEKS,
+  heatMonths,
+  heatShown,
   payback,
   perPercent,
   periodFrom,
@@ -109,6 +111,37 @@ describe("tokensModel", () => {
     expect(last({ outSince: null, costSince: null })).toMatchObject({ out: null, usd: null });
     // Prices are on, but the day's models have none.
     expect(last({ costs: [], costSince: 0 }).usd).toBeNull();
+  });
+});
+
+describe("the heatmap's columns", () => {
+  const bounds = dayBounds(NOW);
+  const cells = (since: number | null) => tokensModel(data({ since, providers: [] }), bounds, "d30").cells;
+  const from = (since: number | null, fit: number) => {
+    const shown = heatShown(cells(since), fit);
+    return [new Date(shown[0]!.start).toDateString(), Math.ceil(shown.length / 7)];
+  };
+
+  it("start with the Monday of the first week with data", () => {
+    // Sunday 25 Oct.
+    expect(from(new Date(2026, 9, 25, 9).getTime(), 52)).toEqual(["Mon Oct 19 2026", 9]);
+    expect(from(new Date(2026, 9, 26).getTime(), 52)).toEqual(["Mon Oct 26 2026", 8]);
+    expect(from(new Date(2020, 0, 1).getTime(), 52)[1]).toBe(HEAT_WEEKS);
+  });
+
+  it("are the last weeks where fewer fit, and never less than four", () => {
+    expect(from(new Date(2026, 9, 25).getTime(), 5)).toEqual(["Mon Nov 16 2026", 5]);
+    expect(from(NOW, 52)).toEqual(["Mon Nov 23 2026", 4]);
+    expect(from(null, 52)[1]).toBe(4);
+    expect(from(NOW, -2)[1]).toBe(4);
+  });
+
+  it("carry each month's name over the week with its 1st, without a first one that has no room", () => {
+    const months = (since: number) => heatMonths(heatShown(cells(since), 52)).map((m) => [m.week, new Date(m.day).getMonth() + 1]);
+    // The week of 19 Oct is October's only one: the next holds Sunday 1 Nov.
+    expect(months(new Date(2026, 9, 25).getTime())).toEqual([[1, 11], [6, 12]]);
+    expect(months(new Date(2026, 9, 12).getTime())).toEqual([[0, 10], [2, 11], [7, 12]]);
+    expect(months(NOW)).toEqual([[1, 12]]);
   });
 });
 

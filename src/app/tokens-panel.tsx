@@ -38,6 +38,8 @@ import {
   cachedPercent,
   DEFAULT_TOKEN_PERIOD,
   HEAT_WEEKS,
+  heatMonths,
+  heatShown,
   perPercent,
   payback,
   type PaybackRow,
@@ -167,14 +169,19 @@ function ViewSwitch({ s, view }: { s: Strings; view: TokensView }) {
   );
 }
 
-/** The heatmap's smallest cell and its gap, px. The weeks that fit share the whole width, so a cell is this size or larger. */
-const MIN_CELL = 10;
+/** The heatmap's cell and its gap, px. */
+const CELL = 16;
 const GAP = 3;
-const MIN_WEEKS = 4;
+/** The room beside the grid for the pointed day's figures, px: the space between them and «Claude Code 94%» in a monospaced theme font. */
+const DAY_ROOM = 16 + 116;
 /** How much of the provider's colour each level mixes into the empty cell's colour. */
 const LEVEL_MIX = [0, 30, 50, 75, 100] as const;
+const LEVELS = [0, 1, 2, 3, 4] as const;
 
-/** The number of week columns that fit the element's width; all of them before the first measure (and in tests). */
+/** Mixed into the empty cell's colour rather than made transparent: a faint day stays its hue in the dark theme. */
+const levelColor = (hex: string, level: HeatCell["level"]) => `color-mix(in oklab, ${hex} ${LEVEL_MIX[level]}%, var(--muted))`;
+
+/** The number of week columns that fit the element's width beside the day's figures; all of them before the first measure (and in tests). */
 function useWeeksThatFit() {
   const ref = useRef<HTMLDivElement>(null);
   const [weeks, setWeeks] = useState(HEAT_WEEKS);
@@ -183,7 +190,7 @@ function useWeeksThatFit() {
     if (el === null) return;
     const measure = () => {
       const width = el.getBoundingClientRect().width;
-      if (width > 0) setWeeks(Math.max(MIN_WEEKS, Math.min(HEAT_WEEKS, Math.floor((width + GAP) / (MIN_CELL + GAP)))));
+      if (width > 0) setWeeks(Math.floor((width - DAY_ROOM + GAP) / (CELL + GAP)));
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
@@ -236,18 +243,21 @@ function PeriodSwitch({ s, period }: { s: Strings; period: TokenPeriod }) {
 /** The subscription's part for the compared time: «$12», «$5»; cents stay below that, where whole dollars would not match the ratio beside them. */
 const shareUsd = (usd: number) => (usd >= 4.5 && usd < 10 ? `$${Math.round(usd)}` : formatUsd(usd));
 
-/** A day in words: "14 Dec", "212M", "210M in · 2M out", "≈ $38", "Claude Code 98%". Each part stays on one line. */
+/** A month over the heatmap: "Dec", «дек». Three letters: Russian short names have four and a dot in some months. */
+const monthText = (s: Strings, at: number) => new Intl.DateTimeFormat(s.locale, { month: "short" }).format(at).slice(0, 3);
+
+/** A day in words, a line each: "14 Dec", "212M", "≈ $38", "210M in", "2M out", "Claude Code 98%". */
 function dayParts(s: Strings, day: HeatCell, nameOf: (id: string) => string): string[] {
   const parts =
     day.all <= 0
       ? [day.noData ? s.tokensNoDayData : s.tokensDayEmpty]
       : [
           fmt(s, day.all),
-          day.out === null ? null : s.tokensInOut(fmt(s, day.all - day.out), fmt(s, day.out)),
           day.usd === null ? null : `≈ ${formatUsd(day.usd)}`,
+          ...(day.out === null ? [] : [s.tokensIn(fmt(s, day.all - day.out)), s.tokensOut(fmt(s, day.out))]),
           day.top === null ? null : `${nameOf(day.top)} ${Math.round(day.topShare * 100)}%`,
         ];
-  return [dayText(s, day.start), ...parts].filter((p) => p !== null).map((p) => p.replaceAll(" ", "\u00a0"));
+  return [dayText(s, day.start), ...parts].filter((p) => p !== null);
 }
 
 function Heatmap({
@@ -263,9 +273,9 @@ function Heatmap({
   dark: boolean;
   nameOf: (id: string) => string;
 }) {
-  const { ref, weeks } = useWeeksThatFit();
-  // The cells start on a Monday, so the last `weeks` columns start on one too.
-  const shown = cells.slice(Math.max(0, 7 * (HEAT_WEEKS - weeks)));
+  const { ref, weeks: fit } = useWeeksThatFit();
+  const shown = heatShown(cells, fit);
+  const weeks = Math.ceil(shown.length / 7);
   // The pointed day by its start: the columns shown change with the width.
   const [pointed, setPointed] = useState<number | null>(null);
   const focus = shown.find((c) => c.start === pointed) ?? shown.at(-1);
@@ -273,53 +283,78 @@ function Heatmap({
     const index = (e.target as HTMLElement).dataset.index;
     if (index !== undefined) setPointed(shown[Number(index)]!.start);
   };
-  const label = focus === undefined ? "" : dayParts(s, focus, nameOf).join(" · ");
+  const hexOf = (id: string | null) => {
+    const color = id === null ? undefined : colors.get(id);
+    return color === undefined ? null : dark ? color.dark : color.light;
+  };
+  const day = focus === undefined ? [] : dayParts(s, focus, nameOf);
+  // The scale is drawn in the colour of the last day that has one.
+  const scaleHex = hexOf(shown.map((c) => c.top).filter((top) => top !== null).at(-1) ?? null);
+  const columns = `repeat(${weeks}, ${CELL}px)`;
   return (
-    <div className="flex flex-col gap-1.5">
-      {/* On a narrow card the day takes its own two lines, kept free on short days so the grid does not jump. */}
-      <div className="flex flex-col gap-0.5 @[42rem]:flex-row @[42rem]:items-baseline @[42rem]:justify-between @[42rem]:gap-2">
-        <span className="shrink-0 font-semibold">{s.tokensDaily}</span>
-        <span
-          className="min-h-[2lh] min-w-0 text-muted-foreground text-xs tabular-nums @[42rem]:min-h-0 @[42rem]:text-right @[42rem]:text-sm"
+    <div ref={ref} className="flex w-full flex-col gap-1.5">
+      <span className="font-semibold">{s.tokensDaily}</span>
+      <div className="flex gap-4">
+        <div className="flex shrink-0 flex-col gap-1">
+          <div aria-hidden className="grid text-[11px] text-muted-foreground leading-[14px]" style={{ gridTemplateColumns: columns, columnGap: GAP }} data-testid="heat-months">
+            {heatMonths(shown).map((m) => (
+              // Wider than its column: it runs over the next ones, which have no name.
+              <span key={m.day} className="w-0 whitespace-nowrap" style={{ gridColumnStart: m.week + 1 }}>
+                {monthText(s, m.day)}
+              </span>
+            ))}
+          </div>
+          {/* A picture of the table below: the pointer picks the day named beside it; that day is its text. */}
+          <div
+            role="img"
+            aria-label={`${s.tokensDaily}: ${day.join(" · ")}`}
+            className="grid"
+            style={{ gridTemplateColumns: columns, gridTemplateRows: `repeat(7, ${CELL}px)`, gridAutoFlow: "column", gap: GAP }}
+            onPointerDown={point}
+            onPointerMove={point}
+            // A lifted finger leaves too: its day stays, so a tap can be read.
+            onPointerLeave={(e) => {
+              if (e.pointerType !== "touch") setPointed(null);
+            }}
+            data-testid="heatmap"
+            data-weeks={weeks}
+          >
+            {shown.map((cell, i) => {
+              const hex = hexOf(cell.top);
+              return (
+                <span
+                  key={cell.start}
+                  className={cn("rounded-[2px]", hex === null && (cell.noData ? "bg-muted/40" : "bg-muted"), pointed === cell.start && "ring-1 ring-foreground")}
+                  style={hex === null ? undefined : { backgroundColor: levelColor(hex, cell.level) }}
+                  data-index={i}
+                  data-level={cell.level}
+                  data-top={cell.top ?? ""}
+                />
+              );
+            })}
+          </div>
+        </div>
+        <div
+          className="wrap-anywhere mt-4 flex min-w-0 flex-col gap-0.5 text-muted-foreground text-xs tabular-nums"
           title={focus !== undefined && focus.usd !== null ? s.tokensCostTitle : undefined}
           data-testid="heat-label"
         >
-          {label}
-        </span>
-      </div>
-      <div ref={ref} className="w-full overflow-hidden">
-        {/* A picture of the table below: the pointer picks a day for the label above; the label is its text. */}
-        <div
-          role="img"
-          aria-label={`${s.tokensDaily}: ${label}`}
-          className="grid w-full"
-          style={{ gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))`, gridTemplateRows: "repeat(7, auto)", gridAutoFlow: "column", gap: GAP }}
-          onPointerDown={point}
-          onPointerMove={point}
-          // A lifted finger leaves too: its day stays, so a tap can be read.
-          onPointerLeave={(e) => {
-            if (e.pointerType !== "touch") setPointed(null);
-          }}
-          data-testid="heatmap"
-          data-weeks={weeks}
-        >
-          {shown.map((cell, i) => {
-            const color = cell.top === null ? undefined : colors.get(cell.top);
-            const hex = color === undefined ? null : dark ? color.dark : color.light;
-            return (
-              <span
-                key={cell.start}
-                className={cn("aspect-square rounded-[2px]", hex === null && (cell.noData ? "bg-muted/40" : "bg-muted"), pointed === cell.start && "ring-1 ring-foreground")}
-                // Mixed into the empty cell's colour rather than made transparent: a faint day stays its hue in the dark theme.
-                style={hex === null ? undefined : { backgroundColor: `color-mix(in oklab, ${hex} ${LEVEL_MIX[cell.level]}%, var(--muted))` }}
-                data-index={i}
-                data-level={cell.level}
-                data-top={cell.top ?? ""}
-              />
-            );
-          })}
+          {day.map((part, i) => (
+            <span key={part} className={i === 1 && focus!.all > 0 ? "font-semibold text-[15px] text-foreground leading-5" : undefined}>
+              {part}
+            </span>
+          ))}
         </div>
       </div>
+      {scaleHex === null ? null : (
+        <div aria-hidden className="flex items-center gap-1 text-[11px] text-muted-foreground" data-testid="heat-scale">
+          {s.tokensScale.less}
+          {LEVELS.map((level) => (
+            <span key={level} className="size-[11px] rounded-[2px]" style={{ backgroundColor: levelColor(scaleHex, level) }} />
+          ))}
+          {s.tokensScale.more}
+        </div>
+      )}
     </div>
   );
 }
@@ -690,7 +725,7 @@ export function TokensPanel() {
   const outNote = !model.inOutKnown && data.outSince !== null && data.outSince > 0 ? s.tokensOutFrom(dayText(s, data.outSince, true)) : null;
   const cached = percent(cachedPercent(model.total));
   const inOut = model.inOutKnown && model.total.all > 0
-    ? s.tokensInOut(fmt(s, model.total.all - model.total.out), fmt(s, model.total.out))
+    ? `${s.tokensIn(fmt(s, model.total.all - model.total.out))} · ${s.tokensOut(fmt(s, model.total.out))}`
     : null;
   // The full view's table names the colours of its rows; without it the legend names them all.
   const legend = view === "full" ? model.legend.filter((id) => !model.rows.some((r) => r.providerId === id)) : model.legend;
