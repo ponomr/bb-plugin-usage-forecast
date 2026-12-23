@@ -6,7 +6,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CardActions } from "../src/app/card-actions";
-import { headerProviders, headerView, headerWindows, threadIdOfPath, worstWindowOf } from "../src/app/header-model";
+import { headerProviders, headerView, headerWindows, leadWindow, threadIdOfPath, worstWindowOf } from "../src/app/header-model";
 import { HeaderLimits } from "../src/app/header-widget";
 import { pluginSettingsPath } from "../src/app/hooks";
 import { en } from "../src/app/i18n";
@@ -70,6 +70,25 @@ describe("header model", () => {
     expect(worstWindowOf([calm, out], Date.now())).toBe(out);
     expect(worstWindowOf([win("Current session", 20), calm], Date.now())).toBe(calm);
     expect(worstWindowOf([], Date.now())).toBeNull();
+  });
+
+  it("leads with the 5-hour window, or the weekly one once it will not last and is the worse", () => {
+    const now = Date.now();
+    const session = win("Current session", 20);
+    const shortWeek = (used: number, inMin: number) => runsOut("Weekly limit", used, inMin, { durationMs: 7 * DAY_MS, resetsAt: now + 3 * DAY_MS });
+    // A week that lasts stays out, however much of it is used.
+    expect(leadWindow(session, weekly(90), now)).toBe(session);
+    const short = shortWeek(53, 2 * 24 * 60);
+    expect(leadWindow(session, short, now)).toBe(short);
+    const hit = weekly(100);
+    expect(leadWindow(session, hit, now)).toBe(hit);
+    // Both short: the worse one, here the used-up 5 hours.
+    const used = win("Current session", 100);
+    expect(leadWindow(used, short, now)).toBe(used);
+    // Only one window: that one.
+    expect(leadWindow(null, session, now)).toBe(session);
+    expect(leadWindow(session, null, now)).toBe(session);
+    expect(leadWindow(null, null, now)).toBeNull();
   });
 });
 
@@ -160,6 +179,35 @@ describe("HeaderLimits", () => {
     await waitFor(() => expect(desktop(screen.getByTestId("header-limits")).textContent).toBe("—"));
   });
 
+  it("icon: the provider's icon and the 5-hour percent, also on a phone; the named week when it will not last", async () => {
+    headerRow();
+    const providers = { status: "ready" as const, providers: [{ id: "codex", logoUrl: "/api/v1/system/providers/codex/logo" }] } as never;
+    const show = async (windows: Parameters<typeof provider>[1], art = true) => {
+      render(HeaderLimits, {}, backend({ snapshot: snapshot([provider("codex", windows)]) }), { settings: { headerShow: "icon" }, ...(art ? { providers } : {}) });
+      const pill = await screen.findByTestId("header-limits");
+      await waitFor(() => expect(pill.dataset.data).toBe(windows.length === 0 ? "none" : "current"));
+      return pill;
+    };
+    const pill = await show([win("Current session", 42), weekly(90)]);
+    for (const part of [desktop(pill), phone(pill)]) {
+      expect(part.textContent).toBe("42%");
+      expect(part.querySelector("[data-provider-id=codex]")).not.toBeNull();
+      expect(part.querySelector("[data-phone]")).toBeNull();
+    }
+    // The tooltip and the accessible name still say both windows with their resets.
+    expect(pill.title).toMatch(/^Codex · 5H: 42%.*reset.* · W: 90%.*reset/);
+    cleanup();
+    const week = await show([win("Current session", 0), runsOut("Weekly limit", 53, 2 * 24 * 60, { durationMs: 7 * DAY_MS, resetsAt: Date.now() + 3 * DAY_MS })]);
+    expect([desktop(week).textContent, phone(week).textContent]).toEqual(["W53%", "W53%"]);
+    expect(desktop(week).querySelector("[data-gauge]")!.getAttribute("data-tone")).toBe("amber");
+    cleanup();
+    // bb has no icon: the short label. No limits: the dash of every look.
+    expect(desktop(await show([win("Current session", 42)], false)).textContent).toBe("CX42%");
+    cleanup();
+    const none = await show([]);
+    expect([desktop(none).textContent, phone(none).textContent]).toEqual(["—", "—"]);
+  });
+
   it("P4: without data shows a dash and says so", async () => {
     headerRow();
     render(HeaderLimits, {}, backend({ snapshot: snapshot([]) }));
@@ -170,7 +218,7 @@ describe("HeaderLimits", () => {
     expect(pill.title).toBe("Usage limits: No limits data");
   });
 
-  it("B5: on a phone shows a dot and the worst window's percent in its tone, whatever the desktop mode", async () => {
+  it("B5: on a phone shows a dot and the worst window's percent in its tone, whatever the desktop mode but icon", async () => {
     headerRow();
     const s = snapshot([provider("codex", [runsOut("Current session", 30, 20), weekly(61)])]);
     for (const headerShow of ["numbers", "bars", "line", "forecast", "providers"]) {

@@ -4,6 +4,16 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.87 — 2026-12-23
+
+### Added
+
+- The «Header» setting has a look «Icon and 5H» (`icon`): the provider's icon
+  and the 5-hour percent in large type, on a phone too. When the weekly
+  window will not last to its reset (or is used up) and is the worse of the
+  two, its percent stands there instead, named: «W 47%». The tooltip still
+  names both windows with their resets.
+
 ## 0.4.86 — 2026-12-23
 
 ### Changed
