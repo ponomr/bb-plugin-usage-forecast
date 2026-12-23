@@ -2,7 +2,8 @@
 // of bb's own header buttons (`rounded-md`, so they follow the theme), by the
 // `headerShow` setting: the 5-hour and weekly windows of one provider (each
 // window's label, the 5-hour reset and the percent in its tone; with `bars`
-// one row per window, both with a bar and their reset), with `forecast` the window that runs out first
+// one row per window and with `line` one line, both windows with a bar and
+// their reset), with `forecast` the window that runs out first
 // leading with when it runs out, or with `providers` each provider's worst
 // window by its bb icon. Narrower than 40rem (a phone) the pill is a dot and
 // the worst percent. A press opens the limits card below them. bb has no header slot, so an app overlay moves its
@@ -31,6 +32,12 @@ const HEADER_ROW = "[data-testid=app-page-header-content-row]";
 const DOCK = "data-bb-header-addons";
 /** The card's width, 22rem. */
 const CARD_WIDTH = 352;
+
+/** The desktop pill's layouts: a plain row, `bars`' grid (both windows share its columns) and `line`'s equal columns, so the two bars compare. */
+const DESKTOP_ROW = "hidden items-center gap-3 sm:inline-flex";
+const DESKTOP_GRID =
+  "hidden grid-cols-[repeat(4,auto)] items-center gap-x-[7px] gap-y-0.5 whitespace-nowrap text-left text-xs leading-none tabular-nums sm:inline-grid";
+const DESKTOP_LINE = "hidden auto-cols-fr grid-flow-col gap-3.5 sm:inline-grid";
 
 /** The visible page header row, else the shared fixed dock (created when missing). */
 function headerParent(): HTMLElement {
@@ -107,7 +114,7 @@ interface Gauge {
   view: WindowView;
   /** The used percent, 0–100. */
   percent: number;
-  /** The time left to the reset; the weekly window carries it only with `bars`. */
+  /** The time left to the reset; the weekly window carries it only with `bars` and `line`. */
   reset: string | null;
   /**
    * For `forecast`: when a window on course to run out does ("out 14:20", or
@@ -160,14 +167,23 @@ function forecastGauges(gauges: readonly Gauge[]): Gauge[] {
   return [...out, ...rest];
 }
 
-type TextStyle = Exclude<HeaderShow, "off" | "providers" | "bars">;
+type TextStyle = Exclude<HeaderShow, "off" | "providers" | "bars" | "line">;
+
+/** The reset, its parts ("3h", "12m") closer than a space would put them, so it reads as one figure. */
+function CompactReset({ reset }: { reset: string | null }) {
+  return (
+    <span className="flex justify-end gap-0.5 font-normal text-muted-foreground tabular-nums">
+      {reset?.split(" ").map((part) => (
+        <span key={part}>{part}</span>
+      ))}
+    </span>
+  );
+}
 
 /**
  * One window as a row of the pill's grid, in the limits card's order: label,
  * bar, percent, reset. The wrapper has no box of its own, so both windows
- * share the columns. The parts of the reset ("3h", "12m") stand closer than a
- * space would put them, so it reads as one figure. No pace ticks: at this size
- * they said nothing.
+ * share the columns. No pace ticks: at this size they said nothing.
  */
 function HeaderBarRow({ g }: { g: Gauge }) {
   return (
@@ -177,11 +193,23 @@ function HeaderBarRow({ g }: { g: Gauge }) {
       <Ink tone={g.view.tone} className="text-right font-semibold">
         {formatPercent(g.percent)}
       </Ink>
-      <span className="flex justify-end gap-0.5 font-normal text-muted-foreground">
-        {g.reset?.split(" ").map((part) => (
-          <span key={part}>{part}</span>
-        ))}
+      <CompactReset reset={g.reset} />
+    </span>
+  );
+}
+
+/** One window of the single line: label, percent and reset in a row over a thin bar as wide as the row. */
+function HeaderLineGauge({ g }: { g: Gauge }) {
+  return (
+    <span className="flex flex-col gap-[3px] whitespace-nowrap" title={g.title} data-gauge={g.key} data-tone={g.view.tone}>
+      <span className="flex items-center gap-1.5">
+        <span className="font-semibold">{g.label}</span>
+        <Ink tone={g.view.tone} className="mr-auto font-semibold tabular-nums">
+          {formatPercent(g.percent)}
+        </Ink>
+        <CompactReset reset={g.reset} />
       </span>
+      <Bar percent={g.percent} tone={g.view.tone} className="h-[3px] w-full" />
     </span>
   );
 }
@@ -336,7 +364,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
   }, [open]);
 
   const windowGauges =
-    view === null ? [] : [view.session, view.weekly].flatMap((w, i) => (w === null ? [] : [gauge(s, w, now, i === 0 || style === "bars")]));
+    view === null ? [] : [view.session, view.weekly].flatMap((w, i) => (w === null ? [] : [gauge(s, w, now, i === 0 || style === "bars" || style === "line")]));
   const gauges = style === "forecast" ? forecastGauges(windowGauges) : windowGauges;
   const providers =
     style === "providers" ? headerProviders(s, snapshot, own, now, hidden).flatMap((p) => providerGauge(s, p, now) ?? []) : [];
@@ -378,17 +406,15 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
           <PhoneDot view={empty ? null : worstView} percent={worst === null ? null : limitPercent(s, Math.max(0, Math.min(100, worst.usedPercent)))} />
         </span>
         <span
-          className={
-            style === "bars" && !empty
-              ? "hidden grid-cols-[repeat(4,auto)] items-center gap-x-[7px] gap-y-0.5 whitespace-nowrap text-left text-xs leading-none tabular-nums sm:inline-grid"
-              : "hidden items-center gap-3 sm:inline-flex"
-          }
+          className={empty ? DESKTOP_ROW : style === "bars" ? DESKTOP_GRID : style === "line" ? DESKTOP_LINE : DESKTOP_ROW}
           data-testid="header-limits-desktop"
         >
           {empty ? <span className="text-muted-foreground">—</span> : null}
           {style === "providers"
             ? providers.map((g) => <ProviderItem key={g.providerId} g={g} artOf={artOf} />)
-            : gauges.map((g) => (style === "bars" ? <HeaderBarRow key={g.key} g={g} /> : <HeaderGauge key={g.key} g={g} style={style} />))}
+            : gauges.map((g) =>
+                style === "bars" ? <HeaderBarRow key={g.key} g={g} /> : style === "line" ? <HeaderLineGauge key={g.key} g={g} /> : <HeaderGauge key={g.key} g={g} style={style} />,
+              )}
         </span>
       </button>
       {open ? <Popover anchor={button.current} cardRef={card} onClose={() => setOpen(false)} /> : null}

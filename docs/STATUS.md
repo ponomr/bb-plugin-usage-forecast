@@ -126,6 +126,14 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.84: the header's bars come in two looks, chosen in the «Header» setting:
+  the two rows of 0.4.79 (`bars`) and one line (`line`). The owner picked the
+  line from the released looks of 0.4.76, 0.4.77 and 0.4.78 and the «one line»
+  draft of 0.4.79, all on live numbers in the dark theme: the bar runs under
+  the whole row, so nothing stands beside it as in 0.4.78. Not taken: 0.4.76
+  with both resets and no ticks (312 px; at 1024 px it cut the thread's title
+  to a word or two). A value of `headerShow`, not a setting of its own, to
+  keep the number of settings down.
 - 0.4.83: a payback line sets the cost against the subscription's part for the
   same time, «$296 vs $12 subscription 25×». «25× of Max $100/mo» read as 25
   times $100. Not taken: «subscription for 4 days ≈ $12, paid off 25 times»,

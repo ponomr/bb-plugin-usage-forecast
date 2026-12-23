@@ -161,5 +161,8 @@ describe("preview section", () => {
     await waitFor(() => expect(root.querySelector("[data-testid=header-limits]")?.getAttribute("data-style")).toBe("bars"));
     expect(root.querySelector("[data-testid=float-preview]")!.getAttribute("data-style")).toBe("lines");
     expect(parts(root)).toContain("Floating widget");
+    cleanup();
+    render(Preview, {}, backend({ snapshot: limits() }), { settings: { headerShow: "line" } });
+    await waitFor(() => expect(document.querySelector("[data-testid=usage-preview] [data-testid=header-limits]")?.getAttribute("data-style")).toBe("line"));
   });
 });
