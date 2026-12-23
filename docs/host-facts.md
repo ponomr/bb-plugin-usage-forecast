@@ -256,7 +256,9 @@ Chrome against the web app, bb 0.49.0):
   (UI preference `sidebar.hiddenFooterItems`, key
   `plugin:<pluginId>/<itemId>`). More also offers «Hide footer».
 - A disclosure item's card opens directly above the footer row and closes on
-  a second press of the item.
+  a second press of the item. bb scrolls it past half the window's height
+  (450 px at 900; bb 0.52.0, 2026-12-23), so a taller limit of its own only
+  has to stay under that.
 - On 0.52 the sizes above, the card and the 390 px drawer are the same. A
   right-click on an item offers «Hide from footer» and «Customize footer»; in
   customize mode the buttons still read «Remove <label> from footer».

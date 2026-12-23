@@ -4,6 +4,20 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.91 — 2026-12-23
+
+### Changed
+
+- Big numbers in the limits card: the label and the time to the reset stand
+  over the percent, where a small label stood under it and no reset at all.
+  The 5-hour and weekly windows are two columns, the same for every provider;
+  any other window, such as Fable, is a line below them. Space replaces the
+  rule between the providers.
+- Big numbers in the floating widget look the same, with the time to each
+  reset. The panel is about 160 px wide instead of 125.
+- The limits card in the sidebar grows to 24rem, or half the window, before it
+  scrolls (19rem before), so a third provider usually fits without scrolling.
+
 ## 0.4.90 — 2026-12-23
 
 ### Changed

@@ -1,10 +1,10 @@
 // The floating limits widget, by the `floatWidget` setting (off by default),
 // which also picks the open panel. Lines (F4): a mini panel at the window's right edge, one line per provider with
-// its 5-hour and weekly percents in their tones («Claude 5H 41% W 38%»). A
-// Big numbers (м1): per provider its short name over the two percents in large
-// type, each with its 5H or W caption below. A press folds either into F2, a 44 px round badge with two rings (the 5-hour
-// window outside, the weekly one inside), and a press on the badge opens
-// the panel again. It sits at mid-height and is dragged up or down; the
+// its 5-hour and weekly percents in their tones («Claude 5H 41% W 38%»). Big
+// numbers: per provider its short name over the two percents in large type,
+// each under its label and reset, as in the limits card. A press folds either
+// into F2, a 44 px round badge with two rings (the 5-hour window outside, the
+// weekly one inside), and a press on the badge opens the panel again. It sits at mid-height and is dragged up or down; the
 // place and the fold are kept per device. The providers follow the header:
 // in a thread its own provider first, else the host of the worst window.
 
@@ -20,6 +20,7 @@ import type { Strings } from "./i18n";
 import { ringWindow, windowView } from "./model";
 import { Rings } from "./ring-icon";
 import { Ink, SURFACE } from "./ui";
+import { WindowFigure } from "./window-figure";
 
 /** A move shorter than this is a press, not a drag. */
 const DRAG_PX = 4;
@@ -84,31 +85,18 @@ function FloatLine({ s, provider, now }: { s: Strings; provider: ProviderLimits;
   );
 }
 
-/** м1: the provider's short name over its 5-hour and weekly percents in large type. */
+/** The provider's short name over its 5-hour and weekly windows in large type; no box of its own, so all providers share the panel's columns. */
 function FloatBig({ s, provider, now }: { s: Strings; provider: ProviderLimits; now: number }) {
   const { session, weekly } = headerWindows(provider);
   return (
-    <span className="flex flex-col items-start" data-provider={provider.providerId}>
-      <span className="text-[11px] leading-[14px] text-muted-foreground">{briefName(s, provider.providerId)}</span>
-      <span className="flex items-start gap-2.5">
-        {[session, weekly].map((w) =>
-          w === null ? null : (
-            <span key={w.label} className="flex flex-col items-start" data-window={w.label}>
-              <Ink tone={windowView(w, now).tone} className="text-[30px] font-bold leading-8 tabular-nums">
-                {Math.round(limitPercent(s, w.usedPercent))}
-                <span className="ml-px text-[16px] font-semibold opacity-80">%</span>
-              </Ink>
-              <span className="text-[11px] leading-[14px] text-muted-foreground">{shortWindowLabel(s, w.label, w.model)}</span>
-            </span>
-          ),
-        )}
-      </span>
+    <span className="contents" data-provider={provider.providerId}>
+      <span className="col-span-2 pb-1.5 font-semibold [[data-provider]+[data-provider]>&]:pt-3">{briefName(s, provider.providerId)}</span>
+      {[session, weekly].map((w, i) => (w === null ? <span key={i} /> : <WindowFigure key={i} window={w} label={shortWindowLabel(s, w.label, w.model)} now={now} />))}
     </span>
   );
 }
 
-const PANEL_BIG =
-  `flex flex-col items-start gap-1.5 divide-y divide-border px-2.5 py-2 text-left shadow-lg ${SURFACE} [&>*+*]:pt-1.5`;
+const PANEL_BIG = `grid grid-cols-[auto_auto] gap-x-4 px-3 py-2.5 text-left text-xs leading-4 shadow-lg ${SURFACE}`;
 const PANEL_LINES =
   `flex min-w-[120px] flex-col items-start gap-0.5 px-2 py-1.5 text-left text-[11px] leading-tight shadow-lg ${SURFACE}`;
 /** At the window's right edge the panel has no right border and only its left corners round. */

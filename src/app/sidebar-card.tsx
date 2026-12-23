@@ -3,49 +3,62 @@
 // one of them: first the pool when it is first, else the host of the ring's worst window. Compact (к1): one line per window (label, bar,
 // percent, time to reset); the forecast is the bar's colour, its words are the
 // row's tooltip, and only a window that runs out before its reset names the
-// time. Big numbers (the style switch at the start of the action row): each window's percent in large type over
-// its short label, the note and pace in its tooltip. The plan and the other hosts of an account are the name's tooltip;
+// time. Big numbers (the style switch at the start of the action row): the 5-hour and
+// weekly percents in large type under their labels and resets, other windows a line each
+// (`window-figure.tsx`), with space instead of lines between the providers. The plan and the other hosts of an account are the name's tooltip;
 // token sums live in the band, the home page widget and the CLI.
 
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ExperimentalSidebarFooterDisclosureProps } from "@get-bb/plugin-sdk/app";
-import type { HostLimits, LimitWindow } from "../shared/contract";
+import type { HostLimits, LimitWindow, ProviderLimits } from "../shared/contract";
 import type { ResetCreditsSummary } from "../shared/codex-resets";
 import { ResetCreditsRow } from "./reset-credits";
 import { planText } from "../shared/plan";
 import { WindowRow } from "./banner-windows";
-import { formatClock, limitPercent, providerName, statusText, windowLabel } from "./format";
+import { formatClock, providerName, statusText, windowLabel } from "./format";
+import { headerWindows } from "./header-model";
 import { errorText, useCardStyle, useHiddenProviders, useNow, useSnapshot, useStrings } from "./hooks";
 import { choiceKeys } from "./keys";
 import { indicatorView, type IndicatorProvider } from "./indicator";
-import { hostStale, paceDetails, windowNote, windowView } from "./model";
+import { hostStale } from "./model";
 import { cn } from "../../lib/utils";
 import { CardActions } from "./card-actions";
 import { isPoolAccount, poolStaleAt } from "./pool";
-import { Ink, tabClass, Toned } from "./ui";
+import { tabClass, Toned } from "./ui";
+import { WindowFigure, WindowFigureLine } from "./window-figure";
 
-/** Big numbers: the window's percent in large type over its short label. */
-function WindowBig({ window: w, now }: { window: LimitWindow; now: number }) {
+/**
+ * Big numbers: the provider's 5-hour and weekly windows in two columns, the
+ * same for every provider, and its other windows a line each. A provider with
+ * neither gives the columns to its first two windows.
+ */
+function WindowsBig({ provider, now }: { provider: ProviderLimits; now: number }) {
   const s = useStrings();
-  const v = windowView(w, now);
-  const note = windowNote(s, v, now);
-  const details = paceDetails(s, w);
-  const notStarted = w.resetsAt === null && w.usedPercent === 0;
-  const label = windowLabel(s, w.label, w.model);
+  if (provider.windows.length === 0) return null;
+  const { session, weekly } = headerWindows(provider);
+  const known = [session, weekly].filter((w) => w !== null);
+  const large = known.length > 0 ? known : provider.windows.slice(0, 2);
+  const small = provider.windows.filter((w) => !large.includes(w));
+  const item = (w: LimitWindow) => ({ window: w, label: windowLabel(s, w.label, w.model), now });
   return (
-    <li className="flex flex-col items-start" data-window={w.label} title={details === undefined ? note : `${note}\n${details}`}>
-      {notStarted ? (
-        <span className="text-[30px] font-bold leading-8 text-muted-foreground" data-testid="window-not-started">
-          —
-        </span>
-      ) : (
-        <Ink tone={v.tone} className="text-[30px] font-bold leading-8 tabular-nums">
-          {Math.round(limitPercent(s, w.usedPercent))}
-          <span className="ml-px text-base font-semibold opacity-80">%</span>
-        </Ink>
+    <div className="flex flex-col gap-[7px] pt-1.5" data-style="big">
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-2">
+        {large.map((w) => (
+          <li key={`${w.label}:${w.model ?? ""}`} className="min-w-0">
+            <WindowFigure {...item(w)} />
+          </li>
+        ))}
+      </ul>
+      {small.length === 0 ? null : (
+        <ul className="flex flex-wrap gap-x-4 gap-y-0.5">
+          {small.map((w) => (
+            <li key={`${w.label}:${w.model ?? ""}`} className="max-w-full">
+              <WindowFigureLine {...item(w)} />
+            </li>
+          ))}
+        </ul>
       )}
-      <span className="max-w-16 truncate text-[11px] leading-[14px] text-muted-foreground">{label}</span>
-    </li>
+    </div>
   );
 }
 
@@ -97,15 +110,15 @@ function ProviderSection({
       </span>
       {status === null ? null : <Toned tone="amber">{status}</Toned>}
       {staleAt === null ? null : <Toned tone="amber">{s.poolStale(formatClock(s, staleAt, now))}</Toned>}
-      <ul className={big ? "flex flex-wrap gap-x-4 gap-y-1" : "flex flex-col"} data-style={big ? "big" : "rows"}>
-        {provider.windows.map((w) =>
-          big ? (
-            <WindowBig key={`${w.label}:${w.model ?? ""}`} window={w} now={now} />
-          ) : (
+      {big ? (
+        <WindowsBig provider={provider} now={now} />
+      ) : (
+        <ul className="flex flex-col" data-style="rows">
+          {provider.windows.map((w) => (
             <WindowRow key={`${w.label}:${w.model ?? ""}`} window={w} now={now} />
-          ),
-        )}
-      </ul>
+          ))}
+        </ul>
+      )}
       {provider.providerId === "codex" && !pooled ? <ResetCreditsRow credits={credits ?? provider.resetCredits} hostId={hostId} now={now} /> : null}
     </section>
   );
@@ -160,7 +173,7 @@ export function LimitsCard({ onNavigate, className, steady: keep = true }: { onN
   // The tab the user picked; until then, and when its host is gone, the worst window's host.
   const [picked, setPicked] = useState<string | null>(null);
   // The style is read here too, so a style press re-renders the card and its height is measured.
-  useCardStyle();
+  const big = useCardStyle() === "big";
   const steady = useSteadyHeight(keep);
   const snapshot = query.data;
   let body: React.ReactNode;
@@ -211,7 +224,7 @@ export function LimitsCard({ onNavigate, className, steady: keep = true }: { onN
             {shown.pool && shown.providers.length === 0 && !pool?.pollError ? (
               <span className="text-muted-foreground">{s.noLimitsData}</span>
             ) : null}
-            <div className="flex flex-col gap-1.5 [&>section+section]:border-border [&>section+section]:border-t [&>section+section]:pt-1.5">
+            <div className={big ? "flex flex-col gap-4 pt-1" : "flex flex-col gap-1.5 [&>section+section]:border-border [&>section+section]:border-t [&>section+section]:pt-1.5"}>
               {shown.providers.map((entry) => (
                 <ProviderSection
                   key={isPoolAccount(entry.provider) ? entry.provider.accountId : entry.provider.providerId}
@@ -231,11 +244,11 @@ export function LimitsCard({ onNavigate, className, steady: keep = true }: { onN
   return (
     <div
       ref={steady}
-      className={cn("box-border flex flex-col gap-1.5 px-3 py-2 text-xs leading-4", className ?? "max-h-[19rem] overflow-y-auto")}
+      className={cn("box-border flex flex-col gap-1.5 px-3 py-2 text-xs leading-4", className ?? "max-h-[min(24rem,50dvh)] overflow-y-auto")}
       data-testid="limits-card"
     >
       {body}
-      <div className="mt-auto">
+      <div className={big ? "mt-auto pt-2" : "mt-auto"}>
         <CardActions polledAt={polledAt} now={now} onNavigate={onNavigate} short styleToggle />
       </div>
     </div>

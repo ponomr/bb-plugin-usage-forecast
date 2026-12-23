@@ -148,6 +148,12 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.91: big numbers in two columns, label and reset over the percent. The
+  owner disliked the small labels under the numbers and the missing reset,
+  chose «label above» from four drafts and then its airier version. Not taken:
+  a bar under each percent (repeats it), a row per window (74 px taller), a
+  table with the windows named once (the resets back under the numbers), all
+  three Claude windows large (too tight in the sidebar's 229 px).
 - 0.4.90: the band with auto-compact on fits two lines, the owner's request.
   Out: the question after switching it on past the threshold, which repeated
   Compact and the text beside the switch. On a phone a headline about a limit

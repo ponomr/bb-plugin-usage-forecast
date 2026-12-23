@@ -27,7 +27,7 @@ function deferredSaves() {
   return { pending, save };
 }
 
-const shown = () => document.querySelector("[data-testid=limits-card] ul[data-style]")?.getAttribute("data-style");
+const shown = () => document.querySelector("[data-testid=limits-card] [data-provider] [data-style]")?.getAttribute("data-style");
 const option = (style: Style) => screen.getByTestId(`card-style-${style}`);
 const pressed = (style: Style) => option(style).getAttribute("aria-pressed");
 

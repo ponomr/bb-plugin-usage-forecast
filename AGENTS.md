@@ -57,7 +57,8 @@ auto-compact without open clients.
   overlay feeder, the `store.ts` helper behind the module stores,
   `sidebar-card.tsx`), the page-header limits (`header-model.ts` model,
   `header-widget.tsx` with its popover card), the floating widget
-  (`float-widget.tsx`), the cards' refresh and
+  (`float-widget.tsx`), the big-numbers figure the card and the widget share
+  (`window-figure.tsx`), the cards' refresh and
   settings row (`card-actions.tsx`), the pool's card tab and widget source
   (`pool.ts`: `sourceHosts` swaps in each provider's freest pool account
   when the pool is first), the token view (`tokens-model.ts` periods,
