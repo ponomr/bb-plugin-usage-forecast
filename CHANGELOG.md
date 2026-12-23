@@ -4,6 +4,16 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.80 — 2026-12-23
+
+### Changed
+
+- The band's row of bars says «Context 87% used» instead of «Ctx ~261k / 300k
+  ~87%»: beside limits that show the share left, only the colour told that the
+  context counts the share used. The tokens are in the tooltip and in the
+  expanded band. In a narrow band the label stays «Ctx»; on a phone the items
+  stand closer, and a calm band narrower than about 350 px drops «used».
+
 ## 0.4.79 — 2026-12-23
 
 ### Changed

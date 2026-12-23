@@ -126,6 +126,10 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.80: the band's row says «Context 87% used». Limits show the share left
+  by default and the context the share used, side by side; only the colour told
+  them apart. Not taken: the context as the share left too, because the
+  auto-compact threshold counts the share used.
 - 0.4.79: the header's «Numbers and bars» is two rows in the card's order.
   0.4.77 and 0.4.78 had the label over the bar and the percent beside it; the
   owner found that out of proportion, as the bar shows the percent but stood

@@ -39,14 +39,15 @@ right edge and the two rings in the sidebar footer.
   at the reset, plus a context bar split into messages, tools and other.
   Collapsed, the band is automatic. While every window lasts to its reset
   and the context is below 80% of its limit (a tight window counts as calm),
-  it is one row of bars with short labels (5H, W, F for Fable, Ctx), their
-  bars stretched to fill the line, and the ▼ toggle. When a window runs out
+  it is one row with the ▼ toggle: a bar per window under a short label (5H,
+  W, F for Fable) and the context as «Context 64% used», with its tokens in
+  the tooltip. The bars stretch to fill the line. When a window runs out
   before its reset or hits its limit, or the context passes 80%, the band
   opens to two lines: the header and the row of bars, with the switch and
   Compact in view at any width. Data from a host that cannot be read, or a
   provider error such as an expired sign-in, keeps the header too, for its
-  note. In a narrow band the bars shrink, then the
-  reset times and bars drop out.
+  note. In a narrow band the context's label is «Ctx» and the bars shrink,
+  then the reset times and bars drop out, and last the word «used».
   Expanded, words are left to the headline. Every window of the thread's
   provider is one line, as in the limits card: label, bar, percent and time to
   the reset; its pace note («Lasts, ~8% left, resets in 3d») and the rate that

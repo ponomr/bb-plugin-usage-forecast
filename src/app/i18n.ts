@@ -112,10 +112,10 @@ export const en = {
   noDataCount: (n: number) => `No data: ${n}`,
   // Context
   context: "Context",
-  /** The context label in the collapsed row. */
+  /** The context label in the collapsed row of a narrow band. */
   contextShort: "Ctx",
-  /** The tooltip of the collapsed row's context item. */
-  contextTitle: (limit: number, window: number) => limit < window ? `Context: used of the ${limit.toLocaleString("en-US")} limit (window ${window.toLocaleString("en-US")})` : "Context",
+  /** The tooltip of the context's row; `window` only when the limit is below the model window. */
+  contextTitle: (used: string, limit: string, window: string | null) => `Context: ${used} used of ${limit}${window === null ? "" : ` (window ${window})`}`,
   contextUsed: (p: string) => `${p} used`,
   freeOf: (free: string, limit: string) => `${free} free of ${limit}`,
   notMeasured: "not measured yet",
@@ -446,7 +446,7 @@ export const ru: Strings = {
   noDataCount: (n) => `Без данных: ${n}`,
   context: "Контекст",
   contextShort: "Конт",
-  contextTitle: (limit, window) => limit < window ? `Контекст: занято из лимита ${limit.toLocaleString("ru-RU")} (окно ${window.toLocaleString("ru-RU")})` : "Контекст",
+  contextTitle: (used, limit, window) => `Контекст: занято ${used} из ${limit}${window === null ? "" : ` (окно ${window})`}`,
   contextUsed: (p) => `занято ${p}`,
   freeOf: (free, limit) => `свободно ${free} из ${limit}`,
   notMeasured: "ещё не измерен",

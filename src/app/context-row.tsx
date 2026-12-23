@@ -16,7 +16,7 @@ import {
   type ThreadState,
 } from "../shared/contract";
 import { formatPercent } from "../shared/thresholds";
-import { contextPercent, formatSpan, formatTokens, providerName, shortTokens, usedOfLimit } from "./format";
+import { contextPercent, contextTitle, formatSpan, formatTokens, providerName, shortTokens, usedOfLimit } from "./format";
 import { useCompact, useNow, useSetOverride, useThreadState, type CompactState, useStrings } from "./hooks";
 import type { Strings } from "./i18n";
 import { contextView } from "./model";
@@ -188,7 +188,7 @@ export function ContextSummary({ state }: { state: ThreadState }) {
   const ctx = state.context;
   const view = ctx === null ? null : contextView(ctx);
   return (
-    <span className="flex items-center gap-2" title={ctx === null ? undefined : s.contextTitle(ctx.limitTokens, ctx.windowTokens)} data-testid="context-summary">
+    <span className="flex items-center gap-2" title={ctx === null ? undefined : contextTitle(s, ctx)} data-testid="context-summary">
       <span className="shrink-0 font-semibold">{s.context}</span>
       {ctx === null || view === null ? (
         <span className="text-muted-foreground">{s.notMeasured}</span>
@@ -198,7 +198,7 @@ export function ContextSummary({ state }: { state: ThreadState }) {
           <Ink tone={view.tone} className="shrink-0 font-medium tabular-nums">
             {contextPercent(view.percent, view.estimated)}
           </Ink>
-          <span className="shrink-0 text-muted-foreground tabular-nums">{usedOfLimit(ctx.usedTokens, ctx.limitTokens, false)}</span>
+          <span className="shrink-0 text-muted-foreground tabular-nums">{usedOfLimit(ctx.usedTokens, ctx.limitTokens)}</span>
         </>
       )}
     </span>
