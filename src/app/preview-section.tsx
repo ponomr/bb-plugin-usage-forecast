@@ -1,7 +1,7 @@
 // Settings page section «How it looks»: every display part the settings
 // above switch, drawn live by the same components and data. bb's settings
 // form has no images, so this is the example next to the options. A part
-// turned off still shows, marked off; the header then shows its default look (numbers).
+// turned off still shows, marked off; the header then shows its default look (two rows).
 
 import type { ReactNode } from "react";
 import { BandPreview } from "./banner";
@@ -32,7 +32,7 @@ export function PreviewSection() {
     <div className="flex flex-col gap-4 text-sm" data-testid="usage-preview">
       <Part name={s.previewHeader} off={header === "off"}>
         <div className="w-fit">
-          <HeaderPill style={header === "off" ? "numbers" : header} />
+          <HeaderPill style={header === "off" ? "bars" : header} />
         </div>
       </Part>
       <Part name={s.previewSidebar} off={false}>

@@ -73,7 +73,7 @@ export function useStrings(): Strings {
   return useMemo(() => ({ ...STRINGS[lang], percentMode }), [lang, percentMode]);
 }
 
-/** The `headerShow` setting; numbers until the settings load. */
+/** The `headerShow` setting; two rows until the settings load. */
 export function useHeaderShow(): HeaderShow {
   return HEADER_SHOW.parse(useSettings().values?.headerShow);
 }

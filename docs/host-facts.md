@@ -285,6 +285,9 @@ the web app, bb 0.50.1):
   below 40rem the pill stacked the windows in two lines at 11 px (99 px). It
   now shows a dot and the worst percent there (52 px, measured on 0.52, where
   the whole row is 358 px).
+- A stored value of a `select` setting that is no longer one of its options
+  reads as the setting's default (bb 0.52.0, server code read 2026-12-23), so
+  a value can be removed without a migration.
 - On 0.52 the row, its order (title, `bb-downshift-host`, this plugin, bb's
   buttons), the home dock and the `pushState` navigation are unchanged.
 

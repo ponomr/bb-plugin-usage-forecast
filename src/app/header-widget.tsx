@@ -1,16 +1,15 @@
 // The header limits at the top right of the page, in a pill with the corners
 // of bb's own header buttons (`rounded-md`, so they follow the theme), by the
-// `headerShow` setting: the 5-hour and weekly windows of one provider (each
-// window's label, the 5-hour reset and the percent in its tone; with `bars`
-// one row per window and with `line` one line, both windows with a bar and
-// their reset), with `forecast` the window that runs out first
-// leading with when it runs out, with `providers` each provider's worst
-// window by its bb icon, or with `icon` the provider's icon and one large
-// percent. Narrower than 40rem (a phone) the pill is a dot and the worst
-// percent, with `icon` the same as on a desktop. A press opens the limits card below them. bb has no header slot, so an app overlay moves its
-// own element into the visible page header row, before the header's actions,
-// as the Downshift plugin does; a page without a header row (home) gets the
-// fixed dock that plugins share (docs/host-facts.md, Page header).
+// `headerShow` setting: the 5-hour and weekly windows of one provider, each
+// with its label, bar, percent and reset, one row per window (`bars`) or all
+// in one line (`line`); the provider's icon and one large percent (`icon`);
+// or each provider's worst window by its bb icon (`providers`). Narrower than
+// 40rem (a phone) the pill is a dot and the worst percent, with `icon` the
+// same as on a desktop. A press opens the limits card below it. bb has no
+// header slot, so an app overlay moves its own element into the visible page
+// header row, before the header's actions, as the Downshift plugin does; a
+// page without a header row (home) gets the fixed dock that plugins share
+// (docs/host-facts.md, Page header).
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -19,7 +18,7 @@ import type { LimitWindow, ProviderLimits, ThreadCost } from "../shared/contract
 import { formatUsd } from "../shared/costs";
 import type { HeaderShow } from "../shared/setting-enums";
 import { formatPercent } from "../shared/thresholds";
-import { threadCostTitle, formatResetIn, formatRunOut, formatSpan, limitPercent, limitPercentText, providerName, shortWindowLabel, windowLabel } from "./format";
+import { threadCostTitle, formatResetIn, formatSpan, limitPercent, limitPercentText, providerName, shortWindowLabel, windowLabel } from "./format";
 import { headerProviders, headerView, leadWindow, worstWindowOf } from "./header-model";
 import { providerStaleAt, staleNote } from "./indicator";
 import { useHeaderShow, useHiddenProviders, useNow, usePathThreadId, useSnapshot, useStrings, useThreadCost, useThreadState } from "./hooks";
@@ -115,60 +114,25 @@ interface Gauge {
   view: WindowView;
   /** The used percent, 0–100. */
   percent: number;
-  /** The time left to the reset; the weekly window carries it only with `bars`, `line` and `icon`. */
+  /** The time left to the reset. */
   reset: string | null;
-  /**
-   * For `forecast`: when a window on course to run out does ("out 14:20", or
-   * "short by 1d 6h" on a later day), or for a used-up one the time to its
-   * reset; null for a window that lasts.
-   */
-  forecast: string | null;
-  /** For `forecast`'s order: when the window runs out, -Infinity when it has; null when it lasts. */
-  outAt: number | null;
   title: string;
 }
 
-function gauge(s: Strings, w: LimitWindow, now: number, withReset: boolean): Gauge {
+function gauge(s: Strings, w: LimitWindow, now: number): Gauge {
   const view = windowView(w, now);
   const percent = limitPercent(s, Math.max(0, Math.min(100, w.usedPercent)));
   const state = view.pace === null ? "" : `, ${s.paceStateName[view.pace]}`;
-  const span = w.resetsAt === null ? null : formatSpan(s, Math.max(0, w.resetsAt - now));
-  const reset = withReset ? span : null;
-  let forecast: string | null = null;
-  let outAt: number | null = null;
-  if (view.status === "hit") {
-    forecast = span;
-    outAt = -Infinity;
-  } else if (view.status === "out" && view.runOutAt !== null && w.resetsAt !== null) {
-    const { time, weekday } = formatRunOut(s, view.runOutAt, now);
-    forecast = weekday === null ? s.headerOut(time) : s.headerShort(formatSpan(s, Math.max(0, w.resetsAt - view.runOutAt)));
-    outAt = view.runOutAt;
-  }
+  const reset = w.resetsAt === null ? null : formatSpan(s, Math.max(0, w.resetsAt - now));
   return {
     key: w.label,
     label: shortWindowLabel(s, w.label, w.model),
     view,
     percent,
     reset,
-    forecast,
-    outAt,
     title: `${windowLabel(s, w.label, w.model)}: ${limitPercentText(s, w.usedPercent)}${state}${reset === null ? "" : `, ${formatResetIn(s, w.resetsAt, now)}`}`,
   };
 }
-
-/**
- * The gauges as `forecast` shows them: unchanged while every window lasts;
- * else the windows that run out first, earliest first, each with its
- * forecast in place of the reset, and the others without a reset.
- */
-function forecastGauges(gauges: readonly Gauge[]): Gauge[] {
-  if (gauges.every((g) => g.outAt === null)) return [...gauges];
-  const out = gauges.filter((g) => g.outAt !== null).sort((a, b) => a.outAt! - b.outAt!);
-  const rest = gauges.filter((g) => g.outAt === null).map((g) => ({ ...g, reset: null }));
-  return [...out, ...rest];
-}
-
-type TextStyle = Exclude<HeaderShow, "off" | "providers" | "bars" | "line" | "icon">;
 
 /** The reset, its parts ("3h", "12m") closer than a space would put them, so it reads as one figure. */
 function CompactReset({ reset }: { reset: string | null }) {
@@ -215,27 +179,6 @@ function HeaderLineGauge({ g }: { g: Gauge }) {
   );
 }
 
-/** One window as text: label, reset, coloured percent, and with `forecast` the run-out. */
-function HeaderGauge({ g, style }: { g: Gauge; style: TextStyle }) {
-  const forecast = style === "forecast" ? g.forecast : null;
-  return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={g.title} data-gauge={g.key} data-tone={g.view.tone}>
-      <span className="font-semibold">{g.label}</span>
-      {g.reset === null || forecast !== null ? null : <span className="font-normal text-muted-foreground tabular-nums">{g.reset}</span>}
-      <Ink tone={g.view.tone} className="font-semibold tabular-nums">
-        {formatPercent(g.percent)}
-      </Ink>
-      {forecast === null ? null : (
-        <span data-forecast="">
-          <Ink tone={g.view.tone} className="font-normal tabular-nums">
-            · {forecast}
-          </Ink>
-        </span>
-      )}
-    </span>
-  );
-}
-
 /** One provider for `providers`: its worst window's percent and that window's reset. */
 interface ProviderGauge {
   providerId: string;
@@ -249,7 +192,7 @@ interface ProviderGauge {
 function providerGauge(s: Strings, p: ProviderLimits, now: number): ProviderGauge | null {
   const w = worstWindowOf(p.windows, now);
   if (w === null) return null;
-  const g = gauge(s, w, now, true);
+  const g = gauge(s, w, now);
   const name = providerName(s, p.providerId);
   return { providerId: p.providerId, name, view: g.view, percent: g.percent, reset: g.reset, title: `${name} · ${g.title}` };
 }
@@ -381,9 +324,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
     };
   }, [open]);
 
-  const windowGauges =
-    view === null ? [] : [view.session, view.weekly].flatMap((w, i) => (w === null ? [] : [gauge(s, w, now, i === 0 || style === "bars" || style === "line" || style === "icon")]));
-  const gauges = style === "forecast" ? forecastGauges(windowGauges) : windowGauges;
+  const gauges = view === null ? [] : [view.session, view.weekly].flatMap((w) => (w === null ? [] : [gauge(s, w, now)]));
   const providers =
     style === "providers" ? headerProviders(s, snapshot, own, now, hidden).flatMap((p) => providerGauge(s, p, now) ?? []) : [];
   const empty = style === "providers" ? providers.length === 0 : gauges.length === 0;
@@ -399,7 +340,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
   const lead = style === "icon" && view !== null ? leadWindow(view.session, view.weekly, now) : null;
   const icon =
     view === null || lead === null ? null : (
-      <IconGauge g={gauge(s, lead, now, false)} providerId={view.provider.providerId} artOf={artOf} />
+      <IconGauge g={gauge(s, lead, now)} providerId={view.provider.providerId} artOf={artOf} />
     );
 
   const name = view === null ? null : providerName(s, view.provider.providerId);
@@ -408,7 +349,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
     ? `${s.indicatorLabel}: ${s.noLimitsData}`
     : style === "providers"
       ? providers.map((g) => g.title).join(" · ")
-      : `${name} · ${windowGauges.map((g) => g.title).join(" · ")}${staleNote(s, staleAt, now)}`;
+      : `${name} · ${gauges.map((g) => g.title).join(" · ")}${staleNote(s, staleAt, now)}`;
 
   return (
     <>
@@ -438,9 +379,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
             ? icon
             : style === "providers"
               ? providers.map((g) => <ProviderItem key={g.providerId} g={g} artOf={artOf} />)
-              : gauges.map((g) =>
-                style === "bars" ? <HeaderBarRow key={g.key} g={g} /> : style === "line" ? <HeaderLineGauge key={g.key} g={g} /> : <HeaderGauge key={g.key} g={g} style={style} />,
-              )}
+              : gauges.map((g) => (style === "bars" ? <HeaderBarRow key={g.key} g={g} /> : <HeaderLineGauge key={g.key} g={g} />))}
         </span>
       </button>
       {open ? <Popover anchor={button.current} cardRef={card} onClose={() => setOpen(false)} /> : null}

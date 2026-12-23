@@ -2,7 +2,7 @@
 
 Your Claude Code and Codex limits wherever you look in bb, each coloured by whether it lasts to its reset.
 
-- **Page header.** The open thread's 5-hour and weekly windows at the top right, with the time to the 5-hour reset: «5H 4h 41m 97%  W 61%». Styles: numbers, bars, forecast first («out 14:20») or every provider by its icon. On a phone: a dot and the worst percent.
+- **Page header.** The open thread's 5-hour and weekly windows at the top right: bar, percent and time to the reset. Looks: two rows, one line, the provider's icon with one large percent, or every provider by its icon. On a phone: a dot and the worst percent.
 - **Sidebar icon.** Two rings (5-hour outside, weekly inside) or one ring for the worst window.
 - **Band above the composer.** One row of bars while all is calm. When a window will not last or the context passes 80%, a headline, an auto-compact switch and a Compact button join it. Expanded: a line per window, the context, other providers and the thread's tokens; details on tap.
 - **Floating widget.** Optional panel at the right: big numbers or a line per provider, folds to a badge.

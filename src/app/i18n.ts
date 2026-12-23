@@ -43,10 +43,6 @@ export const en = {
   hitNote: (reset: string | null) => (reset === null ? "Limit reached" : `Limit reached – ${reset}`),
   /** The one-line form of `runsOut`: under a window's row and in the headline. */
   runsOutShort: (time: string, day: string | null) => `runs out ${day === null ? `at ${time}` : `${day} ${time}`}`,
-  /** The header's forecast for a window that runs out today: "out 14:20". */
-  headerOut: (time: string) => `out ${time}`,
-  /** The header's forecast for a window that runs out on a later day: how long before the reset. */
-  headerShort: (span: string) => `short by ${span}`,
   /** A provider's label in the header when bb has no icon for it. */
   providerShort: { "claude-code": "CC", codex: "CX" } as Readonly<Record<string, string>>,
   /** A provider's name in the floating widget's lines: "Claude". */
@@ -401,8 +397,6 @@ export const ru: Strings = {
   shortWindow: { "Current session": "5ч", "Weekly limit": "Нед" },
   hitNote: (reset) => (reset === null ? "Лимит исчерпан" : `Лимит исчерпан – ${reset}`),
   runsOutShort: (time, day) => `кончится ${day === null ? `в ${time}` : `в ${day} ${time}`}`,
-  headerOut: (time) => `кончится ${time}`,
-  headerShort: (span) => `не хватит ${span}`,
   providerShort: { "claude-code": "CC", codex: "CX" },
   providerBrief: { "claude-code": "Claude", codex: "Codex" },
   floatFold: "Нажмите, чтобы свернуть; перетащите, чтобы сдвинуть",
@@ -673,8 +667,8 @@ const FORM_EN = {
     options: { left: "Left", used: "Used" } satisfies Record<PercentMode, string>,
   },
   headerShow: { label: "Header",
-    description: "Top right; press for details. Icon and 5H: W stands in when it won't last. Forecast first: what runs out leads. All providers: worst window each. Phone: icon or dot.",
-    options: { numbers: "Numbers", bars: "Bars, two rows", line: "Bars, one line", icon: "Icon and 5H", forecast: "Forecast first", providers: "All providers", off: "Off" } satisfies Record<HeaderShow, string>,
+    description: "Limits at the top right; press for details. Icon and 5H: W stands in when it won't last. All providers: each one's worst window. Phone: a dot and a percent, or the icon.",
+    options: { bars: "Bars, two rows", line: "Bars, one line", icon: "Icon and 5H", providers: "All providers", off: "Off" } satisfies Record<HeaderShow, string>,
   },
   sidebarShow: { label: "Sidebar icon",
     description: "Two rings: 5H outside, W inside. One ring: the worst window. To remove: More (…) → Customize footer.",
@@ -752,8 +746,8 @@ export const FORM: Record<Lang, FormStrings> = {
       options: { left: "Остаток", used: "Израсходовано" },
     },
     headerShow: { label: "Шапка",
-      description: "Справа вверху; нажмите — подробности. Значок и 5ч: Нед вместо 5ч, если её не хватит. Сначала прогноз: первым то, что кончится. Телефон: значок или точка с процентом.",
-      options: { numbers: "Цифры", bars: "Полосы, 2 строки", line: "Полосы, 1 строка", icon: "Значок и 5ч", forecast: "Сначала прогноз", providers: "Все провайдеры", off: "Выкл." },
+      description: "Лимиты справа вверху; нажмите — подробности. Значок и 5ч: Нед вместо 5ч, если её не хватит. Все провайдеры: худшее окно каждого. Телефон: точка с процентом или значок.",
+      options: { bars: "Полосы, 2 строки", line: "Полосы, 1 строка", icon: "Значок и 5ч", providers: "Все провайдеры", off: "Выкл." },
     },
     sidebarShow: { label: "Значок в сайдбаре",
       description: "Два кольца: снаружи 5ч, внутри Нед. Одно кольцо: худшее окно. Убрать: More (…) → Customize footer.",
