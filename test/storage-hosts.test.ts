@@ -104,6 +104,8 @@ describe("removeHost", () => {
 
     // Removing the legacy owner's id leaves the legacy keys alone.
     await storage.removeHost("h1");
+    // A host id equal to a provider id must not take the legacy windows with it.
+    await storage.removeHost("codex");
     expect(await kv.get(keys.latest)).toEqual(latestOf(10));
     expect(await storage.closedWindows("codex:Weekly%20limit")).toHaveLength(1);
   });

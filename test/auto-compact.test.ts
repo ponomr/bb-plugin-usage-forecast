@@ -304,6 +304,14 @@ describe("manual compact", () => {
     expect(t.threads.compactCalls).toHaveLength(1);
   });
 
+  it("asks for one compact when two idle events arrive together", async () => {
+    const t = setup();
+    t.threads.thread(T, "claude-code", claudeContext(190_000));
+    const events = [t.compactor.onIdle(T), t.compactor.onIdle(T)];
+    await Promise.all(events);
+    expect(t.threads.compactCalls).toHaveLength(1);
+  });
+
   it("reports a failure", async () => {
     const t = setup();
     t.threads.thread(T, "claude-code", claudeContext(30_000));

@@ -108,6 +108,19 @@ describe("summary and clear for a provider that cannot compact", () => {
     expect(await t.storage.cooldownUntil(T)).toBe(NOW + COOLDOWN_MS);
   });
 
+  it("does not clear when the user starts a turn while the summary is being read", async () => {
+    const t = setup();
+    t.playTurns();
+    t.threads.output = async () => {
+      t.compactor.onActive(T);
+      return SUMMARY_ANSWER;
+    };
+    await t.compactor.onIdle(T);
+    await t.compactor.settled();
+    expect(t.threads.clearCalls).toEqual([]);
+    expect((await t.storage.log())[0]).toMatchObject({ result: "cancelled", method: "summary" });
+  });
+
   it("does not clear when the summary turn failed", async () => {
     const t = setup();
     t.playTurns();
