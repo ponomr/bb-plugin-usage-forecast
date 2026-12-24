@@ -1,0 +1,3 @@
+code = ["src/*", "server.ts", "host.ts"]
+# Stored history, spending a reset credit, compacting threads, notifications.
+risky = ["src/server/*"]
