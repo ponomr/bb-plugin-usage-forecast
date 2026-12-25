@@ -12,7 +12,7 @@
 
 import type { ThreadEntry, TokenSums } from "./tokens";
 import { addToBucket, byteLength, dayStart, hourStart, intervalOf, threadFirstDay, TOKEN_RETENTION_MS, TOKEN_VALUE_BYTES } from "./tokens";
-import { DAY_MS } from "./windows";
+import { DAY_MS, HOUR_MS } from "./windows";
 
 /** USD per token. */
 export interface Price {
@@ -25,7 +25,7 @@ export interface Price {
 type CostEntry = [number, number];
 
 export interface CostState {
-  /** When the first cost was booked; periods from before it are partial. Null until then. */
+  /** Costs are complete from this time on (`withHistory`); periods from before it are partial. Null until the first booking. */
   since: number | null;
   hours: Record<string, CostEntry[]>;
   days: Record<string, CostEntry[]>;
@@ -116,7 +116,38 @@ export function addCost(
   const threads: Record<string, number> = {};
   for (const [id, cost] of Object.entries(state.threads)) if (Object.hasOwn(liveThreads, id)) threads[id] = cost;
   threads[threadId] = (threads[threadId] ?? 0) + usd;
-  return fitCost({ ...state, since: state.since ?? now, hours, days, threads }, liveThreads, now, maxBytes);
+  return fitCost(withHistory({ ...state, since: state.since ?? now, hours, days, threads }), liveThreads, now, maxBytes);
+}
+
+/** An entry this close before `since` is the first booking's own hour, not history. */
+const SINCE_SLACK_MS = HOUR_MS;
+
+/**
+ * Moves `since` back to the ledger's first day when it holds entries from
+ * before it. The first collection of a new install prices the earlier
+ * threads too, while `since` is the time of the first booking; the sums then
+ * held weeks of costs that read as a day's. Ledgers stored before 0.4.93 are
+ * repaired by the same rule when read.
+ */
+export function withHistory(state: CostState): CostState {
+  const { since } = state;
+  if (since === null) return state;
+  let first = Number.POSITIVE_INFINITY;
+  for (const [hour] of Object.values(state.hours).flat()) if (hour + HOUR_MS + SINCE_SLACK_MS <= since) first = Math.min(first, hour);
+  for (const [day] of Object.values(state.days).flat()) if (day + DAY_MS + SINCE_SLACK_MS <= since) first = Math.min(first, day);
+  return Number.isFinite(first) ? { ...state, since: dayStart(first) } : state;
+}
+
+/**
+ * A provider's cost from the hour that holds `from` on; null when the ledger
+ * does not hold all of it: costs began later, or growth in it waits for a price.
+ */
+export function costSince(state: CostState, providerId: string, from: number): number | null {
+  const start = hourStart(from);
+  if (state.since === null || state.since > from) return null;
+  if (state.unpriced?.some((g) => g.providerId === providerId && g.at >= start)) return null;
+  const usd = costByBounds(state, [start, Number.POSITIVE_INFINITY]).find((p) => p.providerId === providerId)?.sums[0] ?? 0;
+  return usd > 0 ? usd : null;
 }
 
 /** Moves the hours `keep` rejects into their UTC days. */

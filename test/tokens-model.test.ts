@@ -182,15 +182,18 @@ describe("weekly limit: tokens per percent", () => {
     ];
     const marks = {
       providers: [
-        { providerId: "claude-code", sums: [1_000_000_000, 0, 0, 0] },
-        { providerId: "codex", sums: [0, 5_000, 0, 0] },
+        { providerId: "claude-code", sums: [1_000_000_000, 0, 0, 0], work: [60_000_000, 0, 0, 0], usd: [200, null, null, null] },
+        { providerId: "codex", sums: [0, 5_000, 0, 0], work: [0, 3_000, 0, 0], usd: [null, 1, null, null] },
       ],
       since: NOW - 8 * DAY_MS,
       backfillDone: true,
     };
     expect(perPercent(windows, marks)).toEqual([
-      { providerId: "claude-code", tokens: 1_000_000_000, usedPercent: 40, perPercent: 25_000_000, leftPercent: 60, leftTokens: 1_500_000_000, start },
+      { providerId: "claude-code", tokens: 1_000_000_000, work: 60_000_000, usedPercent: 40, leftPercent: 60, workPerPercent: 1_500_000, usdPerPercent: 5, rough: false, start },
     ]);
+    // Not priced in full: no dollars. Under 10 % used: rough.
+    const early = perPercent([{ providerId: "codex", start, usedPercent: 6 }], { ...marks, providers: [{ providerId: "codex", sums: [5_000], work: [3_000], usd: [null] }] });
+    expect(early).toEqual([expect.objectContaining({ workPerPercent: 500, usdPerPercent: null, rough: true })]);
     expect(perPercent(windows, { ...marks, backfillDone: false })).toEqual([]);
     expect(perPercent(windows, undefined)).toEqual([]);
   });

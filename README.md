@@ -282,9 +282,13 @@ right edge and the two rings in the sidebar footer.
   of their last turn. Input and output are shown only for periods that
   start after the upgrade to 0.4.36, since older events were counted
   without the output share. Below the table, «W limit» gives per
-  provider how many tokens 1 % of the current weekly window took and what
-  the rest is worth, «1% ≈ 25M · 61% left ≈ 1.5B»: the window's tokens so
-  far divided by its used share. It is an estimate: it counts BB threads
+  provider what 1 % of the current weekly window took and what the rest is
+  worth, at API prices, then in new tokens (without cache reads): «1% ≈ $6.94
+  · 82% left ≈ $569 · 1% ≈ 650k new tokens». Both are the window's sums so far
+  divided by its used share. Without the dollars (cost setting off, costs
+  counted only from later than the window's start, or a model without a known
+  price) the line has the new tokens alone. Below 10 % used it is marked
+  «rough»: the limit comes in whole percents. It is an estimate: it counts BB threads
   only, needs at least 3 % used and a window that began after the counts
   start, and is left out for a provider signed in to different accounts on
   different hosts (tokens are summed per provider, not per account). «Top

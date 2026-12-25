@@ -403,7 +403,17 @@ function startText(s: Strings, at: number): string {
   return new Intl.DateTimeFormat(s.locale, { weekday: "short", hour: "2-digit", minute: "2-digit" }).format(at);
 }
 
-/** Per provider: what one percent of its weekly window is worth in tokens, and what is left. */
+/** "1% ≈ $6.94 · 82% left ≈ $569 · 1% ≈ 650k new tokens"; without a price the tokens lead. */
+function perPercentText(s: Strings, r: PerPercent): string {
+  const tokens = s.tokensNew(fmt(s, r.workPerPercent));
+  const text =
+    r.usdPerPercent === null
+      ? s.tokensPerPercent(tokens, r.leftPercent, fmt(s, r.workPerPercent * r.leftPercent))
+      : `${s.tokensPerPercent(formatUsd(r.usdPerPercent), r.leftPercent, formatUsd(r.usdPerPercent * r.leftPercent))} · 1% ≈ ${tokens}`;
+  return r.rough ? `${text} · ${s.tokensRough}` : text;
+}
+
+/** Per provider: what one percent of its weekly window is worth, and what is left. */
 function PerPercentLines({
   s,
   rows,
@@ -423,13 +433,13 @@ function PerPercentLines({
       {rows.map((r) => (
         <span
           key={r.providerId}
-          className="flex items-center gap-1.5 tabular-nums"
+          className="flex items-baseline gap-1.5 tabular-nums"
           data-provider={r.providerId}
-          title={s.tokensPerPercentTitle(fmt(s, r.tokens), r.usedPercent, startText(s, r.start))}
+          title={s.tokensPerPercentTitle(fmt(s, r.tokens), fmt(s, r.work), r.usedPercent, startText(s, r.start), r.rough)}
         >
           <Dot color={colors.get(r.providerId)} dark={dark} />
           <span className="shrink-0">{nameOf(r.providerId)}</span>
-          <span className="min-w-0 truncate text-muted-foreground">{s.tokensPerPercent(fmt(s, r.perPercent), r.leftPercent, fmt(s, r.leftTokens))}</span>
+          <span className="min-w-0 text-muted-foreground">{perPercentText(s, r)}</span>
         </span>
       ))}
     </div>

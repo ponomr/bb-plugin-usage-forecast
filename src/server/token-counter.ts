@@ -23,7 +23,7 @@ import {
   type ThreadSum,
   type TokenState,
 } from "../shared/tokens";
-import { addCost, costByBounds, costOf, emptyCostState, threadCost, threadPeriodCost, withUnpriced, type CostState, type ModelGrowth, type Price } from "../shared/costs";
+import { addCost, costByBounds, costOf, costSince, emptyCostState, threadCost, threadPeriodCost, withHistory, withUnpriced, type CostState, type ModelGrowth, type Price } from "../shared/costs";
 import type { TokenDays, TokenMarks, TokenProjects, Tokens, TokenThreads } from "../shared/contract";
 import { MAX_VALUE_BYTES, type Storage } from "./storage";
 import { readThreadInfo, type ThreadsSdk } from "./threads";
@@ -206,7 +206,7 @@ export class TokenCounter {
   }
 
   private async loadedCosts(): Promise<CostState> {
-    this.costs ??= await this.deps.storage.costState();
+    this.costs ??= withHistory(await this.deps.storage.costState());
     return this.costs;
   }
 
@@ -527,12 +527,17 @@ export class TokenCounter {
     return this.projectIndex;
   }
 
-  /** RPC `tokenMarks`: each provider's tokens from the hour of each mark on. */
+  /** RPC `tokenMarks`: each provider's tokens, and their cost while `apiCost` is on, from the hour of each mark on. */
   async marks(marks: readonly number[]): Promise<TokenMarks> {
     const state = await this.serial(() => this.loaded());
+    const costs = await this.shownCosts();
     const providers = Object.keys(state.hours)
       .sort()
-      .map((providerId) => ({ providerId, sums: marks.map((m) => sumSince(state.hours, providerId, m).all) }))
+      .map((providerId) => {
+        const sums = marks.map((m) => sumSince(state.hours, providerId, m));
+        const usd = marks.map((m) => (costs === null ? null : costSince(costs, providerId, m)));
+        return { providerId, sums: sums.map((x) => x.all), work: sums.map((x) => x.work), usd };
+      })
       .filter((p) => p.sums.some((x) => x > 0));
     return { providers, since: countedFrom(state), backfillDone: state.backfill.done };
   }

@@ -4,6 +4,24 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.93 — 2026-12-25
+
+### Changed
+
+- «W limit» in the Tokens section tells what 1 % of the weekly window is worth
+  at API prices, then in new tokens: «1% ≈ $6.94 · 82% left ≈ $569 · 1% ≈ 650k
+  new tokens». It counted every token before, and most of those are cache
+  reads, which cost a tenth. Where the window is not priced in full, the line
+  has the new tokens alone. Below 10 % used it is marked «rough» (#142).
+
+### Fixed
+
+- On a new install the cost at API prices held the earlier threads too, but
+  said it began on the install day. The subscription's payback then compared
+  weeks of costs with a day or less of the subscription and came out far too
+  high. The cost now begins with the first priced day; stored data is
+  repaired on the first load (#142).
+
 ## 0.4.92 — 2026-12-23
 
 ### Changed

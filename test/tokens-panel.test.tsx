@@ -241,7 +241,7 @@ describe("home Tokens widget, weekly limit and top threads", () => {
       snapshot: withWeekly,
       tokenDays: async (input) => answer(input),
       tokenMarks: async ({ marks }) => ({
-        providers: [{ providerId: "claude-code", sums: marks.map(() => 1_000_000_000) }],
+        providers: [{ providerId: "claude-code", sums: marks.map(() => 1_000_000_000), work: marks.map(() => 60_000_000), usd: marks.map(() => 200) }],
         since: 0,
         backfillDone: true,
       }),
@@ -251,7 +251,7 @@ describe("home Tokens widget, weekly limit and top threads", () => {
     // Codex used 1 %: too coarse, no line.
     const lines = block.querySelectorAll("[data-provider]");
     expect(Array.from(lines).map((l) => l.getAttribute("data-provider"))).toEqual(["claude-code"]);
-    expect(lines[0]!.textContent).toContain("1% ≈ 25M · 60% left ≈ 1.5B");
+    expect(lines[0]!.textContent).toContain("1% ≈ $5.00 · 60% left ≈ $300 · 1% ≈ 1.5M new tokens");
     expect(lines[0]!.getAttribute("title")).toContain("1B");
     expect(callsTo(b, "tokenMarks")[0]!.input).toEqual({ marks: [resetsAt - WEEK, resetsAt - WEEK] });
   });

@@ -73,7 +73,8 @@ describe("ledger", () => {
     let state = addCost(emptyCostState(), { providerId: "codex", threadId: "a", at: DAY + 2 * HOUR_MS + 5, usd: 1 }, { a: live }, NOW);
     state = addCost(state, { providerId: "codex", threadId: "a", at: DAY + 2 * HOUR_MS + 50, usd: 0.5 }, { a: live }, NOW);
     state = addCost(state, { providerId: "claude-code", threadId: "b", at: DAY + 3 * HOUR_MS, usd: 2 }, { b: live }, NOW + 1);
-    expect(state.since).toBe(NOW);
+    // The first booking is for growth 13 hours back: costs begin with that day, not with the booking.
+    expect(state.since).toBe(DAY);
     expect(state.hours).toEqual({ codex: [[DAY + 2 * HOUR_MS, 1.5]], "claude-code": [[DAY + 3 * HOUR_MS, 2]] });
     expect(state.threads).toEqual({ b: 2 });
     const later = DAY + 2 * HOUR_MS + TOKEN_RETENTION_MS + HOUR_MS;

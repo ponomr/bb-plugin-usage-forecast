@@ -329,6 +329,8 @@ export function periodFrom(bounds: readonly number[], period: TokenPeriod): numb
 const WEEK_MS = 7 * DAY_MS;
 /** Below this used share a whole-percent reading is too coarse for tokens per percent. */
 const MIN_USED_PERCENT = 3;
+/** Below this one the whole-percent reading still shifts the estimate by over a tenth: it is marked rough. */
+const ROUGH_USED_PERCENT = 10;
 
 /** A provider's current weekly (or 5-hour) window, when one account holds it. */
 export interface WeeklyWindow {
@@ -363,14 +365,20 @@ export function currentWindows(snapshot: LimitsSnapshot | undefined, hidden: rea
   return [...found.values()].filter((list) => list.length === 1).map((list) => list[0]!);
 }
 
-/** Tokens per percent of a weekly window and what is left of it in tokens. */
+/** What one percent of a weekly window is worth. */
 export interface PerPercent {
   providerId: string;
+  /** The window's tokens so far, cache reads included, and those without them. */
   tokens: number;
+  work: number;
   usedPercent: number;
-  perPercent: number;
   leftPercent: number;
-  leftTokens: number;
+  /** Tokens without cache reads per percent: with them the figure mostly tells how often the context was read again. */
+  workPerPercent: number;
+  /** The cost at API prices per percent; null when the window is not priced in full. */
+  usdPerPercent: number | null;
+  /** The used share is small, so its rounding shifts the figures much. */
+  rough: boolean;
   start: number;
 }
 
@@ -384,11 +392,22 @@ export function perPercent(windows: readonly WeeklyWindow[], marks: TokenMarks |
   const rows: PerPercent[] = [];
   windows.forEach((w, i) => {
     if (w.start < marks.since! || w.usedPercent < MIN_USED_PERCENT) return;
-    const tokens = marks.providers.find((p) => p.providerId === w.providerId)?.sums[i] ?? 0;
-    if (tokens <= 0) return;
-    const per = tokens / w.usedPercent;
-    const leftPercent = Math.max(0, 100 - w.usedPercent);
-    rows.push({ providerId: w.providerId, tokens, usedPercent: w.usedPercent, perPercent: per, leftPercent, leftTokens: per * leftPercent, start: w.start });
+    const p = marks.providers.find((x) => x.providerId === w.providerId);
+    const tokens = p?.sums[i] ?? 0;
+    const work = p?.work[i] ?? 0;
+    if (work <= 0) return;
+    const usd = p?.usd[i] ?? null;
+    rows.push({
+      providerId: w.providerId,
+      tokens,
+      work,
+      usedPercent: w.usedPercent,
+      leftPercent: Math.max(0, 100 - w.usedPercent),
+      workPerPercent: work / w.usedPercent,
+      usdPerPercent: usd === null ? null : usd / w.usedPercent,
+      rough: w.usedPercent < ROUGH_USED_PERCENT,
+      start: w.start,
+    });
   });
   return rows;
 }
