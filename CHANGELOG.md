@@ -19,7 +19,7 @@ listed here.
 - On a new install the cost at API prices held the earlier threads too, but
   said it began on the install day. The subscription's payback then compared
   weeks of costs with a day or less of the subscription and came out far too
-  high. The cost now begins with the first priced day; stored data is
+  high. The cost now begins with the first priced hour; stored data is
   repaired on the first load (#142).
 
 ## 0.4.92 — 2026-12-23

@@ -435,7 +435,7 @@ function PerPercentLines({
           key={r.providerId}
           className="flex items-baseline gap-1.5 tabular-nums"
           data-provider={r.providerId}
-          title={s.tokensPerPercentTitle(fmt(s, r.tokens), fmt(s, r.work), r.usedPercent, startText(s, r.start), r.rough)}
+          title={s.tokensPerPercentTitle(fmt(s, r.tokens), fmt(s, r.work), r.usedPercent, startText(s, r.start), r.usdPerPercent !== null, r.rough)}
         >
           <Dot color={colors.get(r.providerId)} dark={dark} />
           <span className="shrink-0">{nameOf(r.providerId)}</span>

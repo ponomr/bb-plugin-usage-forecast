@@ -257,8 +257,8 @@ export const en = {
   /** After a line made from a small used share. */
   tokensRough: "rough",
   /** The line's tooltip: what the estimate is made of; `start` is when the weekly window began. */
-  tokensPerPercentTitle: (tokens: string, work: string, used: number, start: string, rough: boolean) =>
-    `${tokens} tokens in BB threads since the window began (${start}) for ${used}% of the limit, ${work} of them new (without cache reads). Dollars are API prices. An estimate: use outside BB counts toward the limit too, and the limit weighs models and cache in its own way.${
+  tokensPerPercentTitle: (tokens: string, work: string, used: number, start: string, priced: boolean, rough: boolean) =>
+    `${tokens} tokens in BB threads since the window began (${start}) for ${used}% of the limit, ${work} of them new (without cache reads).${priced ? " Dollars are API prices." : ""} An estimate: use outside BB counts toward the limit too, and the limit weighs models and cache in its own way.${
       rough ? " Rough: the limit comes in whole percents, and few are used yet." : ""
     }`,
   /** Heading of the most-tokens list. */
@@ -553,8 +553,8 @@ export const ru: Strings = {
   tokensPerPercent: (perPercent, left, leftWorth) => `1% ≈ ${perPercent} · осталось ${left}% ≈ ${leftWorth}`,
   tokensNew: (tokens) => `${tokens} новых токенов`,
   tokensRough: "грубо",
-  tokensPerPercentTitle: (tokens, work, used, start, rough) =>
-    `${tokens} токенов в тредах BB с начала окна (${start}) на ${used}% лимита, из них новых (без чтения кэша) ${work}. Доллары — по ценам API. Оценка: в лимит идёт и работа вне BB, а модели и кэш лимит взвешивает по-своему.${
+  tokensPerPercentTitle: (tokens, work, used, start, priced, rough) =>
+    `${tokens} токенов в тредах BB с начала окна (${start}) на ${used}% лимита, из них новых (без чтения кэша) ${work}.${priced ? " Доллары — по ценам API." : ""} Оценка: в лимит идёт и работа вне BB, а модели и кэш лимит взвешивает по-своему.${
       rough ? " Грубо: лимит приходит в целых процентах, а их потрачено ещё мало." : ""
     }`,
   tokensTop: "Самые расходные",

@@ -285,8 +285,8 @@ right edge and the two rings in the sidebar footer.
   provider what 1 % of the current weekly window took and what the rest is
   worth, at API prices, then in new tokens (without cache reads): «1% ≈ $6.94
   · 82% left ≈ $569 · 1% ≈ 650k new tokens». Both are the window's sums so far
-  divided by its used share. Without the dollars (cost setting off, costs
-  counted only from later than the window's start, or a model without a known
+  divided by its used share. Without the dollars (cost setting off now or
+  for a part of the window, costs counted only from later than its start, or a model without a known
   price) the line has the new tokens alone. Below 10 % used it is marked
   «rough»: the limit comes in whole percents. It is an estimate: it counts BB threads
   only, needs at least 3 % used and a window that began after the counts

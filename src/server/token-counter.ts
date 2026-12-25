@@ -23,7 +23,7 @@ import {
   type ThreadSum,
   type TokenState,
 } from "../shared/tokens";
-import { addCost, costByBounds, costOf, costSince, emptyCostState, threadCost, threadPeriodCost, withHistory, withUnpriced, type CostState, type ModelGrowth, type Price } from "../shared/costs";
+import { addCost, costByBounds, costOf, costSince, emptyCostState, threadCost, threadPeriodCost, withGap, withHistory, withUnpriced, type CostState, type ModelGrowth, type Price } from "../shared/costs";
 import type { TokenDays, TokenMarks, TokenProjects, Tokens, TokenThreads } from "../shared/contract";
 import { MAX_VALUE_BYTES, type Storage } from "./storage";
 import { readThreadInfo, type ThreadsSdk } from "./threads";
@@ -213,18 +213,19 @@ export class TokenCounter {
   /**
    * Prices the growth by the model of the thread's latest turn, and any
    * earlier growth whose model has a price by now; the rest waits in the
-   * ledger. A failure only skips the price.
+   * ledger. Growth left out (costs off, no model, a failure) is marked, so a
+   * window that holds it shows no cost.
    */
   private async bookCost(threadId: string, providerId: string, growth: NonNullable<ReturnType<typeof applyEvents>["growth"]>, tokens: TokenState): Promise<void> {
     const costs = this.deps.costs;
     if (costs === undefined) return;
     try {
-      if (!(await costs.enabled())) return;
+      if (!(await costs.enabled())) return await this.markGap(providerId, growth.at);
       let next = await this.loadedCosts();
       const growths = [...(next.unpriced ?? [])];
       const model = await this.modelOf(threadId);
       if (model !== null) growths.push({ ...growth, model, providerId, threadId });
-      if (growths.length === 0) return;
+      else next = withGap(next, providerId, growth.at);
       const waiting: ModelGrowth[] = [];
       for (const g of growths) {
         const price = await costs.priceOf(g.model);
@@ -237,7 +238,15 @@ export class TokenCounter {
       this.costs = next;
     } catch (cause) {
       this.deps.log.warn(`token cost skipped for ${threadId}: ${errorClass(cause)}`);
+      await this.markGap(providerId, growth.at).catch(() => undefined);
     }
+  }
+
+  private async markGap(providerId: string, at: number): Promise<void> {
+    const next = withGap(await this.loadedCosts(), providerId, at);
+    // In memory first: a failed write is made up for by the next one.
+    this.costs = next;
+    await this.deps.storage.setCostState(next);
   }
 
   /** The model of the thread's newest turn request (`execution.model`), or null. */

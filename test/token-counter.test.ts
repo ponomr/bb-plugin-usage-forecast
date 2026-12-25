@@ -488,6 +488,7 @@ describe("TokenCounter", () => {
     threads.turnModel.set("thr_old", "known").set("thr_new", "unlisted");
     const price = { input: 1e-6, output: 1e-5, cacheRead: 1e-7 };
     const storage = new Storage(createFakePluginHost({ pluginId: "usage-forecast" }).bb.storage.kv);
+    let enabled = true;
     const deps = {
       threads,
       projects: fakeProjects(),
@@ -496,11 +497,11 @@ describe("TokenCounter", () => {
       log: { info: () => {}, warn: () => {} },
       now: () => NOW,
       sleep: async () => undefined,
-      costs: { enabled: async () => true, priceOf: async (model: string) => (model === "known" ? price : null) },
+      costs: { enabled: async () => enabled, priceOf: async (model: string) => (model === "known" ? price : null) },
     };
     const counter = new TokenCounter(deps);
     await counter.backfill();
-    const began = Math.floor((NOW - 3 * 24 * HOUR_MS) / (24 * HOUR_MS)) * 24 * HOUR_MS;
+    const began = Math.floor((NOW - 3 * 24 * HOUR_MS) / HOUR_MS) * HOUR_MS;
     expect((await counter.days([began, NOW])).costSince).toBe(began);
     const usd = expect.closeTo(3_000 * 1e-6 + 27_000 * 1e-7);
     const marks = await counter.marks([NOW - 3 * 24 * HOUR_MS, began - HOUR_MS]);
@@ -509,6 +510,14 @@ describe("TokenCounter", () => {
       ["claude-code", [usd, null]],
       ["codex", [null, null]],
     ]);
+    // Growth while costs are off is never priced: once on again, its window has no dollars, after a restart too.
+    threads.tokenEvent("thr_old", NOW - HOUR_MS, total(40_000, 30_000));
+    enabled = false;
+    await counter.onIdle("thr_old");
+    enabled = true;
+    for (const c of [counter, new TokenCounter(deps)]) {
+      expect((await c.marks([NOW - 3 * 24 * HOUR_MS])).providers[0]).toMatchObject({ providerId: "claude-code", usd: [null] });
+    }
     // A ledger stored before the fix says costs began with the install; it is repaired when read.
     await storage.setCostState({ ...(await storage.costState()), since: NOW });
     expect((await new TokenCounter(deps).days([began, NOW])).costSince).toBe(began);
