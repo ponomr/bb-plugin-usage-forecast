@@ -121,9 +121,11 @@ an account). Detail: Layout above and `docs/`.
 
 - Check: `npm run check` (tsc, Biome lint with warnings as errors, knip, vitest), then
   `npm run build` (needs the bb CLI). `npm run check:fast` is the same without vitest
-  (about 55-70 s against 85 s: tsc dominates, tests take 18 s). The pre-push hook runs `check:fast`; install it once per clone
+  (tsc dominates its first run in a checkout). The pre-push hook runs `check:fast`; install it once per clone
   with `scripts/install-hooks.sh`. CI runs the full `check` and `build`; run the full
   `check` yourself before merging.
+- The type check is incremental: `tsconfig.tsbuildinfo` (ignored by Git) keeps the last result, so a
+  repeated `tsc` takes about 6 s and 0.45 GB instead of 54 s and 1.6 GB. Delete the file for a full check.
 - knip is pinned to 5.60.2: some newer versions load an `oxc-parser` native binding
   that crashes (SIGILL) on clovis; 5.88.1 passes there
   (bb-plugin-hermes-dashboard, 2026-12-15). Raise the pin only after `npm run knip` passes there.
