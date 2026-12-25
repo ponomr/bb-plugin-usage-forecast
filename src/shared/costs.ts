@@ -12,7 +12,7 @@
 
 import type { ThreadEntry, TokenSums } from "./tokens";
 import { addToBucket, byteLength, dayStart, hourStart, intervalOf, threadFirstDay, TOKEN_RETENTION_MS, TOKEN_VALUE_BYTES } from "./tokens";
-import { DAY_MS } from "./windows";
+import { DAY_MS, HOUR_MS } from "./windows";
 
 /** USD per token. */
 export interface Price {
@@ -25,7 +25,7 @@ export interface Price {
 type CostEntry = [number, number];
 
 export interface CostState {
-  /** When the first cost was booked; periods from before it are partial. Null until then. */
+  /** Costs are complete from this time on (`withHistory`); periods from before it are partial. Null until the first booking. */
   since: number | null;
   hours: Record<string, CostEntry[]>;
   days: Record<string, CostEntry[]>;
@@ -36,6 +36,8 @@ export interface CostState {
    * once it does. Absent in a ledger from before 0.4.67, which lost it.
    */
   unpriced?: ModelGrowth[];
+  /** Per provider, when growth was last left out for good (`apiCost` off, no model known): sums that hold this time are too low. */
+  gaps?: Record<string, number>;
 }
 
 /** A thread's growth in the hour of `at` and the model that prices it. */
@@ -116,7 +118,46 @@ export function addCost(
   const threads: Record<string, number> = {};
   for (const [id, cost] of Object.entries(state.threads)) if (Object.hasOwn(liveThreads, id)) threads[id] = cost;
   threads[threadId] = (threads[threadId] ?? 0) + usd;
-  return fitCost({ ...state, since: state.since ?? now, hours, days, threads }, liveThreads, now, maxBytes);
+  return fitCost(withHistory({ ...state, since: state.since ?? now, hours, days, threads }), liveThreads, now, maxBytes);
+}
+
+/** An entry this close before `since` is the first booking's own hour, not history. */
+const SINCE_SLACK_MS = HOUR_MS;
+
+/**
+ * Moves `since` back to the ledger's first entry when it holds entries from
+ * before it. The first collection of a new install prices the earlier
+ * threads too, while `since` is the time of the first booking; the sums then
+ * held weeks of costs that read as a day's. Ledgers stored before 0.4.93 are
+ * repaired by the same rule when read.
+ */
+export function withHistory(state: CostState): CostState {
+  const { since } = state;
+  if (since === null) return state;
+  let first = Number.POSITIVE_INFINITY;
+  for (const [hour] of Object.values(state.hours).flat()) if (hour + HOUR_MS + SINCE_SLACK_MS <= since) first = Math.min(first, hour);
+  for (const [day] of Object.values(state.days).flat()) if (day + DAY_MS + SINCE_SLACK_MS <= since) first = Math.min(first, day);
+  return Number.isFinite(first) ? { ...state, since: first } : state;
+}
+
+/**
+ * A provider's cost from the hour that holds `from` on; null when the ledger
+ * does not hold all of it by the hour: costs began later, growth in it waits
+ * for a price or was left out, or its hours were folded into days.
+ */
+export function costSince(state: CostState, providerId: string, from: number): number | null {
+  const start = hourStart(from);
+  if (state.since === null || state.since > from) return null;
+  if (state.unpriced?.some((g) => g.providerId === providerId && g.at >= start)) return null;
+  if ((state.gaps?.[providerId] ?? 0) >= start) return null;
+  if (state.days[providerId]?.some(([day]) => day + DAY_MS > start)) return null;
+  const usd = (state.hours[providerId] ?? []).reduce((sum, [hour, cost]) => (hour >= start ? sum + cost : sum), 0);
+  return usd > 0 ? usd : null;
+}
+
+/** The ledger with growth of `providerId` at `at` marked as left out. */
+export function withGap(state: CostState, providerId: string, at: number): CostState {
+  return { ...state, gaps: { ...state.gaps, [providerId]: Math.max(state.gaps?.[providerId] ?? 0, at) } };
 }
 
 /** Moves the hours `keep` rejects into their UTC days. */

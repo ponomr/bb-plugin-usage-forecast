@@ -250,11 +250,17 @@ export const en = {
   tokensSource: "BB threads only, cache reads included. A thread from before the plugin counts on the day of its last turn.",
   /** Heading of the weekly-limit lines. */
   tokensPerPercentHeading: "W limit",
-  /** "1% ≈ 25.1M · 61% left ≈ 1.53B"; `left` is the share of the weekly window left, as a whole percent. */
-  tokensPerPercent: (perPercent: string, left: number, leftTokens: string) => `1% ≈ ${perPercent} · ${left}% left ≈ ${leftTokens}`,
+  /** "1% ≈ $6.94 · 82% left ≈ $569"; `left` is the share of the weekly window left, as a whole percent. */
+  tokensPerPercent: (perPercent: string, left: number, leftWorth: string) => `1% ≈ ${perPercent} · ${left}% left ≈ ${leftWorth}`,
+  /** Tokens without cache reads. */
+  tokensNew: (tokens: string) => `${tokens} new tokens`,
+  /** After a line made from a small used share. */
+  tokensRough: "rough",
   /** The line's tooltip: what the estimate is made of; `start` is when the weekly window began. */
-  tokensPerPercentTitle: (tokens: string, used: number, start: string) =>
-    `${tokens} in BB threads since the window began (${start}) for ${used}% of the limit. An estimate: use outside BB counts toward the limit too, and the limit weighs models and cache differently.`,
+  tokensPerPercentTitle: (tokens: string, work: string, used: number, start: string, priced: boolean, rough: boolean) =>
+    `${tokens} tokens in BB threads since the window began (${start}) for ${used}% of the limit, ${work} of them new (without cache reads).${priced ? " Dollars are API prices." : ""} An estimate: use outside BB counts toward the limit too, and the limit weighs models and cache in its own way.${
+      rough ? " Rough: the limit comes in whole percents, and few are used yet." : ""
+    }`,
   /** Heading of the most-tokens list. */
   tokensTop: "Top spenders",
   /** The list's switch between threads and projects: its accessible name and the two choices. */
@@ -544,9 +550,13 @@ export const ru: Strings = {
     }`,
   tokensSource: "Только треды BB, с чтением кэша. Тред, начатый до плагина, засчитан в день его последнего хода.",
   tokensPerPercentHeading: "Лимит Нед",
-  tokensPerPercent: (perPercent, left, leftTokens) => `1% ≈ ${perPercent} · осталось ${left}% ≈ ${leftTokens}`,
-  tokensPerPercentTitle: (tokens, used, start) =>
-    `${tokens} в тредах BB с начала окна (${start}) на ${used}% лимита. Оценка: в лимит идёт и работа вне BB, а модели и кэш лимит взвешивает по-своему.`,
+  tokensPerPercent: (perPercent, left, leftWorth) => `1% ≈ ${perPercent} · осталось ${left}% ≈ ${leftWorth}`,
+  tokensNew: (tokens) => `${tokens} новых токенов`,
+  tokensRough: "грубо",
+  tokensPerPercentTitle: (tokens, work, used, start, priced, rough) =>
+    `${tokens} токенов в тредах BB с начала окна (${start}) на ${used}% лимита, из них новых (без чтения кэша) ${work}.${priced ? " Доллары — по ценам API." : ""} Оценка: в лимит идёт и работа вне BB, а модели и кэш лимит взвешивает по-своему.${
+      rough ? " Грубо: лимит приходит в целых процентах, а их потрачено ещё мало." : ""
+    }`,
   tokensTop: "Самые расходные",
   tokensTopViewLabel: "Показать",
   tokensTopView: { threads: "Треды", projects: "Проекты" },

@@ -617,7 +617,7 @@ function parseCostState(value: unknown): CostState {
   if (v === null || typeof v !== "object") return emptyCostState();
   const threads: Record<string, number> = {};
   if (typeof v.threads === "object" && v.threads !== null) for (const [id, usd] of Object.entries(v.threads)) if (isUsd(usd)) threads[id] = usd;
-  return { since: isUsd(v.since) ? v.since : null, hours: parseCostEntries(v.hours), days: parseCostEntries(v.days), threads, ...(Array.isArray(v.unpriced) ? { unpriced: v.unpriced.filter(isModelGrowth) } : {}) };
+  return { since: isUsd(v.since) ? v.since : null, hours: parseCostEntries(v.hours), days: parseCostEntries(v.days), threads, ...(Array.isArray(v.unpriced) ? { unpriced: v.unpriced.filter(isModelGrowth) } : {}), ...(isRecord(v.gaps) ? { gaps: Object.fromEntries(Object.entries(v.gaps).filter((e): e is [string, number] => isUsd(e[1]))) } : {}) };
 }
 
 function isModelGrowth(value: unknown): value is ModelGrowth {

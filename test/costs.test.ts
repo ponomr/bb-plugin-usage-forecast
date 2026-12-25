@@ -1,7 +1,7 @@
 // Cost at API prices: LiteLLM entries, model keys, pricing a growth, the ledger and its sums.
 
 import { describe, expect, it } from "vitest";
-import { addCost, costByBounds, costOf, emptyCostState, formatUsd, modelKeys, priceOfEntry, threadCost, threadPeriodCost, withUnpriced } from "../src/shared/costs";
+import { addCost, costByBounds, costOf, costSince, emptyCostState, formatUsd, modelKeys, priceOfEntry, threadCost, threadPeriodCost, withUnpriced } from "../src/shared/costs";
 import { TOKEN_RETENTION_MS } from "../src/shared/tokens";
 import { DAY_MS, HOUR_MS } from "../src/shared/windows";
 
@@ -30,6 +30,18 @@ describe("prices", () => {
 });
 
 describe("ledger", () => {
+  it("costSince: a window's cost by the hour, null where the ledger holds only a part of it (#142)", () => {
+    const state = { ...emptyCostState(), since: DAY, hours: { codex: [[DAY, 1], [DAY + 5 * HOUR_MS, 2]] as [number, number][] } };
+    const from = DAY + HOUR_MS;
+    expect(costSince(state, "codex", DAY)).toBe(3);
+    expect(costSince(state, "codex", from)).toBe(2);
+    expect(costSince(state, "codex", DAY - 1)).toBeNull();
+    expect(costSince({ ...state, gaps: { codex: from } }, "codex", from)).toBeNull();
+    expect(costSince({ ...state, gaps: { codex: from - 1, pi: NOW } }, "codex", from)).toBe(2);
+    expect(costSince({ ...state, days: { codex: [[DAY, 4]] } }, "codex", from)).toBeNull();
+    expect(costSince({ ...state, days: { codex: [[DAY - DAY_MS, 4]] } }, "codex", from)).toBe(2);
+  });
+
   const live = { updatedAt: 0 };
   const sized = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 
@@ -73,7 +85,8 @@ describe("ledger", () => {
     let state = addCost(emptyCostState(), { providerId: "codex", threadId: "a", at: DAY + 2 * HOUR_MS + 5, usd: 1 }, { a: live }, NOW);
     state = addCost(state, { providerId: "codex", threadId: "a", at: DAY + 2 * HOUR_MS + 50, usd: 0.5 }, { a: live }, NOW);
     state = addCost(state, { providerId: "claude-code", threadId: "b", at: DAY + 3 * HOUR_MS, usd: 2 }, { b: live }, NOW + 1);
-    expect(state.since).toBe(NOW);
+    // The first booking is for growth 13 hours back: costs begin there, not with the booking.
+    expect(state.since).toBe(DAY + 2 * HOUR_MS);
     expect(state.hours).toEqual({ codex: [[DAY + 2 * HOUR_MS, 1.5]], "claude-code": [[DAY + 3 * HOUR_MS, 2]] });
     expect(state.threads).toEqual({ b: 2 });
     const later = DAY + 2 * HOUR_MS + TOKEN_RETENTION_MS + HOUR_MS;

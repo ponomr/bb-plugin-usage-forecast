@@ -482,6 +482,60 @@ describe("TokenCounter", () => {
     ]);
   });
 
+  it("a new install's costs begin with the earlier threads it priced, and marks give dollars only for what is priced in full (#142)", async () => {
+    const threads = new FakeThreads().thread("thr_old", "claude-code", null).thread("thr_new", "codex", null);
+    threads.tokenEvent("thr_old", NOW - 3 * 24 * HOUR_MS, total(30_000, 27_000)).tokenEvent("thr_new", NOW - 5 * MIN_MS, total(5_000, 4_000));
+    threads.turnModel.set("thr_old", "known").set("thr_new", "unlisted");
+    const price = { input: 1e-6, output: 1e-5, cacheRead: 1e-7 };
+    const storage = new Storage(createFakePluginHost({ pluginId: "usage-forecast" }).bb.storage.kv);
+    let enabled = true;
+    const deps = {
+      threads,
+      projects: fakeProjects(),
+      storage,
+      invalidate: () => {},
+      log: { info: () => {}, warn: () => {} },
+      now: () => NOW,
+      sleep: async () => undefined,
+      costs: { enabled: async () => enabled, priceOf: async (model: string) => {
+        if (model === "broken") throw new Error("no table");
+        return model === "known" ? price : null;
+      } },
+    };
+    const counter = new TokenCounter(deps);
+    await counter.backfill();
+    const began = Math.floor((NOW - 3 * 24 * HOUR_MS) / HOUR_MS) * HOUR_MS;
+    expect((await counter.days([began, NOW])).costSince).toBe(began);
+    const usd = expect.closeTo(3_000 * 1e-6 + 27_000 * 1e-7);
+    const marks = await counter.marks([NOW - 3 * 24 * HOUR_MS, began - HOUR_MS]);
+    // Codex waits for a price; the second mark is from before costs began.
+    expect(marks.providers.map((p) => [p.providerId, p.usd])).toEqual([
+      ["claude-code", [usd, null]],
+      ["codex", [null, null]],
+    ]);
+    // Growth while costs are off is never priced: once on again, its window has no dollars, after a restart too.
+    threads.tokenEvent("thr_old", NOW - HOUR_MS, total(40_000, 30_000));
+    enabled = false;
+    await counter.onIdle("thr_old");
+    enabled = true;
+    for (const c of [counter, new TokenCounter(deps)]) {
+      expect((await c.marks([NOW - 3 * 24 * HOUR_MS])).providers[0]).toMatchObject({ providerId: "claude-code", usd: [null] });
+    }
+    // The same after a failed price lookup.
+    threads.thread("thr_pi", "pi", null).tokenEvent("thr_pi", NOW - 2 * HOUR_MS, total(1_000));
+    threads.turnModel.set("thr_pi", "known");
+    await counter.onIdle("thr_pi");
+    const pi = async () => (await counter.marks([NOW - 24 * HOUR_MS])).providers.find((p) => p.providerId === "pi")!.usd;
+    expect(await pi()).toEqual([expect.closeTo(1_000 * 1e-6)]);
+    threads.turnModel.set("thr_pi", "broken");
+    threads.tokenEvent("thr_pi", NOW - HOUR_MS, total(2_000));
+    await counter.onIdle("thr_pi");
+    expect(await pi()).toEqual([null]);
+    // A ledger stored before the fix says costs began with the install; it is repaired when read.
+    await storage.setCostState({ ...(await storage.costState()), since: NOW });
+    expect((await new TokenCounter(deps).days([began, NOW])).costSince).toBe(began);
+  });
+
   it("tokenMarks: per provider the tokens from the hour of each mark, in mark order", async () => {
     const { counter } = setup(threeThreads());
     await counter.backfill();
@@ -489,8 +543,8 @@ describe("TokenCounter", () => {
     expect(view.backfillDone).toBe(true);
     expect(view.since).toBe(Math.floor((NOW - 2 * HOUR_MS) / HOUR_MS) * HOUR_MS);
     expect(view.providers).toEqual([
-      { providerId: "claude-code", sums: [30_000, 20_000, 0] },
-      { providerId: "codex", sums: [5_000, 5_000, 0] },
+      { providerId: "claude-code", sums: [30_000, 20_000, 0], work: [3_000, 2_000, 0], usd: [null, null, null] },
+      { providerId: "codex", sums: [5_000, 5_000, 0], work: [1_000, 1_000, 0], usd: [null, null, null] },
     ]);
   });
 });

@@ -480,8 +480,12 @@ export const TOKEN_MARKS_MAX = 8;
 const tokenMarksInputSchema = z.object({ marks: z.array(periodStartSchema).min(1).max(TOKEN_MARKS_MAX) }).strict();
 
 const tokenMarksSchema = z.object({
-  /** Per provider, the tokens (`all`) from the hour that holds each mark up to now, in mark order. */
-  providers: z.array(z.object({ providerId: z.string(), sums: z.array(z.number()) })),
+  /**
+   * Per provider, from the hour that holds each mark up to now, in mark
+   * order: the tokens (`all`), those without cache reads (`work`) and the
+   * estimated USD cost, null with `apiCost` off or when not all of it is priced.
+   */
+  providers: z.array(z.object({ providerId: z.string(), sums: z.array(z.number()), work: z.array(z.number()), usd: z.array(z.number().nullable()) })),
   /** The start of the earliest bucket; null with none. A mark before it has no full sum. */
   since: z.number().nullable(),
   backfillDone: z.boolean(),
