@@ -497,7 +497,10 @@ describe("TokenCounter", () => {
       log: { info: () => {}, warn: () => {} },
       now: () => NOW,
       sleep: async () => undefined,
-      costs: { enabled: async () => enabled, priceOf: async (model: string) => (model === "known" ? price : null) },
+      costs: { enabled: async () => enabled, priceOf: async (model: string) => {
+        if (model === "broken") throw new Error("no table");
+        return model === "known" ? price : null;
+      } },
     };
     const counter = new TokenCounter(deps);
     await counter.backfill();
@@ -518,6 +521,16 @@ describe("TokenCounter", () => {
     for (const c of [counter, new TokenCounter(deps)]) {
       expect((await c.marks([NOW - 3 * 24 * HOUR_MS])).providers[0]).toMatchObject({ providerId: "claude-code", usd: [null] });
     }
+    // The same after a failed price lookup.
+    threads.thread("thr_pi", "pi", null).tokenEvent("thr_pi", NOW - 2 * HOUR_MS, total(1_000));
+    threads.turnModel.set("thr_pi", "known");
+    await counter.onIdle("thr_pi");
+    const pi = async () => (await counter.marks([NOW - 24 * HOUR_MS])).providers.find((p) => p.providerId === "pi")!.usd;
+    expect(await pi()).toEqual([expect.closeTo(1_000 * 1e-6)]);
+    threads.turnModel.set("thr_pi", "broken");
+    threads.tokenEvent("thr_pi", NOW - HOUR_MS, total(2_000));
+    await counter.onIdle("thr_pi");
+    expect(await pi()).toEqual([null]);
     // A ledger stored before the fix says costs began with the install; it is repaired when read.
     await storage.setCostState({ ...(await storage.costState()), since: NOW });
     expect((await new TokenCounter(deps).days([began, NOW])).costSince).toBe(began);
