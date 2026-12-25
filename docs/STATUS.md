@@ -6,8 +6,8 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Installed
 
-- 0.4.92 is installed on the owner's server host from the git source `^0.4.0`
-  (checked 2026-12-23 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
+- 0.4.93 is installed on the owner's server host from the git source `^0.4.0`
+  (checked 2026-12-25 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-23): `headerShow` icon, `floatWidget` off, `apiCost` home,
   `limitPushes` all at 90 %, `pollEvery` auto, `autoCompact` off,
   `summaryClearEnabled` on, `contextLimitTokens` and
@@ -25,6 +25,11 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Checked live
 
+- 2026-12-25, 0.4.93, over RPC on the server: `tokenMarks` gives tokens, new
+  tokens and dollars for the current weekly windows (Claude Code: 213M, 11.7M,
+  $125 at 18 % used). Unchecked: the «W limit» line in a browser and on a
+  phone, and the repair of a new install's cost start on a real one (this
+  server's ledger did not need it).
 - 2026-12-23, 0.4.92, in a browser on the server, the build before the release
   and the installed version, every write blocked: links from the token view
   open a thread and pick a project without a reload; the thread's cost in the
