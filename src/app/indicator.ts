@@ -6,9 +6,9 @@
 
 import type { HostLimits, LimitsSnapshot, PoolLimits, ProviderLimits } from "../shared/contract";
 import { paceRank, type PaceState } from "../shared/pace";
-import { formatClock, limitPercentText, providerName, windowLabel, type NameOf } from "./format";
+import { formatClock, limitPercentText, providerName, statusText, windowLabel, type NameOf } from "./format";
 import type { Strings } from "./i18n";
-import { hostStale, windowView, withoutForecast } from "./model";
+import { hostStale, keptFrom, windowView, withoutForecast } from "./model";
 import { accountGroups, hostName } from "../shared/accounts";
 import { isHidden } from "../shared/hidden-providers";
 import { isPoolAccount, POOL_GROUP_ID, poolStaleAt, sourceHosts } from "./pool";
@@ -213,6 +213,12 @@ export function providerStaleAt(snapshot: LimitsSnapshot, providerId: string, no
 /** P4: the note a title carries for data that is not current, e.g. ". Host unavailable, data from 12:05". */
 export function staleNote(s: Strings, staleAt: number | null, now: number): string {
   return staleAt === null ? "" : `. ${s.hostStale(formatClock(s, staleAt, now))}`;
+}
+
+/** The note for a provider whose latest read failed, e.g. " · error: boom, data from 12:05"; empty when it answered. */
+export function keptNote(s: Strings, p: ProviderLimits, now: number): string {
+  const at = keptFrom(p);
+  return at === null ? "" : ` · ${statusText(s, p.status, p.message)}, ${s.dataFrom(formatClock(s, at, now))}`;
 }
 
 /** The name a title puts first: the pool's, or the host's when there are several sources. */

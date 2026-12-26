@@ -4,6 +4,20 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.97 — 2026-12-26
+
+### Fixed
+
+- In the thread of a provider that has model windows only (Antigravity) the
+  header, and the floating widget's badge, show the worst of them instead of
+  «No limits data».
+- When one provider's read fails while the others on its host answer, the
+  header no longer passes its last numbers off as current: they turn grey and
+  the tooltip gives the reason and their time. The floating widget greys them
+  too.
+- In a thread on a host that cannot be read now, the header says so also when
+  another host still reads the same provider.
+
 ## 0.4.96 — 2026-12-26
 
 ### Changed

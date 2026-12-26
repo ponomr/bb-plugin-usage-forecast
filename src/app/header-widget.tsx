@@ -20,7 +20,7 @@ import type { HeaderShow } from "../shared/setting-enums";
 import { formatPercent } from "../shared/thresholds";
 import { threadCostTitle, formatResetIn, formatSpan, limitPercent, limitPercentText, shortWindowLabel, windowLabel, type NameOf } from "./format";
 import { headerProviders, headerView, leadWindow, worstWindowOf } from "./header-model";
-import { providerStaleAt, staleNote } from "./indicator";
+import { keptNote, staleNote } from "./indicator";
 import { useHeaderShow, useHiddenProviders, useNow, useProviderName, useSnapshot, useStrings, useThreadCost, useThreadState } from "./hooks";
 import type { Strings } from "./i18n";
 import { loopTab } from "./keys";
@@ -175,7 +175,7 @@ function providerGauge(s: Strings, p: ProviderLimits, now: number, nameOf: NameO
   const w = worstWindowOf(p.windows, now);
   if (w === null) return null;
   const g = gauge(s, w, now);
-  return { ...g, providerId: p.providerId, title: `${nameOf(p.providerId)} · ${g.title}` };
+  return { ...g, providerId: p.providerId, title: `${nameOf(p.providerId)} · ${g.title}${keptNote(s, p, now)}` };
 }
 
 /** bb's record of an agent provider when it has artwork, else null. */
@@ -323,12 +323,14 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
     );
 
   const name = view === null ? null : nameOf(view.provider.providerId);
-  const staleAt = view === null || snapshot === undefined ? null : providerStaleAt(snapshot, view.provider.providerId, now);
+  const staleAt = view?.staleAt ?? null;
+  // One provider's failed read on a host that answers; the host's or the pool's own note goes first.
+  const kept = view === null || staleAt !== null ? "" : keptNote(s, view.provider, now);
   const label = empty
     ? `${s.indicatorLabel}: ${s.noLimitsData}`
     : style === "providers"
       ? providers.map((g) => g.title).join(" · ")
-      : `${name} · ${gauges.map((g) => g.title).join(" · ")}${staleNote(s, staleAt, now)}`;
+      : `${name} · ${gauges.map((g) => g.title).join(" · ")}${staleNote(s, staleAt, now)}${kept}`;
 
   return (
     <>
@@ -342,7 +344,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
         aria-haspopup="dialog"
         data-testid="header-limits"
         data-style={style}
-        data-data={empty ? "none" : staleAt === null ? "current" : "stale"}
+        data-data={empty ? "none" : staleAt === null && kept === "" ? "current" : "stale"}
         onClick={() => setOpen(!open)}
       >
         {/* Narrower than 40rem (a phone) the header has no room for the windows: B5, a dot and the worst percent; `icon` fits. */}

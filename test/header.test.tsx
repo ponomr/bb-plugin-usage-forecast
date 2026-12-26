@@ -61,6 +61,20 @@ describe("header model", () => {
     expect(headerView(en, snapshot([models]), undefined, Date.now())).toBeNull();
   });
 
+  it("in the thread of a provider with model windows only shows the worst of them (UF-45)", () => {
+    const now = Date.now();
+    const five = (group: string, used: number) => win(`${group} models: Five Hour Limit`, used, { model: group });
+    const week = win("Gemini Models: Weekly Limit", 70, { model: "Gemini", durationMs: 7 * DAY_MS, resetsAt: now + 3 * DAY_MS });
+    const thread = { providerId: "acp-antigravity", hostId: null };
+    const others = provider("codex", [win("Current session", 95), weekly(50)]);
+    const short = headerView(en, snapshot([provider("acp-antigravity", [five("Gemini", 20), five("Claude and GPT", 80), week]), others]), thread, now);
+    expect(short?.provider.providerId).toBe("acp-antigravity");
+    expect([short?.session?.usedPercent, short?.weekly]).toEqual([80, null]);
+    // A weekly one takes the week's place, so the badge draws it as the inner ring.
+    const long = headerView(en, snapshot([provider("acp-antigravity", [five("Gemini", 20), week]), others]), thread, now);
+    expect([long?.session, long?.weekly?.usedPercent]).toEqual([null, 70]);
+  });
+
   it("lists the thread's provider first for the providers mode, and only providers with windows", () => {
     const s = snapshot([provider("claude-code", [win("Current session", 10)]), provider("codex", [win("Current session", 95)]), provider("acp-x", [])]);
     expect(headerProviders(en, s, { providerId: "codex", hostId: null }, Date.now()).map((p) => p.providerId)).toEqual(["codex", "claude-code"]);
@@ -236,6 +250,50 @@ describe("HeaderLimits", () => {
     const pill = await screen.findByTestId("header-limits");
     await waitFor(() => expect(pill.dataset.data).toBe("stale"));
     expect(pill.title).toContain(". Host unavailable, data from ");
+  });
+
+  it("in an Antigravity thread names the worst model window in every look (UF-45)", async () => {
+    headerRow();
+    const models = provider("acp-antigravity", [
+      win("Gemini Models: Five Hour Limit", 20, { model: "Gemini" }),
+      win("Claude and GPT models: Five Hour Limit", 80, { model: "Claude and GPT" }),
+    ]);
+    for (const headerShow of ["bars", "line", "icon"]) {
+      const b = backend({ snapshot: snapshot([models]), thread: threadState({ providerId: "acp-antigravity" }) });
+      const view = render(HeaderLimits, {}, b, { settings: { headerShow } });
+      const pill = await screen.findByTestId("header-limits");
+      await waitFor(() => expect(desktop(pill).textContent).toContain("Claude 5H80%"));
+      expect(pill.querySelectorAll("[data-testid=header-limits-desktop] [data-gauge]")).toHaveLength(1);
+      expect(pill.dataset.data).toBe("current");
+      view.unmount();
+    }
+  });
+
+  it("in the thread of the one provider that failed shows its last numbers as old, with the reason (UF-45)", async () => {
+    headerRow();
+    const failed = provider("codex", [runsOut("Current session", 40, 30)], { status: "error", message: "boom", measuredAt: Date.now() - 2 * HOUR_MS });
+    const s = snapshot([], { hosts: [host("server", [failed, provider("claude-code", [win("Current session", 10)])])] });
+    const thread = threadState({ providerId: "codex", hostId: "server" });
+    const bars = render(HeaderLimits, {}, backend({ snapshot: s, thread }));
+    const pill = await screen.findByTestId("header-limits");
+    await waitFor(() => expect(pill.title).toMatch(/^Codex · 5H: 40%.* · error: boom, data from /));
+    expect(pill.dataset.data).toBe("stale");
+    expect(pill.title).not.toContain("Host unavailable");
+    expect(desktop(pill).querySelector("[data-gauge]")?.getAttribute("data-tone")).toBe("muted");
+    bars.unmount();
+    render(HeaderLimits, {}, backend({ snapshot: s, thread }), { settings: { headerShow: "providers" } });
+    await waitFor(() => expect(screen.getByTestId("header-limits").title).toMatch(/^Codex · 5H: 40%.* · error: boom, data from .* · Claude Code · 5H: 10%[^·]*$/));
+    expect(screen.getByTestId("header-limits").querySelector("[data-provider=codex]")?.getAttribute("data-tone")).toBe("muted");
+  });
+
+  it("in a thread on an unavailable host marks its numbers old, though another host reads the provider (UF-45)", async () => {
+    headerRow();
+    const old = provider("codex", [win("Current session", 40)], { measuredAt: Date.now() - 2 * HOUR_MS });
+    const s = snapshot([], { hosts: [host("laptop", [old], { connected: false }), host("server", [provider("codex", [win("Current session", 5)])])] });
+    render(HeaderLimits, {}, backend({ snapshot: s, thread: threadState({ providerId: "codex", hostId: "laptop" }) }));
+    const pill = await screen.findByTestId("header-limits");
+    await waitFor(() => expect(pill.title).toMatch(/^Codex · 5H: 40%.*\. Host unavailable, data from /));
+    expect(pill.dataset.data).toBe("stale");
   });
 
   it("B5: on a phone shows a dot and the worst window's percent in its tone, whatever the desktop mode but icon", async () => {

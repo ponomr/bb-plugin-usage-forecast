@@ -87,7 +87,8 @@ right edge and the two rings in the sidebar footer.
   window in its first 5 % or without a forecast has no state and stays
   grey; only a used-up limit is red. A host that cannot be read now shows its
   last values in grey, and the ring's and the header's tooltips say when they
-  were measured. With no limits data at all the ring is a dashed circle and
+  were measured. So does the header for a single provider whose last read
+  failed, with the reason. With no limits data at all the ring is a dashed circle and
   the header shows «—».
 - **Context against a working limit.** The context bar, its percent and the
   auto-compact threshold are measured against a limit in tokens, not against
@@ -124,7 +125,8 @@ right edge and the two rings in the sidebar footer.
   belongs to bb's primary host.
 - **Limits in the page header.** At the top right of every page, next to bb's
   own header buttons, the open thread's provider shows its 5-hour and weekly
-  windows (on a page without a thread: the provider of the worst window) in a
+  windows (on a page without a thread: the provider of the worst window; for a
+  provider with model windows only, as Antigravity, the worst of them) in a
   small box, each percent and bar in its window's colour, with the time to its
   reset. The «Header» setting has four looks. «Bars, two rows», the default,
   puts one window under the other: label, bar, percent, reset. «Bars, one line»

@@ -8,7 +8,7 @@ import type { LimitWindow } from "../shared/contract";
 import { limitPercentText, windowLabel } from "./format";
 import { headerView } from "./header-model";
 import { STRINGS, type Strings } from "./i18n";
-import { indicatorTitle, indicatorView, providerStaleAt, staleNote, worstSource } from "./indicator";
+import { indicatorTitle, indicatorView, staleNote, worstSource } from "./indicator";
 import { ringWindow, windowView, type RingWindow } from "./model";
 import { createStore } from "./store";
 import { storedLanguage, useHiddenProviders, useNow, useProviderName, useRememberLanguage, useSnapshot, useStrings } from "./hooks";
@@ -65,7 +65,7 @@ export function IndicatorFeeder() {
       outer = ringWindow(s, view.session, now);
       inner = ringWindow(s, view.weekly, now);
       const id = view.provider.providerId;
-      title = ringsTitle(s, worstSource(s, view.worst), nameOf(id), [view.session, view.weekly], now, providerStaleAt(snapshot, id, now));
+      title = ringsTitle(s, worstSource(s, view.worst), nameOf(id), [view.session, view.weekly], now, view.staleAt);
     }
   }
   useEffect(() => setIndicatorState({ title, outer, inner }));
