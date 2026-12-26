@@ -9,6 +9,7 @@
 
 import { defineRpcContract } from "@get-bb/plugin-sdk";
 import { z } from "zod";
+import { claudePlanMethods } from "./claude-plan";
 
 const creditSchema = z.object({
   /** The credit's title from Codex, e.g. "Full reset (Weekly + 5 hr)". */
@@ -42,7 +43,8 @@ export const resetConsumeOutputSchema = z.union([z.object({ status: z.literal("o
 export type ResetConsumeAnswer = z.infer<typeof resetConsumeOutputSchema>;
 
 /** The host entry's contract (`host.ts`); the server calls it per host through `bb.hosts.experimental_client`. */
-export const codexHostContract = defineRpcContract({
+export const hostContract = defineRpcContract({
+  ...claudePlanMethods,
   codexResetCredits: {
     experimental_description: "Read this host's Codex rate-limit reset credits through `codex app-server`.",
     // A read: safe to send twice when the first answer is late.

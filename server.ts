@@ -25,7 +25,8 @@ import {
 } from "./src/shared/contract";
 import { AutoCompactor } from "./src/server/auto-compact";
 import { CodexResets, codexHosts, HOST_CALL_TIMEOUT_MS } from "./src/server/codex-resets";
-import { codexHostContract } from "./src/shared/codex-resets";
+import { hostContract } from "./src/shared/codex-resets";
+import { ClaudePlans, PLAN_TIMEOUT_MS } from "./src/server/claude-plan";
 import { createCli } from "./src/server/cli";
 import { LimitNotifier } from "./src/server/limit-notifier";
 import { AUTO_POLL_MINUTES, IDLE_POLL_MINUTES, Poller, pollMinutes, TICK_CRON } from "./src/server/poller";
@@ -195,12 +196,12 @@ export default async function plugin(bb: BbPluginApi) {
     log: bb.log,
   });
 
-  // Codex reset credits come from the host entry (`host.ts`) on each host.
-  const codexHost = bb.hosts.experimental_client({ contract: codexHostContract });
+  // Codex reset credits and the Claude plan's multiplier come from the host entry (`host.ts`) on each host.
+  const hostEntry = bb.hosts.experimental_client({ contract: hostContract });
   const resets = new CodexResets({
     host: {
-      credits: (hostId) => codexHost.call("codexResetCredits", {}, { hostId, timeoutMs: HOST_CALL_TIMEOUT_MS }),
-      consume: (hostId, idempotencyKey) => codexHost.call("codexResetConsume", { idempotencyKey }, { hostId, timeoutMs: HOST_CALL_TIMEOUT_MS }),
+      credits: (hostId) => hostEntry.call("codexResetCredits", {}, { hostId, timeoutMs: HOST_CALL_TIMEOUT_MS }),
+      consume: (hostId, idempotencyKey) => hostEntry.call("codexResetConsume", { idempotencyKey }, { hostId, timeoutMs: HOST_CALL_TIMEOUT_MS }),
     },
     invalidate: invalidateLimits,
     log: bb.log,
@@ -216,8 +217,12 @@ export default async function plugin(bb: BbPluginApi) {
     primaryHostId: async () => (await bb.sdk.system.config()).primaryHostId,
     log: bb.log,
   });
+  const claudePlans = new ClaudePlans({
+    read: (hostId) => hostEntry.call("claudePlan", {}, { hostId, timeoutMs: PLAN_TIMEOUT_MS }),
+    log: bb.log,
+  });
   const poller = new Poller({
-    usageLimits: async (args) => extraSources.merge(await bb.sdk.system.usageLimits(args), args.hostId),
+    usageLimits: async (args) => extraSources.merge(await claudePlans.complete(bb.sdk.system.usageLimits(args), args.hostId), args.hostId),
     hosts: () => bb.sdk.hosts.list(),
     primaryHostId: async () => (await bb.sdk.system.config()).primaryHostId,
     storage,

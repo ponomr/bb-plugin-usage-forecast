@@ -12,8 +12,9 @@ auto-compact without open clients.
 
 - `server.ts` — wires storage, schedule, events, RPC contract and CLI.
 - `host.ts` — the host entry (`bb.host` in `package.json`): runs in every
-  host daemon and answers the server's calls for Codex reset credits;
-  `src/host/codex-app-server.ts` talks to a short-lived `codex app-server`.
+  host daemon and answers the server's calls for Codex reset credits and the Claude plan;
+  `src/host/codex-app-server.ts` talks to a short-lived `codex app-server`,
+  `src/host/claude-plan.ts` runs `claude auth status` for the plan's multiplier.
 - `src/shared/` — RPC contract, window table, thresholds, the forecast
   (`forecast.ts`, adapted from `claude-code-usage-quota-mod`, see `NOTICE`)
   and the window's pace state with its hold (`pace.ts`), the settings
@@ -46,7 +47,8 @@ auto-compact without open clients.
   redeem (`codex-resets.ts`), the Account Pooler reader (`pool.ts`: each
   pool account stored like a host under `pool~<hash>`), other plugins'
   `provider-usage.v1` limits merged into each host's poll answer
-  (`extra-sources.ts`), LiteLLM's price
+  (`extra-sources.ts`), the Claude plan's multiplier put into it
+  (`claude-plan.ts`), LiteLLM's price
   table, downloaded at most daily and kept only for the models seen
   (`prices.ts`), the one-time move of the settings of before 0.4.88 to the
   merged ones (`settings-move.ts`), CLI.
@@ -97,7 +99,12 @@ an account). Detail: Layout above and `docs/`.
    `provider-usage.v1` limits (Kimi, Gemini…) are read over that RPC
    (`extra-sources.ts`); those plugins collect them. The Account Pooler's
    `status.get` is read too, for its choice of accounts and its last
-   readings (see Host facts).
+   readings (see Host facts). The fifth (the owner's decision, 2026-12-26):
+   the host entry runs `claude auth status` at most once an hour for the
+   multiplier of the Claude plan (Max 5× or 20×), which bb does not report;
+   only the plan's name and the number leave the host, and never without a
+   check that this Claude Code has the command (an old one would take the
+   words for a prompt).
 2. **No account identifiers in logs or storage.** `usageLimits` returns
    `accountEmail` and an undocumented `accountKey`; drop both before logging
    or storing anything. The same holds for the Account Pooler's

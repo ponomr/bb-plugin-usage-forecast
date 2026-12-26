@@ -258,6 +258,16 @@ describe("subscriptionPrices", () => {
     expect(subscriptionPrices({ codex: 25 }, shared)).toEqual({ prices: { codex: 25, "claude-code": 100 }, plans: { "claude-code": "Max" } });
   });
 
+  it("prices Claude Max by its multiplier, from whichever host of the account tells it (UF-44)", () => {
+    const max = (hostId: string, planMultiplier: number | null, sharedWith: string[]) =>
+      host(hostId, [provider("claude-code", [], { planLabel: "Max", planMultiplier, sharedWith })]);
+    expect(subscriptionPrices({}, snapshot([], { hosts: [max("server", null, ["mac"]), max("mac", 20, ["server"])] }))).toEqual({
+      prices: { "claude-code": 200 },
+      plans: { "claude-code": "Max 20×" },
+    });
+    expect(subscriptionPrices({}, snapshot([], { hosts: [max("server", 5, [])] })).prices).toEqual({ "claude-code": 100 });
+  });
+
   it("leaves out a host where the provider is not installed or signed out (UF-44)", () => {
     const plus = host("server", [provider("codex", [], { planLabel: "Plus" })]);
     for (const status of ["not_installed", "unauthenticated"] as const) {
