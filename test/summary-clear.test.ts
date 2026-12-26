@@ -4,8 +4,7 @@ import { readThreadState, type PluginSettings } from "../src/server/threads";
 import { en, ru } from "../src/app/i18n";
 import { compactEntryText } from "../src/app/format";
 import { readSummary, SUMMARY_CUT_NOTE, SUMMARY_MARKER, SUMMARY_MAX_CHARS } from "../src/shared/summary";
-import { Clock, FakeThreads, makeStorage, NOW } from "./helpers";
-import { settingsOf } from "./helpers";
+import { Clock, FakeThreads, makeStorage, NOW, settingsOf } from "./helpers";
 
 const T = "thr_acp";
 const KAYA = "acp-kaya";

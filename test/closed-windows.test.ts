@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Poller } from "../src/server/poller";
 import { HOUR_MS, windowKey } from "../src/shared/windows";
-import { claudeLimits, Clock, makeStorage, NOW } from "./helpers";
-
-const MINUTE = 60_000;
+import { claudeLimits, Clock, makeStorage, MIN, NOW } from "./helpers";
 
 describe("account switch on a host", () => {
   it("stores no closed window when another account's window replaces the open one and back", async () => {
@@ -13,10 +11,10 @@ describe("account switch on a host", () => {
     let answer = claudeLimits(70, 10, NOW + 4 * HOUR_MS);
     const poller = new Poller({ usageLimits: async () => answer, storage, intervalMinutes: async () => 2, invalidate: () => {}, now: clock.now });
     await poller.poll();
-    clock.advance(10 * MINUTE);
+    clock.advance(10 * MIN);
     answer = claudeLimits(20, 10, NOW + HOUR_MS);
     await poller.poll();
-    clock.advance(10 * MINUTE);
+    clock.advance(10 * MIN);
     answer = claudeLimits(72, 10, NOW + 4 * HOUR_MS);
     await poller.poll();
     expect(await storage.closedWindows(windowKey("claude-code", "Current session"))).toEqual([]);

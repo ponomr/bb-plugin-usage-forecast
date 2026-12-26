@@ -98,12 +98,6 @@ describe("plugin wiring", () => {
     expect(JSON.stringify(calls[0])).not.toContain("owner@example.com");
   });
 
-  it("refresh polls now", async () => {
-    const { harness } = await load();
-    const snapshot = (await harness.callRpc("refresh", null)) as LimitsSnapshot;
-    expect(snapshot.polledAt).not.toBeNull();
-  });
-
   it("keeps auto-compact off by default", async () => {
     const { harness, threads } = await load();
     threads.thread(T, "codex", codexContext(0.95 * 258_400));

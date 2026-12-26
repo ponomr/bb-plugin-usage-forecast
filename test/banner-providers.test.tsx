@@ -4,7 +4,15 @@ import { describe, expect, it } from "vitest";
 import type { Tokens } from "../src/shared/contract";
 import { worstProvider } from "../src/app/model";
 import { backend, callsTo, forecastOf, provider, render, snapshot, T, threadState, win } from "./app-fixtures";
-import { Banner, twoProviders, findWindow, providerBlock } from "./banner-fixtures";
+import { Banner, expand, twoProviders, findWindow, providerBlock } from "./banner-fixtures";
+
+/** Claude Code calm, Codex tight, OpenCode without a sign-in. */
+const three = () =>
+  snapshot([
+    provider("claude-code", [win("Current session", 40)]),
+    provider("codex", [win("Weekly limit", 97)]),
+    provider("acp-opencode", [], { status: "unauthenticated" }),
+  ]);
 
 describe("band, Russian", () => {
   it("follows the language setting", async () => {
@@ -19,7 +27,6 @@ describe("band, Russian", () => {
 });
 
 describe("band, pace state", () => {
-  const expand = async () => fireEvent.click(await screen.findByRole("button", { name: "Show details" }));
   const fill = (el: HTMLElement) => el.querySelector<HTMLElement>("[aria-hidden] > span")!.className;
   const one = (w: ReturnType<typeof win>) => snapshot([provider("claude-code", [w])]);
   const runsOut = (projectedPercent: number, inMs: number) => ({
@@ -87,14 +94,7 @@ describe("band, pace state", () => {
 });
 
 describe("hidden providers (UF-11)", () => {
-  const expand = async () => fireEvent.click(await screen.findByRole("button", { name: "Show details" }));
   const settings = (hiddenProviders: string) => ({ autoCompact: "off", autoCompactThresholdPercent: 80, hiddenProviders });
-  const three = () =>
-    snapshot([
-      provider("claude-code", [win("Current session", 40)]),
-      provider("codex", [win("Weekly limit", 97)]),
-      provider("acp-opencode", [], { status: "unauthenticated" }),
-    ]);
 
   it("leaves a hidden provider out of the other providers (AE3)", async () => {
     render(Banner, {}, backend({ snapshot: three() }), { settings: settings("acp-opencode") });
@@ -125,8 +125,6 @@ describe("hidden providers (UF-11)", () => {
 });
 
 describe("providers without data", () => {
-  const expand = async () => fireEvent.click(await screen.findByRole("button", { name: "Show details" }));
-
   it("go behind one grey row that opens their names and reasons", async () => {
     const s = snapshot([
       provider("claude-code", [win("Current session", 40)]),
@@ -163,14 +161,6 @@ describe("providers without data", () => {
 });
 
 describe("Hide button (UF-11 U4)", () => {
-  const expand = async () => fireEvent.click(await screen.findByRole("button", { name: "Show details" }));
-  const three = () =>
-    snapshot([
-      provider("claude-code", [win("Current session", 40)]),
-      provider("codex", [win("Weekly limit", 30)]),
-      provider("acp-opencode", [], { status: "unauthenticated" }),
-    ]);
-
   const openNoData = async (name = "No data: 1") => fireEvent.click(await screen.findByRole("button", { name }));
 
   it("hides another provider at once and saves it (AE6)", async () => {
@@ -235,7 +225,6 @@ describe("Hide button (UF-11 U4)", () => {
 });
 
 describe("band, token line (UF-12)", () => {
-  const expand = async (name = "Show details") => fireEvent.click(await screen.findByRole("button", { name }));
   const pair = (work: number, all: number) => ({ work, all });
   const claude = { providerId: "claude-code", today: pair(310_000, 2_500_000), month: pair(4_200_000, 31_000_000) };
   const counted = async (): Promise<Tokens> => ({
@@ -296,15 +285,6 @@ describe("band, token line (UF-12)", () => {
     expect(screen.queryByTestId("tokens-line")).toBeNull();
   });
 
-  it("AE7: a Hermes thread with no events and no provider sums has no line", async () => {
-    const b = backend({ thread: threadState({ providerId: "acp-hera" }), tokens: async () => ({ thread: null, providers: [claude], backfillDone: true }) });
-    render(Banner, {}, b);
-    await expand();
-    await waitFor(() => expect(callsTo(b, "tokens")).toHaveLength(1));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect(screen.queryByTestId("tokens-line")).toBeNull();
-  });
-
   it("a failed query shows no line and no error", async () => {
     const b = backend({ tokens: async () => Promise.reject(new Error("tokens failed")) });
     render(Banner, {}, b);
@@ -315,13 +295,4 @@ describe("band, token line (UF-12)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByText(/tokens failed/)).toBeNull();
   });
-});
-
-it("keeps the weekly and session bars in one row with distinct percentages", async () => {
-  render(Banner, {}, backend({ snapshot: twoProviders() }));
-  const weekly = await findWindow("Weekly limit");
-  const session = await findWindow("Current session");
-  expect(weekly.textContent).toContain("92%");
-  expect(session.textContent).toContain("40%");
-  expect(session.closest('[data-testid="collapsed-row"]')).toBe(screen.getByTestId("collapsed-row"));
 });

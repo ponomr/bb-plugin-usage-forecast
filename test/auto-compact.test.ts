@@ -263,6 +263,7 @@ describe("after-fill timing", () => {
     await vi.advanceTimersByTimeAsync(AFTER_WAIT_MS);
     await t.compactor.settled();
     expect(t.threads.contextCalls.length).toBe(before);
+    t.clock.advance(COOLDOWN_MS);
     await t.compactor.onIdle(T);
     expect(t.threads.compactCalls).toHaveLength(1);
   });

@@ -106,7 +106,7 @@ export class FakeThreads implements ThreadsSdk {
       providerId: this.providers.get(threadId) ?? null,
       status: this.status.get(threadId) ?? "idle",
       environmentId: this.environments.get(threadId) ?? null,
-      createdAt: this.createdAt.get(threadId) ?? NOW - 24 * HOUR_MS,
+      createdAt: NOW - 24 * HOUR_MS,
       ...this.extras.get(threadId),
     };
   }
@@ -184,8 +184,6 @@ export class FakeThreads implements ThreadsSdk {
     return { id: environmentId, hostId };
   }
 
-  /** Thread creation times for `get` and `list`. */
-  createdAt = new Map<string, number>();
   /** Thread ids `list` returns, in order; every known thread by default. */
   listed: string[] | null = null;
   /** A thread's project in `list`; none when unset. */
@@ -223,7 +221,7 @@ export class FakeThreads implements ThreadsSdk {
     return ids.slice(offset, offset + limit).map((id) => ({
       id,
       providerId: this.providers.get(id) ?? null,
-      createdAt: this.createdAt.get(id) ?? NOW - 24 * HOUR_MS,
+      createdAt: NOW - 24 * HOUR_MS,
       projectId: this.projectOf.get(id),
     }));
   }

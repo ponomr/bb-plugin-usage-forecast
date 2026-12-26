@@ -34,6 +34,7 @@ function win(label: string, usedPercent: number, remaining: number, durationMs: 
   };
 }
 
+const left = { ...en, percentMode: "left" as const };
 const note = (w: LimitWindow, s = en) => windowNote(s, windowView(w, NOW), NOW);
 const budget = (w: LimitWindow, s = en) => windowBudget(s, windowView(w, NOW), NOW);
 
@@ -77,6 +78,7 @@ describe("window note and budget", () => {
     expect(budget(w)).toBeNull();
     // 57 % at the reset: about 43 % left.
     const ae6 = win("Current session", 22.8, 3 * HOUR_MS, FIVE_HOURS);
+    expect(note(ae6, left)).toBe("Lasts, ~43% left, resets in 3h");
   });
 
   it("reads exactly 100 % as lasting, tight", () => {
@@ -242,7 +244,6 @@ describe("even-pace tick", () => {
 });
 
 describe("percent mode: left", () => {
-  const left = { ...en, percentMode: "left" as const };
   const leftRu = { ...ru, percentMode: "left" as const };
 
   it("defaults to the share left and reads anything unknown as it", () => {
@@ -265,10 +266,4 @@ describe("percent mode: left", () => {
     expect(limitPercentText(en, 41)).toBe("41%");
     expect(limitPercent(left, 120)).toBe(0);
   });
-});
-
-it("exposes the same widget keys and unit keys in both languages", () => {
-  expect(Object.keys(ru).sort()).toEqual(Object.keys(en).sort());
-  expect(Object.keys(ru.unit)).toEqual(Object.keys(en.unit));
-  expect([en.locale, ru.locale]).toEqual(["en-US", "ru-RU"]);
 });

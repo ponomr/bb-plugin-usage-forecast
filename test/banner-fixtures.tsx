@@ -1,7 +1,7 @@
 // Exercise the registered composer slot in each suite.
 
 import { loadPluginApp } from "@get-bb/plugin-sdk/testing/app";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, expect } from "vitest";
 import { HOUR_MS } from "../src/shared/windows";
 import { clearHiddenOverrides } from "../src/app/hooks";
@@ -41,6 +41,8 @@ export async function findWindow(label: string, root: () => HTMLElement | null =
   });
   return found!;
 }
+
+export const expand = async (name = "Show details") => fireEvent.click(await screen.findByRole("button", { name }));
 
 /** Opens the details before the band renders, as a device that kept them open. */
 export const opened = () => localStorage.setItem("usage-forecast:banner-expanded", "1");

@@ -29,7 +29,7 @@ const TIGHT_PERCENT = 85;
 /** A run-out within this share of the window's duration from now is critical. */
 const CRITICAL_WINDOW_FRACTION = 0.1;
 /** How long every reading must be calmer before the state calms down. */
-export const CALM_HOLD_MS = 10 * 60_000;
+const CALM_HOLD_MS = 10 * 60_000;
 
 const RANK: Record<PaceState, number> = { calm: 0, tight: 1, short: 2, critical: 3, hit: 4 };
 

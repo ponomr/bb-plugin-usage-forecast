@@ -4,6 +4,7 @@
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import type { ComponentType } from "react";
 import {
+  normalizeOverride,
   usageForecastContract,
   type CodexResetResult,
   type CompactLogEntry,
@@ -23,7 +24,6 @@ import {
   type TokenThreads,
 } from "../src/shared/contract";
 import { HOUR_MS } from "../src/shared/windows";
-import { normalizeOverride } from "../src/shared/contract";
 
 export const T = "thr_a";
 
@@ -180,7 +180,6 @@ export function render<P extends object>(
   props: P,
   b: Backend,
   options: {
-    threadContextKind?: "banner" | "card";
     /** The thread open in the app, `T` by default; null for a page without one. */
     threadId?: string | null;
     settings?: Record<string, string | number | boolean>;
@@ -197,7 +196,7 @@ export function render<P extends object>(
     experimental_rpcContract: usageForecastContract,
     pluginId: "usage-forecast",
     composer: { scope: { kind: "thread", threadId: T } },
-    threadContextKind: options.threadContextKind ?? "card",
+    threadContextKind: "card",
     context: { threadId: options.threadId === undefined ? T : options.threadId },
     ...(options.providers === undefined ? {} : { providers: options.providers }),
     // The tests below were written for the share used; the share left (the default) has its own tests.

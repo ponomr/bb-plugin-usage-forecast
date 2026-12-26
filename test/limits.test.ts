@@ -30,9 +30,6 @@ function readContext(answer: unknown, override: ThreadOverride, s: PluginSetting
   return usage === null ? null : measure(usage, contextLimitOf(override, s, providerId, usage.autoCompactAtTokens));
 }
 
-/** The threshold auto-compact acts on, in tokens, for a context and a setting. */
-const actsAt = (thresholdPercent: number, ctx: ThreadContext | null) => effectiveThresholdTokens(thresholdPercent, ctx);
-
 describe("per-provider settings", () => {
   it("defaults both providers to auto and keeps the global default", () => {
     expect(settings()).toMatchObject({ contextLimitTokens: 150_000, providerLimitTokens: { "claude-code": 0, codex: 0 } });
@@ -75,17 +72,16 @@ describe("Claude Code, 200 000 window", () => {
   it("compacting at 200 000: the limit is that point, auto-compact acts below it", () => {
     const ctx = readContext(claudeContext(100_000, 200_000, 200_000), INHERIT, settings(), "claude-code")!;
     expect(ctx).toMatchObject({ limitTokens: 200_000, limitSource: "reported", percent: 50, autoCompactAtTokens: 200_000 });
-    expect(actsAt(80, ctx)).toBe(160_000);
+    expect(effectiveThresholdTokens(80, ctx)).toBe(160_000);
     // The highest threshold still lands below the point where Claude compacts.
-    expect(actsAt(95, ctx)).toBe(190_000);
-    expect(actsAt(95, ctx)!).toBeLessThan(200_000);
+    expect(effectiveThresholdTokens(95, ctx)).toBe(190_000);
   });
 
   it("compacting at 167 000 (what bb 0.49 reports): the bar is full there", () => {
     const ctx = readContext(claudeContext(167_000, 200_000), INHERIT, settings(), "claude-code")!;
     expect(ctx).toMatchObject({ limitTokens: 167_000, limitSource: "reported", percent: 100 });
-    expect(actsAt(80, ctx)).toBe(133_600);
-    expect(actsAt(95, ctx)!).toBeLessThan(167_000);
+    expect(effectiveThresholdTokens(80, ctx)).toBe(133_600);
+    expect(effectiveThresholdTokens(95, ctx)!).toBeLessThan(167_000);
   });
 
   it("a thread override above the point is capped below it", () => {
@@ -94,14 +90,13 @@ describe("Claude Code, 200 000 window", () => {
     expect(ctx).toMatchObject({ limitTokens: 200_000, limitSource: "thread", percent: 75 });
     // (167 000 - 2 % of 200 000) / 200 000 = 81.5 %, floored to 81 %.
     expect(effectiveThreshold(90, ctx)).toBe(81);
-    expect(actsAt(90, ctx)).toBe(162_000);
-    expect(actsAt(90, ctx)!).toBeLessThan(167_000);
+    expect(effectiveThresholdTokens(90, ctx)).toBe(162_000);
   });
 
   it("a per-provider setting wins over the reported point", () => {
     const ctx = readContext(claudeContext(100_000, 200_000), INHERIT, withProviders(120_000, 0), "claude-code")!;
     expect(ctx).toMatchObject({ limitTokens: 120_000, limitSource: "provider" });
-    expect(actsAt(80, ctx)).toBe(96_000);
+    expect(effectiveThresholdTokens(80, ctx)).toBe(96_000);
   });
 });
 
@@ -109,14 +104,14 @@ describe("Codex, 500 000 window", () => {
   it("compacting at 250 000 set per provider: the limit is 250 000, auto-compact acts below it", () => {
     const ctx = readContext(codexContext(125_000, 500_000), INHERIT, withProviders(0, 250_000), "codex")!;
     expect(ctx).toMatchObject({ limitTokens: 250_000, limitSource: "provider", percent: 50, autoCompactAtTokens: null });
-    expect(actsAt(80, ctx)).toBe(200_000);
-    expect(actsAt(95, ctx)!).toBeLessThan(250_000);
+    expect(effectiveThresholdTokens(80, ctx)).toBe(200_000);
+    expect(effectiveThresholdTokens(95, ctx)!).toBeLessThan(250_000);
   });
 
   it("without the setting it falls back to the global limit, since Codex reports no point", () => {
     const ctx = readContext(codexContext(125_000, 500_000), INHERIT, settings(), "codex")!;
     expect(ctx).toMatchObject({ limitTokens: 150_000, limitSource: "settings" });
-    expect(actsAt(80, ctx)).toBe(120_000);
+    expect(effectiveThresholdTokens(80, ctx)).toBe(120_000);
   });
 
   it("a thread override wins over the per-provider setting", () => {

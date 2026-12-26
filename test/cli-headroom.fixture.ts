@@ -1,4 +1,4 @@
-// Snapshots shared by the CLI headroom tests.
+// Snapshots shared by the CLI headroom tests; `current` and `HIT` also by the headroom and pace tests.
 import type { HostLimits, LimitsSnapshot, LimitWindow, ProviderLimits } from "../src/shared/contract";
 import type { WindowForecast } from "../src/shared/forecast";
 import { DAY_MS, HOUR_MS, MIN_MS } from "../src/shared/windows";

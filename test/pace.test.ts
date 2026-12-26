@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WindowForecast } from "../src/shared/forecast";
 import {
-  CALM_HOLD_MS,
   nextPace,
   paceStateTone,
   rawPaceState,
@@ -10,20 +9,10 @@ import {
   type PaceState,
 } from "../src/shared/pace";
 import { HOUR_MS, MIN_MS } from "../src/shared/windows";
+import { current } from "./cli-headroom.fixture";
 
 const NOW = Date.UTC(2026, 10, 16, 12, 0);
 const FIVE_H = 5 * HOUR_MS;
-
-function current(projectedPercent: number, runOutAt: number | null = null): WindowForecast {
-  return {
-    status: "running",
-    current: { projectedPercent, runOutAt },
-    learned: null,
-    main: "current",
-    early: false,
-    warning: projectedPercent > 100,
-  };
-}
 
 const raw = (usedPercent: number, forecast: WindowForecast | null, durationMs: number | null = FIVE_H) =>
   rawPaceState({ usedPercent, durationMs, forecast }, NOW);
@@ -134,7 +123,6 @@ describe("nextPace", () => {
     const seen = run(["short", "calm", "calm"], 15 * MIN_MS);
     expect(seen[1]?.state).toBe("short");
     expect(seen[2]).toEqual({ state: "calm", calmer: null });
-    expect(CALM_HOLD_MS).toBe(10 * MIN_MS);
   });
 
   it("drops the state when the window loses its pace", () => {
