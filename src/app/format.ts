@@ -17,6 +17,9 @@ export function providerName(s: Strings, providerId: string | null): string {
   return Object.hasOwn(PROVIDER_NAMES, providerId) ? PROVIDER_NAMES[providerId]! : providerId;
 }
 
+/** A provider's name by its id; the app's own (`useProviderName`) knows bb's names too. */
+export type NameOf = (providerId: string) => string;
+
 /** Why a provider has no fresh data, or null for `ok`. */
 export function statusText(s: Strings, status: ProviderStatus, message: string | null = null): string | null {
   if (status === "ok") return null;
@@ -125,14 +128,14 @@ export function formatCost(s: Strings, cost: { usedUsdCents: number; limitUsdCen
   return s.cost(`$${(cost.usedUsdCents / 100).toFixed(2)}`, `$${(cost.limitUsdCents / 100).toFixed(2)}`);
 }
 
-export function compactEntryText(s: Strings, entry: CompactLogEntry): string {
+export function compactEntryText(s: Strings, entry: CompactLogEntry, nameOf: NameOf = (id) => providerName(s, id)): string {
   const fill =
     entry.beforePercent === null
       ? ""
       : entry.afterPercent === null
         ? ` ${formatPercent(entry.beforePercent)}`
         : ` ${formatPercent(entry.beforePercent)} → ${formatPercent(entry.afterPercent)}`;
-  return `${entry.threadId} (${providerName(s, entry.providerId)}), ${s.trigger[entry.trigger]}:${fill}, ${s.result[entry.result]}${
+  return `${entry.threadId} (${entry.providerId === null ? s.provider : nameOf(entry.providerId)}), ${s.trigger[entry.trigger]}:${fill}, ${s.result[entry.result]}${
     entry.method === "summary" ? s.viaSummary : ""
   }`;
 }

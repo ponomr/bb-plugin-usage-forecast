@@ -134,7 +134,8 @@ export class CodexResets {
       answer = { status: "error", message: cleanMessage(error) };
     }
     this.deps.log?.info(`codex reset on host ${hostId}: ${answer.status === "ok" ? answer.outcome : answer.status}`);
-    // Whatever the answer, the count may have changed.
+    // Whatever the answer, the count may have changed: a read that began before it does not count.
+    await this.reading.get(hostId);
     await this.read(hostId);
     if (answer.status !== "ok") return answer;
     return { status: "ok", outcome: answer.outcome, available: this.summary(hostId)?.available ?? null };

@@ -409,8 +409,8 @@ const tokenDaysSchema = z.object({
 });
 export type TokenDays = z.infer<typeof tokenDaysSchema>;
 
-/** At most this many providers in `windows`. */
-export const TOKEN_WINDOWS_MAX = 8;
+/** At most this many providers in `windows`: a bound on one request, far above the providers of an install. */
+export const TOKEN_WINDOWS_MAX = 64;
 
 /**
  * Per provider id, the start of its current limit window (epoch ms). With it,
@@ -474,8 +474,8 @@ const tokenProjectsSchema = z.object({
 
 export type TokenProjects = z.infer<typeof tokenProjectsSchema>;
 
-/** At most this many marks: one per provider's weekly window is plenty. */
-export const TOKEN_MARKS_MAX = 8;
+/** At most this many marks: the app sends one per provider's weekly window. */
+export const TOKEN_MARKS_MAX = 64;
 
 const tokenMarksInputSchema = z.object({ marks: z.array(periodStartSchema).min(1).max(TOKEN_MARKS_MAX) }).strict();
 

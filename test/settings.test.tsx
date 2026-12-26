@@ -53,8 +53,9 @@ describe("settings section", () => {
   });
 
   it("names a provider as bb does (UF-44)", async () => {
-    render(Section, {}, backend({ snapshot: snapshot([provider("acp-grok", [])]) }), { providers: GROK });
+    render(Section, {}, backend({ snapshot: snapshot([provider("acp-grok", [])], { recentCompactions: [entry(1, { providerId: "acp-grok" })] }) }), { providers: GROK });
     await waitFor(() => expect(screen.getByTestId("usage-settings").textContent).toContain("Grok Build: ok"));
+    expect(screen.getByTestId("usage-settings").textContent).toContain("(Grok Build), auto");
   });
 
   it("shows auto compact off by default", async () => {

@@ -76,6 +76,7 @@ export const en = {
   noProviders: "No providers with limits",
   provider: "Provider",
   status: { not_installed: "not installed", unauthenticated: "no usage access", expired: "sign-in expired", error: "error", } satisfies Record<Exclude<ProviderStatus, "ok">, string>,
+  statusOk: "ok",
   statusError: (m: string) => `error: ${m}`,
   // Band states
   loading: "Loading limits",
@@ -423,6 +424,7 @@ export const ru: Strings = {
   noProviders: "Нет провайдеров с лимитами",
   provider: "Провайдер",
   status: { not_installed: "не установлен", unauthenticated: "нет доступа к лимитам", expired: "вход истёк", error: "ошибка", },
+  statusOk: "в порядке",
   statusError: (m) => `ошибка: ${m}`,
   loading: "Загрузка лимитов",
   unavailable: (m) => `Лимиты недоступны: ${m}`,

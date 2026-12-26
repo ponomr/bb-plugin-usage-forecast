@@ -425,18 +425,27 @@ export class Storage {
     return (await this.kv.get<CompactLogEntry[]>(keys.log)) ?? [];
   }
 
-  async prependLog(entry: CompactLogEntry): Promise<void> {
-    const all = [entry, ...(await this.log())];
-    await this.kv.set(keys.log, all.slice(0, MAX_LOG_ENTRIES));
+  /** The last write of the log: two threads may compact at once, and each write rewrites the whole list. */
+  private logWrite: Promise<void> = Promise.resolve();
+
+  private changeLog(change: (all: CompactLogEntry[]) => CompactLogEntry[]): Promise<void> {
+    const write = this.logWrite.then(async () => {
+      await this.kv.set(keys.log, change(await this.log()));
+    });
+    this.logWrite = write.catch(() => {});
+    return write;
+  }
+
+  prependLog(entry: CompactLogEntry): Promise<void> {
+    return this.changeLog((all) => [entry, ...all].slice(0, MAX_LOG_ENTRIES));
   }
 
   /** Replaces the newest entry of a thread written at `at`; used to add the after-fill. */
-  async updateLog(threadId: string, at: number, patch: Partial<CompactLogEntry>): Promise<void> {
-    const all = await this.log();
-    const index = all.findIndex((e) => e.threadId === threadId && e.at === at);
-    if (index === -1) return;
-    all[index] = { ...all[index]!, ...patch };
-    await this.kv.set(keys.log, all);
+  updateLog(threadId: string, at: number, patch: Partial<CompactLogEntry>): Promise<void> {
+    return this.changeLog((all) => {
+      const index = all.findIndex((e) => e.threadId === threadId && e.at === at);
+      return all.map((e, i) => (i === index ? { ...e, ...patch } : e));
+    });
   }
 
   async cooldownUntil(threadId: string): Promise<number | null> {

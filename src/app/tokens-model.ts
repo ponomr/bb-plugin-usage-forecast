@@ -247,29 +247,29 @@ export interface SubscriptionPrices {
 /**
  * The setting's prices, then, for a provider it does not name, the public
  * price of its plan (`plan-prices.ts`) summed over its accounts (hosts that
- * share an account count once). A provider with an account whose plan has no
- * known price gets none.
+ * share an account count once). A host where the provider is not installed or
+ * signed out counts only while no host is signed in: the poller unlinks it
+ * from the account it had. A provider with an account whose plan has no known
+ * price gets none.
  */
 export function subscriptionPrices(setting: Readonly<Record<string, number>>, snapshot: LimitsSnapshot | undefined): SubscriptionPrices {
   const prices: Record<string, number> = { ...setting };
   const plans: Record<string, string> = {};
   const hosts = snapshot?.hosts ?? [];
-  const found = new Map<string, { sum: number; names: string[] } | null>();
+  const accounts = new Map<string, ProviderLimits[][]>();
   for (const { providerId, members } of accountGroups(hosts)) {
-    if (subscriptionPrice(setting, providerId) !== null || found.get(providerId) === null) continue;
-    const p = members.map((i) => hosts[i]!.providers.find((x) => x.providerId === providerId)).find((x) => x?.planLabel);
-    const price = planPrice(providerId, p?.planLabel);
-    if (price === null) {
-      found.set(providerId, null);
-      continue;
-    }
-    const held = found.get(providerId) ?? { sum: 0, names: [] };
-    found.set(providerId, { sum: held.sum + price, names: [...held.names, p!.planLabel!] });
+    if (subscriptionPrice(setting, providerId) !== null) continue;
+    const answers = members.map((i) => hosts[i]!.providers.find((p) => p.providerId === providerId)!);
+    accounts.set(providerId, [...(accounts.get(providerId) ?? []), answers]);
   }
-  for (const [providerId, v] of found) {
-    if (v === null) continue;
-    prices[providerId.toLowerCase()] = v.sum;
-    plans[providerId.toLowerCase()] = [...new Set(v.names)].join(" + ");
+  for (const [providerId, all] of accounts) {
+    const planOf = (answers: ProviderLimits[]) => answers.find((p) => p.planLabel)?.planLabel ?? null;
+    const signedIn = all.filter((answers) => answers.some((p) => p.status === "ok" || p.status === "error"));
+    const names = signedIn.length > 0 ? signedIn.map(planOf) : all.map(planOf).filter((n) => n !== null).slice(0, 1);
+    const known = names.map((n) => planPrice(providerId, n));
+    if (known.length === 0 || known.includes(null)) continue;
+    prices[providerId.toLowerCase()] = known.reduce<number>((sum, price) => sum + price!, 0);
+    plans[providerId.toLowerCase()] = [...new Set(names)].join(" + ");
   }
   return { prices, plans };
 }
