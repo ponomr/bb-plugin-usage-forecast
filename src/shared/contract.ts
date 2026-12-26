@@ -5,7 +5,7 @@
 import { defineRpcContract } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { PACE_STATES } from "./pace";
-import { resetCreditsSummarySchema } from "./codex-resets";
+import { failureSchema, resetCreditsSummarySchema } from "./codex-resets";
 import { CARD_STYLE, LANG } from "./setting-enums";
 
 export const LIMITS_TAG = "limits";
@@ -506,9 +506,7 @@ export const codexResetResultSchema = z.union([
     /** The credits left after the call, or null when the re-read failed. */
     available: z.number().int().nullable(),
   }),
-  z.object({ status: z.literal("not_installed") }),
-  z.object({ status: z.literal("unsupported") }),
-  z.object({ status: z.literal("error"), message: z.string() }),
+  failureSchema,
 ]);
 export type CodexResetResult = z.infer<typeof codexResetResultSchema>;
 

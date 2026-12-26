@@ -18,12 +18,7 @@ const TONE_CLASS: Record<Tone, string> = {
 };
 
 /** Percent figures and the headline: green in normal tone. */
-export const INK_CLASS: Record<Tone, string> = {
-  muted: TONE_CLASS.muted,
-  normal: "text-[#137333] dark:text-[#4ade80]",
-  amber: TONE_CLASS.amber,
-  red: TONE_CLASS.red,
-};
+export const INK_CLASS: Record<Tone, string> = { ...TONE_CLASS, normal: "text-[#137333] dark:text-[#4ade80]" };
 
 /**
  * The tone colours, light and dark: the header limits' bars, and the base of
@@ -133,7 +128,7 @@ export function CompactReset({ reset, className }: { reset: string | null; class
   );
 }
 
-const clampPercent = (p: number) => Math.max(0, Math.min(100, p));
+export const clampPercent = (p: number) => Math.max(0, Math.min(100, p));
 
 /**
  * A limit bar. The grey block marks where the window is on pace to be at the

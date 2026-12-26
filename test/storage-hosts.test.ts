@@ -85,6 +85,25 @@ describe("host scope", () => {
   });
 });
 
+describe("costs and prices", () => {
+  it("reads what fits and drops broken entries", async () => {
+    const { kv, storage } = setup();
+    await kv.set(keys.tokenCosts, { since: NOW, hours: { codex: [[1, 2], ["x", 2], [1, -1], 5], grok: "no" }, days: null, threads: { a: 1.5, b: "2" } });
+    expect(await storage.costState()).toEqual({ since: NOW, hours: { codex: [[1, 2]] }, days: {}, threads: { a: 1.5 } });
+    for (const threads of [null, undefined, "x"]) {
+      await kv.set(keys.tokenCosts, { since: NOW, threads });
+      expect(await storage.costState()).toEqual({ since: NOW, hours: {}, days: {}, threads: {} });
+    }
+    const price = { input: 1, output: 2, cacheRead: 0 };
+    await kv.set(keys.prices, { fetchedAt: NOW, models: { good: price, unlisted: null, half: { input: 1 } } });
+    expect(await storage.prices()).toEqual({ fetchedAt: NOW, models: { good: price, unlisted: null, half: null } });
+    for (const bad of [null, "x", { models: {} }, { fetchedAt: NOW, models: null }]) {
+      await kv.set(keys.prices, bad);
+      expect(await storage.prices()).toBeNull();
+    }
+  });
+});
+
 describe("removeHost", () => {
   it("deletes one host's keys and leaves the legacy keys and other hosts", async () => {
     const { kv, storage } = setup();

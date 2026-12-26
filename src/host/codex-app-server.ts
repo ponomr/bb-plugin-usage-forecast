@@ -23,8 +23,6 @@ export interface AppServerOptions {
   spawn?: SpawnFn;
   timeoutMs?: number;
   signal?: AbortSignal;
-  /** The command to run; `codex` from PATH by default. */
-  command?: string;
 }
 
 const INIT_ID = 1;
@@ -62,7 +60,7 @@ export function appServerRequest(method: string, params: unknown, options: AppSe
     const onAbort = () => finish({ kind: "failed", message: "Cancelled." });
 
     try {
-      child = spawn(options.command ?? "codex", ["app-server"], {
+      child = spawn("codex", ["app-server"], {
         stdio: ["pipe", "pipe", "pipe"],
         env: process.env,
         // `codex` is a .cmd shim on Windows.

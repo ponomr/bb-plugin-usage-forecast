@@ -9,8 +9,7 @@ import { EARLY_RESET_MARGIN_MS, forecastWindow, isNewWindow, type ClosedWindow }
 import { nextPace, rawPaceState } from "../shared/pace";
 import { planMultiplier } from "../shared/plan";
 import { windowDurationMs, windowKey } from "../shared/windows";
-import type { LimitWindow, ProviderStatus } from "../shared/contract";
-import { PROVIDER_STATUSES } from "../shared/contract";
+import { PROVIDER_STATUSES, type LimitWindow, type ProviderStatus } from "../shared/contract";
 import { cleanMessage } from "../shared/messages";
 import type { HostScope, Storage, StoredLatest, StoredProvider, StoredWindow } from "./storage";
 

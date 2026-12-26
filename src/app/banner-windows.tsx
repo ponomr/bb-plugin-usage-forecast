@@ -42,18 +42,15 @@ export function WindowPercent({ view, className }: { view: WindowView; className
   );
 }
 
-/**
- * A window's reset on its own: in a row the time left ("4h 12m"), in a card
- * (`exact`) the local time ("Sat 19:59"); the tooltip has the other form.
- */
-export function ResetTime({ resetsAt, now, exact = false, className = NARROW_HIDDEN }: { resetsAt: number; now: number; exact?: boolean; className?: string }) {
+/** A window's reset on its own: the time left ("4h 12m"), the local time ("Sat 19:59") in the tooltip. */
+export function ResetTime({ resetsAt, now, className = NARROW_HIDDEN }: { resetsAt: number; now: number; className?: string }) {
   const s = useStrings();
   const span = formatSpan(s, Math.max(0, resetsAt - now));
   // A reset that has passed has no time to name: both forms show the countdown's "<1m".
   const at = resetsAt > now ? formatResetAt(s, resetsAt, now) : span;
   return (
-    <span className={cn(className, "text-muted-foreground tabular-nums")} title={exact ? span : at}>
-      {exact ? at : span}
+    <span className={cn(className, "text-muted-foreground tabular-nums")} title={at}>
+      {span}
     </span>
   );
 }

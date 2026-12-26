@@ -9,11 +9,9 @@ import type { Tone } from "../shared/thresholds";
 import { useIndicatorState } from "./indicator-store";
 import type { RingWindow } from "./model";
 import { useDark } from "./theme";
-import { TONE_HEX } from "./ui";
+import { clampPercent, TONE_HEX } from "./ui";
 
 export const RING_ICON = "usage-forecast/ring";
-
-export type { RingWindow };
 
 /** The drawn size in the footer's 28 px button; the host's 16 px wrapper is left by negative margins. */
 const FOOTER_RING_PX = 26;
@@ -35,8 +33,6 @@ const TONE_COLOR: Record<Tone, [light: string, dark: string] | null> = {
   normal: ["#16a34a", TONE_HEX.normal[1]],
 };
 
-const clamp = (p: number) => Math.max(0, Math.min(100, p));
-
 /** The faint track; dashed without data (P4), so it does not read as a calm, empty window. */
 function Track({ r, width, empty }: { r: number; width: number; empty: boolean }) {
   return (
@@ -53,7 +49,7 @@ function Track({ r, width, empty }: { r: number; width: number; empty: boolean }
 }
 
 function Arc({ r, width, w, ring }: { r: number; width: number; w: RingWindow; ring?: string }) {
-  const percent = clamp(w.percent);
+  const percent = clampPercent(w.percent);
   const dark = useDark();
   const color = TONE_COLOR[w.tone];
   return (

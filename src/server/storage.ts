@@ -7,7 +7,7 @@ import type { HeldPace } from "../shared/pace";
 import type { CompactLogEntry, ProviderLimits } from "../shared/contract";
 import { CARD_STYLE, LANG, type CardStyle, type Lang } from "../shared/setting-enums";
 import { emptyCostState, type CostState, type ModelGrowth, type Price } from "../shared/costs";
-import { emptyTokenState, type DayEntry, type HourEntry, type ThreadEntry, type TokenState, threadsValue } from "../shared/tokens";
+import { byteLength, emptyTokenState, isCount, type DayEntry, type HourEntry, type ThreadEntry, type TokenState, threadsValue } from "../shared/tokens";
 
 /** Upper bound for any serialized value, in bytes. */
 export const MAX_VALUE_BYTES = 200 * 1024;
@@ -245,9 +245,8 @@ function parseTokenState(hoursValue: unknown, threadsStored: unknown, daysValue:
   state.days = parseBuckets(daysValue);
   if (isRecord(threadsStored)) {
     if (isRecord(threadsStored.threads)) {
-      for (const [threadId, entry] of Object.entries(threadsStored.threads)) {
-        if (!isThreadEntry(entry)) continue;
-        const e = entry as ThreadEntry;
+      for (const [threadId, e] of Object.entries(threadsStored.threads)) {
+        if (!isThreadEntry(e)) continue;
         const hours = numberPairs(e.hours);
         state.threads[threadId] = {
           providerId: e.providerId,
@@ -291,10 +290,6 @@ function numberPairs(value: unknown): Array<[number, number]> {
 function isLatest(value: unknown): value is StoredLatest {
   const v = value as StoredLatest | null;
   return typeof v === "object" && v !== null && Array.isArray(v.providers);
-}
-
-export function byteLength(value: unknown): number {
-  return Buffer.byteLength(JSON.stringify(value), "utf8");
 }
 
 export class Storage {
@@ -593,18 +588,16 @@ export interface StoredPrices {
   models: Record<string, Price | null>;
 }
 
-const isUsd = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
-
 function parsePrice(value: unknown): Price | null {
   const p = value as Partial<Price> | null;
-  return p !== null && typeof p === "object" && isUsd(p.input) && isUsd(p.output) && isUsd(p.cacheRead)
+  return p !== null && typeof p === "object" && isCount(p.input) && isCount(p.output) && isCount(p.cacheRead)
     ? { input: p.input, output: p.output, cacheRead: p.cacheRead }
     : null;
 }
 
 function parseStoredPrices(value: unknown): StoredPrices | null {
   const v = value as { fetchedAt?: unknown; models?: unknown } | null;
-  if (v === null || typeof v !== "object" || !isUsd(v.fetchedAt) || typeof v.models !== "object" || v.models === null) return null;
+  if (v === null || typeof v !== "object" || !isCount(v.fetchedAt) || typeof v.models !== "object" || v.models === null) return null;
   const models: Record<string, Price | null> = {};
   for (const [model, price] of Object.entries(v.models)) models[model] = parsePrice(price);
   return { fetchedAt: v.fetchedAt, models };
@@ -615,7 +608,7 @@ function parseCostEntries(value: unknown): Record<string, Array<[number, number]
   if (value === null || typeof value !== "object") return out;
   for (const [id, list] of Object.entries(value)) {
     if (!Array.isArray(list)) continue;
-    const entries = list.filter((e): e is [number, number] => Array.isArray(e) && isUsd(e[0]) && isUsd(e[1])).map(([a, b]): [number, number] => [a, b]);
+    const entries = list.filter((e): e is [number, number] => Array.isArray(e) && isCount(e[0]) && isCount(e[1])).map(([a, b]): [number, number] => [a, b]);
     if (entries.length > 0) out[id] = entries;
   }
   return out;
@@ -625,11 +618,11 @@ function parseCostState(value: unknown): CostState {
   const v = value as Partial<Record<keyof CostState, unknown>> | null;
   if (v === null || typeof v !== "object") return emptyCostState();
   const threads: Record<string, number> = {};
-  if (typeof v.threads === "object" && v.threads !== null) for (const [id, usd] of Object.entries(v.threads)) if (isUsd(usd)) threads[id] = usd;
-  return { since: isUsd(v.since) ? v.since : null, hours: parseCostEntries(v.hours), days: parseCostEntries(v.days), threads, ...(Array.isArray(v.unpriced) ? { unpriced: v.unpriced.filter(isModelGrowth) } : {}), ...(isRecord(v.gaps) ? { gaps: Object.fromEntries(Object.entries(v.gaps).filter((e): e is [string, number] => isUsd(e[1]))) } : {}) };
+  if (typeof v.threads === "object" && v.threads !== null) for (const [id, usd] of Object.entries(v.threads)) if (isCount(usd)) threads[id] = usd;
+  return { since: isCount(v.since) ? v.since : null, hours: parseCostEntries(v.hours), days: parseCostEntries(v.days), threads, ...(Array.isArray(v.unpriced) ? { unpriced: v.unpriced.filter(isModelGrowth) } : {}), ...(isRecord(v.gaps) ? { gaps: Object.fromEntries(Object.entries(v.gaps).filter((e): e is [string, number] => isCount(e[1]))) } : {}) };
 }
 
 function isModelGrowth(value: unknown): value is ModelGrowth {
   const g = value as Partial<ModelGrowth> | null;
-  return typeof g === "object" && g !== null && [g.model, g.providerId, g.threadId].every((s) => typeof s === "string") && [g.at, g.work, g.all, g.out].every(isUsd);
+  return typeof g === "object" && g !== null && [g.model, g.providerId, g.threadId].every((s) => typeof s === "string") && [g.at, g.work, g.all, g.out].every(isCount);
 }

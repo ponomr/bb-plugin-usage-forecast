@@ -8,7 +8,7 @@ import { planText } from "../shared/plan";
 import type { TokenSums } from "../shared/tokens";
 import { planPrice } from "../shared/plan-prices";
 import { MONTH_MS, subscriptionPrice } from "../shared/subscription-prices";
-import { DAY_MS, HOUR_MS } from "../shared/windows";
+import { HOUR_MS } from "../shared/windows";
 
 export const TOKEN_PERIODS = ["all", "d30", "d7", "today"] as const;
 export type TokenPeriod = (typeof TOKEN_PERIODS)[number];
@@ -119,9 +119,7 @@ export function plansByProvider(snapshot: LimitsSnapshot | undefined): Map<strin
 
 /** The start of the period: its first day, or the earliest data for `all`. */
 function periodStart(data: TokenDays, bounds: readonly number[], period: TokenPeriod): number {
-  if (period === "all") return data.since ?? Number.POSITIVE_INFINITY;
-  const n = bounds.length - 1;
-  return bounds[Math.max(0, n - PERIOD_DAYS[period])]!;
+  return periodFrom(bounds, period) ?? data.since ?? Number.POSITIVE_INFINITY;
 }
 
 /**
@@ -329,7 +327,6 @@ export function periodFrom(bounds: readonly number[], period: TokenPeriod): numb
   return bounds[Math.max(0, bounds.length - 1 - PERIOD_DAYS[period])]!;
 }
 
-const WEEK_MS = 7 * DAY_MS;
 /** Below this used share a whole-percent reading is too coarse for tokens per percent. */
 const MIN_USED_PERCENT = 3;
 /** Below this one the whole-percent reading still shifts the estimate by over a tenth: it is marked rough. */
@@ -344,16 +341,11 @@ export interface WeeklyWindow {
 }
 
 /**
- * Per provider, the current weekly window (no model tag) of the hosts that
- * answered `ok`. Tokens are counted per provider across every host, so a
+ * Per provider, the current window of `durationMs` (a week, or `5 * HOUR_MS`;
+ * no model tag) of the hosts that answered `ok`. Tokens are counted per provider across every host, so a
  * provider signed in to two different accounts gets none: the sum would mix
  * them. Hidden providers are left out.
  */
-export function weeklyWindows(snapshot: LimitsSnapshot | undefined, hidden: readonly string[], now: number): WeeklyWindow[] {
-  return currentWindows(snapshot, hidden, now, WEEK_MS);
-}
-
-/** As `weeklyWindows`, for the windows of `durationMs` (the 5-hour window: `5 * HOUR_MS`). */
 export function currentWindows(snapshot: LimitsSnapshot | undefined, hidden: readonly string[], now: number, durationMs: number): WeeklyWindow[] {
   const hosts = snapshot?.hosts ?? [];
   const weekly = (p: ProviderLimits) =>

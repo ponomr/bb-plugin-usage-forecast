@@ -3,6 +3,7 @@ import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import {
   addOldThread,
   applyEvents,
+  byTokens,
   countedFrom,
   emptyTokenState,
   sumByBounds,
@@ -16,7 +17,7 @@ import {
   threadFirstDay,
   THREAD_HOURS_MS,
   threadWindowSums,
-  topThreads,
+  threadSums,
   TOKEN_RETENTION_MS,
   tokenEventFromRow,
   tokenTotals,
@@ -36,6 +37,8 @@ const ref = (threadId = "thr_a", providerId = "claude-code", createdAt: number |
 /** An event whose `all` and `work` are the same (no cache reads). */
 const ev = (seq: number, all: number, time: number, work = all, out = 0): TokenEvent => ({ seq, at: time, work, all, out });
 const hoursOf = (state: TokenState, providerId = "claude-code") => state.hours[providerId] ?? [];
+
+const topThreads = (state: Parameters<typeof threadSums>[0], from: number | null, limit: number) => byTokens(threadSums(state, from)).slice(0, limit);
 
 describe("tokenTotals (R1)", () => {
   it("AE1: Claude Code leaves cache reads out of work", () => {

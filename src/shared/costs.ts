@@ -11,7 +11,7 @@
 // input price, an underestimate), cache reads as `all - work`, output as `out`.
 
 import type { ThreadEntry, TokenSums } from "./tokens";
-import { addToBucket, byteLength, dayStart, hourStart, intervalOf, threadFirstDay, TOKEN_RETENTION_MS, TOKEN_VALUE_BYTES } from "./tokens";
+import { addToBucket, byteLength, dayStart, hourStart, intervalOf, isCount, threadFirstDay, TOKEN_RETENTION_MS, TOKEN_VALUE_BYTES } from "./tokens";
 import { DAY_MS, HOUR_MS } from "./windows";
 
 /** USD per token. */
@@ -69,8 +69,6 @@ export function withUnpriced(state: CostState, list: readonly ModelGrowth[], now
   }
   return { ...state, unpriced: [...merged.values()].sort((a, b) => a.at - b.at).slice(-UNPRICED_MAX) };
 }
-
-const isCount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 
 /** A LiteLLM entry's price, or null without input and output prices. */
 export function priceOfEntry(entry: unknown): Price | null {

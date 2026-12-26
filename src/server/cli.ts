@@ -359,9 +359,8 @@ export function createCli(
           if (options.limit !== undefined && options.limit !== 0 && options.limit < CONTEXT_LIMIT_MIN_TOKENS) {
             throw new PluginCliError(`--limit must be 0 or ${CONTEXT_LIMIT_MIN_TOKENS}-${CONTEXT_LIMIT_MAX_TOKENS}`, { code: "invalid" });
           }
-          // Without --limit the thread keeps its stored limit.
-          const stored = options.limit === undefined ? (await service.thread(threadId)).override.limitTokens : undefined;
-          const limitTokens = options.limit === undefined ? stored : options.limit === 0 ? undefined : options.limit;
+          // Without --limit the thread keeps its stored limit; 0 removes it.
+          const limitTokens = options.limit === undefined ? (await service.thread(threadId)).override.limitTokens : options.limit || undefined;
           const parsed = overrideSchema.safeParse({ autoCompact: positionals.mode, thresholdPercent: options.threshold, limitTokens });
           if (!parsed.success) throw new PluginCliError("Mode must be inherit, off or on", { code: "invalid" });
           if (parsed.data.autoCompact !== "on" && options.threshold !== undefined) {

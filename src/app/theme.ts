@@ -5,7 +5,6 @@
 import { useSyncExternalStore } from "react";
 
 function subscribeTheme(onChange: () => void): () => void {
-  if (typeof MutationObserver === "undefined" || typeof document === "undefined") return () => {};
   const observer = new MutationObserver(onChange);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
   return () => observer.disconnect();
@@ -13,9 +12,5 @@ function subscribeTheme(onChange: () => void): () => void {
 
 /** True while bb's theme is dark (the `dark` class on the root, as Tailwind's `dark:` reads it). */
 export function useDark(): boolean {
-  return useSyncExternalStore(
-    subscribeTheme,
-    () => typeof document !== "undefined" && document.documentElement.classList.contains("dark"),
-    () => false,
-  );
+  return useSyncExternalStore(subscribeTheme, () => document.documentElement.classList.contains("dark"));
 }

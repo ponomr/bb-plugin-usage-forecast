@@ -442,6 +442,37 @@ describe("PoolPoller and the pool's status", () => {
     ]);
   });
 
+  it("shows them too, with the account's status, when it answers without windows", async () => {
+    const { fake, poller, storage } = setup();
+    fake.resources = [{ id: "res_1", providerId: "claude-code", usage: usage(0, 0, { status: "expired", windows: [] }) }];
+    fake.status = {
+      accepting: true,
+      routing: { claude: true, codex: true },
+      accounts: [statusAccount("res_1", "claude", { limitWindows: [{ slot: "primary", windowMinutes: 300, ...reading(0.42, NOW + 2 * HOUR_MS) }] })],
+    };
+    await poller.poll();
+    const { accounts } = (await readPool(storage, "first", NOW))!;
+    expect(accounts).toHaveLength(1);
+    expect(accounts[0]).toMatchObject({ status: "expired", planLabel: "Plus", planMultiplier: null, measuredAt: NOW - 10 * MIN });
+    expect(accounts[0]!.windows.map((w) => [w.label, w.usedPercent])).toEqual([["Current session", 42]]);
+    expect(accounts[0]).not.toHaveProperty("open");
+  });
+
+  it("a window past its reset loses its pace, the others keep theirs", async () => {
+    const { fake, poller, storage } = setup();
+    const answer = usage(50, 20);
+    answer.windows[0]!.resetsAt = iso(NOW + 10 * MIN);
+    fake.resources = [{ id: "res_1", providerId: "codex", usage: answer }];
+    await poller.poll();
+    const paces = async (now: number) => (await readPool(storage, "first", now))!.accounts[0]!.windows.map((w) => w.pace);
+    expect(await paces(NOW + 9 * MIN)).toEqual(["calm", "calm"]);
+    expect(await paces(NOW + 11 * MIN)).toEqual([null, "calm"]);
+  });
+
+  it("is there, without accounts, before the first poll", async () => {
+    expect(await readPool(makeStorage(), "after", NOW)).toEqual({ position: "after", polledAt: null, pollError: null, accounts: [] });
+  });
+
   it("keeps the account's own last windows over the pool's readings", async () => {
     const { fake, poller, storage, clock } = setup();
     fake.resources = [{ id: "res_1", providerId: "codex", usage: usage(30, 40) }];

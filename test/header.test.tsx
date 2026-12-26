@@ -363,7 +363,7 @@ describe("CardActions", () => {
     const b = backend();
     let navigated = 0;
     render(CardActions, { polledAt: Date.now(), now: Date.now(), onNavigate: () => navigated++ }, b);
-    expect((await screen.findByTestId("card-actions")).textContent).toContain("Updated just now");
+    expect((await screen.findByTestId("card-age")).title).toBe("Updated just now");
     // Icon-only buttons: a tooltip and an accessible name, the settings one a cog.
     const settings = screen.getByRole("button", { name: en.openSettings });
     expect(settings.title).toBe(en.openSettings);

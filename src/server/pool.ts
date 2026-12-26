@@ -28,12 +28,13 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { AccountPool } from "../shared/setting-enums";
-import { PROVIDER_STATUSES, type LimitWindow, type PoolAccount, type PoolLimits, type PoolPosition } from "../shared/contract";
+import { PROVIDER_STATUSES, type LimitWindow, type PoolAccount, type PoolLimits } from "../shared/contract";
 import { DAY_MS } from "../shared/windows";
 import { STALE_AFTER_MS } from "../shared/headroom";
 import type { NotifyAccount } from "./limit-notifier";
 import { cleanMessage } from "../shared/messages";
-import { applyAnswer, backoffMinutes, withTimeout } from "./poller";
+import { backoffMinutes, withTimeout } from "./poller";
+import { applyAnswer } from "./provider-data";
 import {
   EMPTY_LATEST,
   MAX_POOL_ACCOUNTS,
@@ -46,8 +47,8 @@ import {
 } from "./storage";
 
 export const ACCOUNT_POOL_PLUGIN_ID = "account-pool";
-const LIST_METHOD = "provider-usage.v1.listResources";
-const GET_METHOD = "provider-usage.v1.getResource";
+export const LIST_METHOD = "provider-usage.v1.listResources";
+export const GET_METHOD = "provider-usage.v1.getResource";
 const STATUS_METHOD = "status.get";
 /** An account that has not answered by then counts as failed. */
 const ACCOUNT_TIMEOUT_MS = 30_000;
@@ -124,7 +125,6 @@ export interface PoolPollerDeps {
   /** Called after a poll that listed the accounts; its failure does not fail the poll. */
   afterPoll?: (accounts: NotifyAccount[], now: number) => Promise<void>;
   now?: () => number;
-  accountTimeoutMs?: number;
   log?: { warn(message: string): void };
 }
 
@@ -282,7 +282,7 @@ export class PoolPoller {
       const previous = await storage.poolIndex();
       let listed: z.infer<typeof resourcesOutput>["resources"];
       try {
-        listed = (await withTimeout(rpc(LIST_METHOD, {}, resourcesOutput), this.timeout)).resources;
+        listed = (await withTimeout(rpc(LIST_METHOD, {}, resourcesOutput), ACCOUNT_TIMEOUT_MS)).resources;
       } catch (cause) {
         error = `Account Pooler: ${cleanMessage(cause)}`;
         await storage.setPoolIndex({ polledAt: now, pollError: error, accounts: previous?.accounts ?? [] });
@@ -344,7 +344,7 @@ export class PoolPoller {
    */
   private async status(): Promise<Map<string, { picked: boolean | undefined; observed: ObservedWindows | null }> | null> {
     try {
-      const status = await withTimeout(this.deps.rpc(STATUS_METHOD, null, statusOutput), this.timeout);
+      const status = await withTimeout(this.deps.rpc(STATUS_METHOD, null, statusOutput), ACCOUNT_TIMEOUT_MS);
       this.statusWarned = null;
       return new Map(status.accounts.map((a) => [poolAccountId(a.id), { picked: poolPicked(status, a), observed: observedWindows(a) }]));
     } catch (cause) {
@@ -353,10 +353,6 @@ export class PoolPoller {
       this.statusWarned = text;
       return null;
     }
-  }
-
-  private get timeout(): number {
-    return this.deps.accountTimeoutMs ?? ACCOUNT_TIMEOUT_MS;
   }
 
   /** Reads and stores one account; returns its error text or null, and its limits when this read got them. */
@@ -376,7 +372,7 @@ export class PoolPoller {
     let latest: StoredLatest;
     let error: string | null = null;
     try {
-      const answer = await withTimeout(rpc(GET_METHOD, { resourceId: t.resourceId, refresh: fresh }, resourceOutput), this.timeout);
+      const answer = await withTimeout(rpc(GET_METHOD, { resourceId: t.resourceId, refresh: fresh }, resourceOutput), ACCOUNT_TIMEOUT_MS);
       // bb's cached reading is measured when bb took it; a clock ahead of ours counts as now.
       const at = typeof answer.observedAt === "number" ? Math.min(answer.observedAt, now) : now;
       const applied = await applyAnswer(storage, previous, { [t.providerId]: poolUsage(answer.usage) }, at, scope);
@@ -405,9 +401,8 @@ export class PoolPoller {
  */
 export async function readPool(storage: Storage, setting: AccountPool, now: number): Promise<PoolLimits | null> {
   if (setting === "off") return null;
-  const position: PoolPosition = setting;
   const index = await storage.poolIndex();
-  if (index === null) return { position, polledAt: null, pollError: null, accounts: [] };
+  if (index === null) return { position: setting, polledAt: null, pollError: null, accounts: [] };
   const accounts: PoolAccount[] = [];
   for (const { account: a, number, count } of numbered(index.accounts)) {
     const latest = await storage.latest(poolScope(a.accountId)).catch(() => EMPTY_LATEST);
@@ -431,12 +426,11 @@ export async function readPool(storage: Storage, setting: AccountPool, now: numb
       });
       continue;
     }
+    const { open: _open, sharedWith: _shared, ...provider } = stored;
     if (fallback !== null) {
-      const { open: _open, sharedWith: _shared, ...provider } = stored;
-      accounts.push({ ...base, ...provider, planMultiplier: provider.planMultiplier ?? null, ...fallback });
+      accounts.push({ ...base, ...provider, ...fallback });
       continue;
     }
-    const { open: _open, sharedWith: _shared, ...provider } = stored;
     const stale =
       latest.pollError !== null ||
       provider.status !== "ok" ||
@@ -447,11 +441,10 @@ export async function readPool(storage: Storage, setting: AccountPool, now: numb
       ...provider,
       status: latest.pollError !== null && provider.status === "ok" ? "error" : provider.status,
       message: latest.pollError !== null && provider.status === "ok" ? latest.pollError : provider.message,
-      planMultiplier: provider.planMultiplier ?? null,
       windows: provider.windows.map((w) =>
-        stale || (w.resetsAt !== null && w.resetsAt <= now) ? { ...w, forecast: null, pace: null } : { ...w, pace: w.pace ?? null },
+        stale || (w.resetsAt !== null && w.resetsAt <= now) ? { ...w, forecast: null, pace: null } : w,
       ),
     });
   }
-  return { position, polledAt: index.polledAt, pollError: index.pollError, accounts };
+  return { position: setting, polledAt: index.polledAt, pollError: index.pollError, accounts };
 }

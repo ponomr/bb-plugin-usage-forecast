@@ -4,6 +4,15 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.96 — 2026-12-26
+
+### Changed
+
+- Code only, nothing changes on screen: unused options, repeated helpers and
+  needless guards found by the audit of 2026-12-25 are gone, about 120 lines.
+  `ARCHITECTURE.md` loses its finished refactoring report, and the README
+  names the bb version it was last tested with.
+
 ## 0.4.95 — 2026-12-26
 
 ### Added
