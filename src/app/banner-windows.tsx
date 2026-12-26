@@ -5,7 +5,7 @@ import { planText } from "../shared/plan";
 import { formatPercent } from "../shared/thresholds";
 import { contextTitle, formatClock, formatCost, limitPercent, formatResetAt, formatRunOut, formatSpan, shortWindowLabel, statusText, windowLabel } from "./format";
 import { useProviderName, useStrings } from "./hooks";
-import { contextView, paceDetails, windowBudget, windowNote, windowView, type WindowView } from "./model";
+import { contextView, keptFrom, paceDetails, windowBudget, windowNote, windowView, type WindowView } from "./model";
 import { ResetCreditsRow } from "./reset-credits";
 import { Bar, Ink, SegmentBar, Toned } from "./ui";
 import { cn } from "../../lib/utils";
@@ -158,15 +158,14 @@ export function ProviderHeader({ provider, now, said = false }: { provider: Prov
   const s = useStrings();
   const nameOf = useProviderName();
   const reason = said ? null : statusText(s, provider.status, provider.message);
-  // Windows kept from an earlier answer while the latest poll failed.
-  const keptFrom = provider.status === "ok" || provider.windows.length === 0 ? null : provider.measuredAt;
+  const kept = keptFrom(provider);
   return (
     <span className="flex flex-wrap items-baseline gap-x-2">
       <span className="font-semibold" title={planText(provider.planLabel, provider.planMultiplier) ?? undefined}>
         {nameOf(provider.providerId)}
       </span>
       {reason === null ? null : <Toned tone={quietStatus(provider.status) ? "muted" : "amber"}>{reason}</Toned>}
-      {keptFrom === null ? null : <span className="text-muted-foreground">{s.dataFrom(formatClock(s, keptFrom, now))}</span>}
+      {kept === null ? null : <span className="text-muted-foreground">{s.dataFrom(formatClock(s, kept, now))}</span>}
     </span>
   );
 }

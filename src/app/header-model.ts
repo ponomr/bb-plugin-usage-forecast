@@ -2,14 +2,15 @@
 // windows. In a thread it is the provider the band shows (the thread's own
 // provider when it has windows, else the worst one of the thread's host);
 // elsewhere, or while the thread is not known, the provider of the worst
-// window across every host that has one of the two. With the pool first, a pool account stands in
+// window across every host that has one of the two. A thread's provider with
+// model windows only (Antigravity) shows the worst of them. With the pool first, a pool account stands in
 // for its provider (`sourceHosts`).
 
 import type { LimitWindow, LimitsSnapshot, ProviderLimits } from "../shared/contract";
 import { paceRank } from "../shared/pace";
 import type { Strings } from "./i18n";
-import { compareWorst, indicatorView, type WorstWindow } from "./indicator";
-import { bannerView, isWeekly, windowView } from "./model";
+import { compareWorst, indicatorView, providerStaleAt, type WorstWindow } from "./indicator";
+import { bannerView, isWeekly, keptFrom, windowView, withoutForecast } from "./model";
 
 interface HeaderView {
   provider: ProviderLimits;
@@ -19,6 +20,8 @@ interface HeaderView {
   weekly: LimitWindow | null;
   /** Outside a thread, the worst window of the provider, with its host; else null. */
   worst: WorstWindow | null;
+  /** When the host or the pool account cannot be read now, the time of the numbers; else null. */
+  staleAt: number | null;
 }
 
 /** The provider's 5-hour and all-model weekly windows. */
@@ -43,23 +46,34 @@ export function headerView(
   if (snapshot === undefined) return null;
   if (thread !== undefined) {
     const band = bannerView(s, snapshot, null, thread, now, hidden);
-    if (band.kind === "limits") return withWindows(band.primary, null);
+    if (band.kind === "limits") {
+      const provider = greyKept(band.primary);
+      return { provider, ...threadWindows(provider, now), worst: null, staleAt: band.staleSince === null ? null : (provider.measuredAt ?? band.staleSince) };
+    }
   }
   const { ranked, source } = indicatorView(snapshot, now, hidden);
   for (const worst of ranked) {
     const group = source.find((g) => g.hostId === worst.hostId);
     const provider = group?.providers.find((e) => e.provider.providerId === worst.providerId)?.provider;
-    const view = provider === undefined ? null : withWindows(provider, worst);
-    if (view !== null) return view;
+    if (provider === undefined) continue;
+    const { session, weekly } = headerWindows(provider);
+    // One with model windows only (Antigravity): the next.
+    if (session === null && weekly === null) continue;
+    return { provider, session, weekly, worst, staleAt: providerStaleAt(snapshot, provider.providerId, now) };
   }
   return null;
 }
 
-/** Null for a provider with neither window: one with model windows only (Antigravity). */
-function withWindows(provider: ProviderLimits, worst: WorstWindow | null): HeaderView | null {
-  const { session, weekly } = headerWindows(provider);
-  return session === null && weekly === null ? null : { provider, session, weekly, worst };
+/** The two windows, or for a provider with model windows only the worst of those, in the place its length gives it. */
+function threadWindows(provider: ProviderLimits, now: number): { session: LimitWindow | null; weekly: LimitWindow | null } {
+  const two = headerWindows(provider);
+  if (two.session !== null || two.weekly !== null) return two;
+  const worst = worstWindowOf(provider.windows, now);
+  return worst !== null && isWeekly(worst) ? { session: null, weekly: worst } : { session: worst, weekly: null };
 }
+
+/** A provider whose latest read failed loses its pace and forecast, as those of a host that cannot be read do. */
+const greyKept = (p: ProviderLimits): ProviderLimits => (keptFrom(p) === null ? p : withoutForecast([p])[0]!);
 
 /**
  * The providers the `providers` mode lists, each with windows: in a thread
@@ -76,7 +90,7 @@ export function headerProviders(
   if (snapshot === undefined) return [];
   if (thread !== undefined) {
     const band = bannerView(s, snapshot, null, thread, now, hidden);
-    if (band.kind === "limits") return [band.primary, ...band.others].filter((p) => p.windows.length > 0);
+    if (band.kind === "limits") return [band.primary, ...band.others].filter((p) => p.windows.length > 0).map(greyKept);
   }
   const view = indicatorView(snapshot, now, hidden);
   const worst = view.worst;
