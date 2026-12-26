@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ExtraSources, LIST_METHOD, type SourceRpc } from "../src/server/extra-sources";
+import { ExtraSources, type SourceRpc } from "../src/server/extra-sources";
+import { LIST_METHOD } from "../src/server/pool";
 
 const EMAIL = "someone@example.com";
 

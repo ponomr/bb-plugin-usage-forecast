@@ -17,11 +17,9 @@ const creditSchema = z.object({
   /** Epoch ms, or null when the credit does not expire. */
   expiresAt: z.number().nullable(),
 });
-/** @public One listed credit; kept as the named type of the host answer. */
-export type ResetCredit = z.infer<typeof creditSchema>;
 
 /** Why the host could not answer: no `codex` on PATH, a Codex without reset credits, or another failure. */
-const failureSchema = z.discriminatedUnion("status", [
+export const failureSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("not_installed") }),
   z.object({ status: z.literal("unsupported") }),
   z.object({ status: z.literal("error"), message: z.string() }),

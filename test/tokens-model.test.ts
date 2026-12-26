@@ -12,7 +12,7 @@ import {
   plansByProvider,
   subscriptionPrices,
   tokensModel,
-  weeklyWindows,
+  currentWindows,
 } from "../src/app/tokens-model";
 import type { TokenDays } from "../src/shared/contract";
 import { DAY_MS, HOUR_MS } from "../src/shared/windows";
@@ -160,16 +160,16 @@ describe("weekly limit: tokens per percent", () => {
         host("mac", [provider("codex", [weekly(70)]), provider("claude-code", [weekly(40)], { sharedWith: ["server"] })]),
       ],
     });
-    expect(weeklyWindows(snap, [], NOW)).toEqual([{ providerId: "claude-code", start: resetsAt - WEEK, usedPercent: 40 }]);
-    expect(weeklyWindows(snap, ["claude-code"], NOW)).toEqual([]);
+    expect(currentWindows(snap, [], NOW, WEEK)).toEqual([{ providerId: "claude-code", start: resetsAt - WEEK, usedPercent: 40 }]);
+    expect(currentWindows(snap, ["claude-code"], NOW, WEEK)).toEqual([]);
     // The laptop's Codex not answering ok leaves the server's.
     const failed = snapshot([], {
       hosts: [host("server", [provider("codex", [weekly(20)])]), host("mac", [provider("codex", [], { status: "error" })])],
     });
-    expect(weeklyWindows(failed, [], NOW)).toEqual([{ providerId: "codex", start: resetsAt - WEEK, usedPercent: 20 }]);
+    expect(currentWindows(failed, [], NOW, WEEK)).toEqual([{ providerId: "codex", start: resetsAt - WEEK, usedPercent: 20 }]);
     // A window already past its reset is stale.
-    expect(weeklyWindows(snapshot([provider("codex", [weekly(20, { resetsAt: NOW - 1 })])]), [], NOW)).toEqual([]);
-    expect(weeklyWindows(undefined, [], NOW)).toEqual([]);
+    expect(currentWindows(snapshot([provider("codex", [weekly(20, { resetsAt: NOW - 1 })])]), [], NOW, WEEK)).toEqual([]);
+    expect(currentWindows(undefined, [], NOW, WEEK)).toEqual([]);
   });
 
   it("divides the window's tokens by its used share; skips a window older than the counts, under 3 % or without tokens", () => {

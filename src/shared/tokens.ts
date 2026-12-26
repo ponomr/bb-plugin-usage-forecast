@@ -154,7 +154,7 @@ export interface TokenEvent extends TokenSums {
   last?: number;
 }
 
-const isCount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+export const isCount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 
 /**
  * R1: `all` = `totalTokens`; `work` = `totalTokens` minus
@@ -311,14 +311,15 @@ export const byteLength = (value: unknown) => new TextEncoder().encode(JSON.stri
  */
 export function trimTokenState(state: TokenState, now: number, maxBytes = TOKEN_VALUE_BYTES): TokenState {
   const cutoff = now - TOKEN_RETENTION_MS;
-  const { kept, moved } = trimHours(state.hours, cutoff, maxBytes);
-  const days = moved.length === 0 ? state.days : trimDays(foldDays(state.days, moved), maxBytes);
+  const { kept, moved } = trimBuckets(state.hours, cutoff, maxBytes);
+  const days = moved.length === 0 ? state.days : trimBuckets(foldDays(state.days, moved), -Infinity, maxBytes).kept;
   return { ...trimThreads(state, cutoff, maxBytes), hours: kept, days };
 }
 
 type Moved = Array<[providerId: string, entry: HourEntry]>;
 
-function trimHours(hours: Record<string, HourEntry[]>, cutoff: number, maxBytes: number): { kept: Record<string, HourEntry[]>; moved: Moved } {
+/** Moves out the buckets older than `cutoff` (`-Infinity`: none), then the oldest across providers until the value fits. */
+function trimBuckets(hours: Record<string, HourEntry[]>, cutoff: number, maxBytes: number): { kept: Record<string, HourEntry[]>; moved: Moved } {
   const moved: Moved = [];
   const split = (source: Record<string, HourEntry[]>, keep: (e: HourEntry) => boolean) => {
     const next: Record<string, HourEntry[]> = {};
@@ -352,26 +353,6 @@ function foldDays(days: Record<string, DayEntry[]>, moved: Moved): Record<string
     next[providerId] = addToBucket(next[providerId] ?? [], dayStart(hour), work, all, out);
   }
   return next;
-}
-
-/** Drops the oldest days across providers until the value fits. */
-function trimDays(days: Record<string, DayEntry[]>, maxBytes: number): Record<string, DayEntry[]> {
-  let kept = days;
-  let size = byteLength(kept);
-  while (size > maxBytes) {
-    const all = Object.values(kept).flat().sort((a, b) => a[0] - b[0]);
-    if (all.length === 0) break;
-    const drop = Math.max(1, Math.ceil(((size - maxBytes) / size) * all.length));
-    const from = all[Math.min(drop, all.length) - 1]![0];
-    const next: Record<string, DayEntry[]> = {};
-    for (const [providerId, list] of Object.entries(kept)) {
-      const rest = list.filter((e) => e[0] > from);
-      if (rest.length > 0) next[providerId] = rest;
-    }
-    kept = next;
-    size = byteLength(kept);
-  }
-  return kept;
 }
 
 /** The part stored under `tokens:threads`. */
@@ -457,11 +438,6 @@ export function byTokens(rows: readonly ThreadSum[]): ThreadSum[] {
   return [...rows].sort((a, b) => b.all - a.all || b.updatedAt - a.updatedAt);
 }
 
-/** The threads with the most tokens since `from` (see `threadSums`): most first, ties by the newest. */
-export function topThreads(state: Pick<TokenState, "threads" | "threadDaysSince">, from: number | null, limit: number): ThreadSum[] {
-  return byTokens(threadSums(state, from)).slice(0, limit);
-}
-
 /** A project's tokens over a period: its threads' sums per provider. */
 export interface ProjectSum {
   /** null for threads bb no longer lists (deleted). */
@@ -519,7 +495,7 @@ export function countedFrom(state: Pick<TokenState, "hours" | "days">): number |
 export function addOldThread(state: TokenState, providerId: string, event: TokenEvent, maxBytes = TOKEN_VALUE_BYTES): TokenState {
   if (event.all <= 0 && event.work <= 0) return state;
   const days = { ...state.days, [providerId]: addToBucket(state.days[providerId] ?? [], dayStart(event.at), event.work, event.all, event.out) };
-  return { ...state, days: trimDays(days, maxBytes), evictedBefore: Math.max(state.evictedBefore ?? -Infinity, event.at) };
+  return { ...state, days: trimBuckets(days, -Infinity, maxBytes).kept, evictedBefore: Math.max(state.evictedBefore ?? -Infinity, event.at) };
 }
 
 /** Each provider's sums per interval `[bounds[i], bounds[i + 1])` and before `bounds[0]`. */

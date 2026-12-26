@@ -143,7 +143,6 @@ export function formatResetResult(r: CodexResetResult, host: string): string {
   }
 }
 
-/** `hidden`: the parsed `hiddenProviders` setting; those providers get the mark `[hidden]`. */
 /** A pool account's name: the provider id, numbered when the pool has several of that provider ("codex 2"). */
 export function poolAccountLabel(a: Pick<PoolAccount, "providerId" | "number" | "count">): string {
   return a.count > 1 ? `${a.providerId} ${a.number}` : a.providerId;
@@ -167,6 +166,7 @@ function formatPool(pool: PoolLimits, now: number, hidden: readonly string[]): s
   return lines;
 }
 
+/** `hidden`: the parsed `hiddenProviders` setting; those providers get the mark `[hidden]`. */
 export function formatStatus(s: LimitsSnapshot, now: number, hidden: readonly string[] = []): string {
   const pool = s.pool ? formatPool(s.pool, now, hidden) : [];
   const lines: string[] = s.pool?.position === "first" ? [...pool] : [];
@@ -220,9 +220,8 @@ export function formatHeadroom(r: HeadroomReport, s: LimitsSnapshot, now: number
   if (r.stale) lines.push(`Stale: data is ${formatDuration(r.ageMs ?? 0)} old; run with --refresh to poll now.`);
   const several = s.hosts.length > 1;
   r.entries.forEach((e, i) => {
-    const pooled = e.pool !== null;
     const label = e.pool === null ? e.providerId : poolAccountLabel({ providerId: e.providerId, ...e.pool });
-    const on = pooled ? " in the account pool" : several ? ` on ${e.hosts.map((h) => h.hostName ?? h.hostId ?? "default host").join(", ")}` : "";
+    const on = e.pool !== null ? " in the account pool" : several ? ` on ${e.hosts.map((h) => h.hostName ?? h.hostId ?? "default host").join(", ")}` : "";
     const name = planText(e.planLabel, e.planMultiplier);
     const plan = name === null ? "" : ` (${name})`;
     // The whole report's stale line already covers an old poll; this marks one old account, as on a host that is not connected.

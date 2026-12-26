@@ -52,7 +52,6 @@ import {
   type TokenPeriod,
   type PerPercent,
   type TokenRow,
-  weeklyWindows,
   currentWindows,
 } from "./tokens-model";
 import type { LimitsSnapshot } from "../shared/contract";
@@ -603,7 +602,6 @@ function ThreadRows({
 }
 
 interface ProjectRow {
-  key: string;
   projectId: string | null;
   name: string | null;
   personal: boolean;
@@ -619,7 +617,6 @@ function visibleProjects(data: TokenProjects | undefined, hidden: readonly strin
     .map((p) => {
       const shown = p.providers.filter((x) => !hidden.includes(x.providerId));
       return {
-        key: p.projectId ?? "",
         projectId: p.projectId,
         name: p.name,
         personal: p.personal,
@@ -643,7 +640,7 @@ function ProjectRows({ s, data, hidden, open, total }: { s: Strings; data: Token
     const named = p.projectId !== null && !p.personal && p.name !== null;
     const label = p.projectId === null ? s.tokensUnlistedThreads : p.personal ? s.tokensNoProject : (p.name ?? s.tokensUnlistedProject);
     return (
-      <div key={p.key} className="flex items-center gap-1.5 tabular-nums" data-project={p.projectId ?? ""}>
+      <div key={p.projectId ?? ""} className="flex items-center gap-1.5 tabular-nums" data-project={p.projectId ?? ""}>
         {named ? (
           <a href={projectPath(p.projectId!)} className="w-60 min-w-0 max-w-[45%] shrink truncate hover:underline" onClick={routerClick(() => navigate.toProject(p.projectId!))}>
             {label}
@@ -696,7 +693,7 @@ export function TokensPanel() {
   const colors = useMemo(() => providerColors(ids, (id) => directory.get(id)?.strings?.iconTint), [ids, directory]);
   const nameOf = (id: string) => directory.get(id)?.displayName ?? providerName(s, id);
   const now = useNow();
-  const windows = useMemo(() => weeklyWindows(snapshot, hidden, now), [snapshot, hidden, now]);
+  const windows = useMemo(() => currentWindows(snapshot, hidden, now, SCOPE_MS.week), [snapshot, hidden, now]);
   // Only the full view shows the weekly lines: ask nothing for them in the others.
   const starts = useMemo(() => (view === "full" ? windows.map((w) => w.start) : []), [windows, view]);
   const perPercentRows = perPercent(windows, useTokenMarks(starts));

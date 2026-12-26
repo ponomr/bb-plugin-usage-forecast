@@ -10,7 +10,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ExperimentalSidebarFooterDisclosureProps } from "@get-bb/plugin-sdk/app";
-import type { HostLimits, LimitWindow, ProviderLimits } from "../shared/contract";
+import type { LimitWindow, ProviderLimits } from "../shared/contract";
 import type { ResetCreditsSummary } from "../shared/codex-resets";
 import { ResetCreditsRow } from "./reset-credits";
 import { planText } from "../shared/plan";
@@ -20,7 +20,7 @@ import { headerWindows } from "./header-model";
 import { errorText, useCardStyle, useHiddenProviders, useNow, useProviderName, useSnapshot, useStrings } from "./hooks";
 import { choiceKeys } from "./keys";
 import { indicatorView, type IndicatorProvider } from "./indicator";
-import { hostStale } from "./model";
+import { dataTime, hostStale } from "./model";
 import { cn } from "../../lib/utils";
 import { CardActions } from "./card-actions";
 import { isPoolAccount, poolStaleAt } from "./pool";
@@ -150,12 +150,6 @@ function useSteadyHeight(on: boolean) {
   return ref;
 }
 
-/** The time of the host's last good data, else its last poll. */
-function staleSince(host: HostLimits): number {
-  const measured = host.providers.filter((p) => p.windows.length > 0).map((p) => p.measuredAt).filter((t): t is number => t !== null);
-  return measured.length > 0 ? Math.max(...measured) : host.polledAt!;
-}
-
 export function SidebarCard(_props: ExperimentalSidebarFooterDisclosureProps) {
   return <LimitsCard />;
 }
@@ -219,7 +213,7 @@ export function LimitsCard({ onNavigate, className, steady: keep = true }: { onN
         ) : null}
         {shown === undefined ? null : (
           <section className="flex flex-col gap-1.5" data-host={shown.hostId ?? ""}>
-            {stale ? <Toned tone="amber">{s.hostStale(formatClock(s, staleSince(host!), now))}</Toned> : null}
+            {stale ? <Toned tone="amber">{s.hostStale(formatClock(s, dataTime(host!, host!.providers.filter((p) => p.windows.length > 0))!, now))}</Toned> : null}
             {host?.pollError ? <Toned tone="amber">{s.pollFailed(host.pollError)}</Toned> : null}
             {pool?.pollError ? <Toned tone="amber">{s.pollFailed(pool.pollError)}</Toned> : null}
             {shown.pool && shown.providers.length === 0 && !pool?.pollError ? (
@@ -250,7 +244,7 @@ export function LimitsCard({ onNavigate, className, steady: keep = true }: { onN
     >
       {body}
       <div className={big ? "mt-auto pt-2" : "mt-auto"}>
-        <CardActions polledAt={polledAt} now={now} onNavigate={onNavigate} short styleToggle />
+        <CardActions polledAt={polledAt} now={now} onNavigate={onNavigate} styleToggle />
       </div>
     </div>
   );

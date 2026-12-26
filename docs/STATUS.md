@@ -6,8 +6,8 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Installed
 
-- 0.4.93 is installed on the owner's server host from the git source `^0.4.0`
-  (checked 2026-12-25 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
+- 0.4.95 is installed on the owner's server host from the git source `^0.4.0`
+  (checked 2026-12-26 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-23): `headerShow` icon, `floatWidget` off, `apiCost` home,
   `limitPushes` all at 90 %, `pollEvery` auto, `autoCompact` off,
   `summaryClearEnabled` on, `contextLimitTokens` and
@@ -25,6 +25,10 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Checked live
 
+- 2026-12-26, 0.4.95, on the server: `claude auth status` is read through the
+  host entry and `bb usage-forecast status` names the plan «Max 5×».
+  Unchecked: the Mac (offline then), a Max 20× account, and the fixes of
+  0.4.94 in a browser (each has a test).
 - 2026-12-25, 0.4.93, over RPC on the server: `tokenMarks` gives tokens, new
   tokens and dollars for the current weekly windows (Claude Code: 213M, 11.7M,
   $125 at 18 % used). Unchecked: the «W limit» line in a browser and on a

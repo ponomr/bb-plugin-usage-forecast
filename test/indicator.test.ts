@@ -62,7 +62,6 @@ describe("indicatorView: the worst window", () => {
       label: "Current session",
       usedPercent: 92,
       state: "critical",
-      tone: "red",
     });
     expect(indicatorTitle(en, view.worst, NOW)).toBe("laptop · Claude Code · 5H: 92%, critical");
   });
@@ -72,7 +71,7 @@ describe("indicatorView: the worst window", () => {
       snap([host("server", [prov("claude-code", [win("Current session", 20, "calm"), win("Weekly limit", 34, "calm")])])]),
       NOW,
     );
-    expect(view.worst).toMatchObject({ label: "Weekly limit", usedPercent: 34, state: "calm", tone: "normal" });
+    expect(view.worst).toMatchObject({ label: "Weekly limit", usedPercent: 34, state: "calm" });
   });
 
   it("AE3: on a tie of state the higher percent wins", () => {
@@ -80,7 +79,7 @@ describe("indicatorView: the worst window", () => {
       snap([host("server", [prov("codex", [win("Current session", 60, "short"), win("Weekly limit", 71, "short")])])]),
       NOW,
     );
-    expect(view.worst).toMatchObject({ label: "Weekly limit", usedPercent: 71, state: "short", tone: "amber" });
+    expect(view.worst).toMatchObject({ label: "Weekly limit", usedPercent: 71, state: "short" });
   });
 
   it("P1: a window without a pace ranks as calm and is not coloured", () => {
@@ -88,7 +87,7 @@ describe("indicatorView: the worst window", () => {
       snap([host("server", [prov("codex", [win("Current session", 40, "calm"), win("Weekly limit", 90, null)])])]),
       NOW,
     );
-    expect(view.worst).toMatchObject({ label: "Weekly limit", usedPercent: 90, state: null, tone: "muted" });
+    expect(view.worst).toMatchObject({ label: "Weekly limit", usedPercent: 90, state: null });
     expect(indicatorTitle(en, view.worst, NOW)).toBe("Codex · W: 90%");
   });
 
@@ -120,7 +119,7 @@ describe("indicatorView: the worst window", () => {
       snap([host("server", [prov("claude-code", [win("Current session", 70, "critical", { pace: "calm" })])])]),
       NOW,
     );
-    expect(view.worst).toMatchObject({ state: "critical", tone: "red" });
+    expect(view.worst).toMatchObject({ state: "critical" });
   });
 
   it("a held state worse than the reading stays shown", () => {
@@ -128,7 +127,7 @@ describe("indicatorView: the worst window", () => {
       snap([host("server", [prov("claude-code", [win("Current session", 40, "calm", { pace: "short" })])])]),
       NOW,
     );
-    expect(view.worst).toMatchObject({ state: "short", tone: "amber" });
+    expect(view.worst).toMatchObject({ state: "short" });
   });
 
   it("a provider in error contributes no windows, even kept ones", () => {
@@ -150,7 +149,7 @@ describe("indicatorView: the worst window", () => {
       snap([host("laptop", [prov("claude-code", [win("Current session", 50, "critical")])], { connected: false })]),
       NOW,
     );
-    expect(view.worst).toMatchObject({ usedPercent: 50, state: null, tone: "muted", staleAt: NOW });
+    expect(view.worst).toMatchObject({ usedPercent: 50, state: null, staleAt: NOW });
     // P4: the title says the data is not current and when it was measured.
     expect(indicatorTitle(en, view.worst, NOW)).toMatch(/^Claude Code · 5H: 50%\. Host unavailable, data from \d/);
   });

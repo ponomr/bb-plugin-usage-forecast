@@ -258,7 +258,7 @@ function FootRow({
         )}
         <TokensLine threadId={threadId} providerId={providerId} />
         <div className="ml-auto">
-          <CardActions polledAt={polledAt} now={now} short />
+          <CardActions polledAt={polledAt} now={now} />
         </div>
       </div>
       {open === "compacts" && compactions.length > 0 ? <RecentCompacts entries={compactions} now={now} heading={false} /> : null}
@@ -352,7 +352,6 @@ function Band() {
   // A provider that is not set up here or gives no limits goes behind «No data»; one that needs the user (an expired sign-in, an error) keeps its line, and so does the thread's own.
   const listed = others.filter((p) => p.windows.length > 0 || p.providerId === own || !quietStatus(p.status));
   const ctx = state?.context ? contextView(state.context) : null;
-  const data = snapshot.data;
   // C2: while all is calm and the details are closed, the band is the one row of windows.
   const alert = bandAlert(view, ctx?.tone ?? null, now);
   // Nothing to say about the limits: every window lasts, no stale data (P4), no provider error (an expired sign-in).
@@ -438,7 +437,7 @@ function Band() {
           </div>
           {ownHost?.pollError && view.kind !== "error" ? <Toned tone="amber">{s.pollFailed(ownHost.pollError)}</Toned> : null}
           <FootRow
-            compactions={data?.recentCompactions ?? []}
+            compactions={snapshot.data?.recentCompactions ?? []}
             noData={others.filter((p) => !listed.includes(p))}
             threadId={threadId}
             providerId={own}

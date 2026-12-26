@@ -119,38 +119,34 @@ function IconButton({
 }
 
 /**
- * `polledAt`: the shown host's last poll, null before the first. `children` go at the row's end.
- * `short`: only the data's age ("2m") before the buttons, the full sentence in its tooltip.
+ * `polledAt`: the shown host's last poll, null before the first. The row shows
+ * only the data's age ("2m"), the full sentence in its tooltip.
  */
 export function CardActions({
   polledAt,
   now,
   onNavigate,
-  short = false,
   styleToggle = false,
-  children,
 }: {
   polledAt: number | null;
   now: number;
   onNavigate?: () => void;
-  short?: boolean;
   styleToggle?: boolean;
-  children?: ReactNode;
 }) {
   const s = useStrings();
   const { refresh, pending, error } = useRefreshLimits();
   const openSettings = useOpenSettings();
   const { choose, failed } = useSetCardStyle();
   const full = pending ? s.refreshing : polledAt === null ? s.notPolledYet : s.updated(formatAgo(s, polledAt, now));
-  const text = short && !pending && polledAt !== null ? formatSpan(s, Math.max(0, now - polledAt)) : full;
+  const text = !pending && polledAt !== null ? formatSpan(s, Math.max(0, now - polledAt)) : full;
   return (
     <div className="flex flex-col gap-0.5" data-testid="card-actions">
       <div className="flex items-center gap-1">
         {styleToggle ? <StyleSwitch choose={choose} /> : null}
         <span
           // A phone's larger buttons leave less room: there the age wraps instead of being cut.
-          className={cn("min-w-0 flex-1 truncate text-muted-foreground max-md:pointer-coarse:whitespace-normal", short && "text-right tabular-nums")}
-          title={short ? full : undefined}
+          className="min-w-0 flex-1 truncate text-right text-muted-foreground tabular-nums max-md:pointer-coarse:whitespace-normal"
+          title={full}
           data-testid="card-age"
         >
           {text}
@@ -167,7 +163,6 @@ export function CardActions({
         >
           <GearIcon />
         </IconButton>
-        {children}
       </div>
       {error === null ? null : <Toned tone="red">{error}</Toned>}
       {failed ? <Toned tone="red">{s.cardStyleFailed}</Toned> : null}

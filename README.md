@@ -7,12 +7,11 @@ to its reset, shows how full the current thread's context window is and can
 compact a thread before it overflows.
 
 > [!NOTE]
-> Version 0.4.22, tested with bb 0.50.1 (works from 0.49.0) and Plugin SDK
-> 0.6.132. Limits appear only for providers that report them to bb (Claude
-> Code and Codex today) or to bb's usage view through another plugin (for
-> example Kimi or Gemini, from 0.4.52). Until 0.4.22 the plugin was called Usage Forecast;
-> its id, the `bb usage-forecast` CLI, the settings and the history stay the
-> same.
+> Works from bb 0.49.0, tested with 0.52.0. Limits appear only for providers
+> that report them to bb (Claude Code and Codex today) or to bb's usage view
+> through another plugin (for example Kimi or Gemini). Until 0.4.22 the plugin
+> was called Usage Forecast; its id, the `bb usage-forecast` CLI, the settings
+> and the history stay the same.
 
 ## Screenshots
 
@@ -360,7 +359,7 @@ right edge and the two rings in the sidebar footer.
 
 ## Install
 
-From the BB Community marketplace, once the entry is listed:
+From the BB Community marketplace:
 
 ```sh
 bb plugin install usage-forecast

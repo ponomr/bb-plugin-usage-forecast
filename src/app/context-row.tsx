@@ -4,11 +4,9 @@
 // card (Mac) shows the whole panel and adds the full override.
 
 import { useEffect, useState } from "react";
-import { useSettings } from "@get-bb/plugin-sdk/app";
 import {
   CONTEXT_LIMIT_MAX_TOKENS,
   CONTEXT_LIMIT_MIN_TOKENS,
-  THRESHOLD_DEFAULT_PERCENT,
   THRESHOLD_MAX_PERCENT,
   THRESHOLD_MIN_PERCENT,
   normalizeOverride,
@@ -114,10 +112,8 @@ const MODES: readonly ThreadOverride["autoCompact"][] = ["inherit", "off", "on"]
 
 function OverrideControl({ state }: { state: ThreadState }) {
   const s = useStrings();
-  const settings = useSettings();
   const { set, pending, error } = useSetOverride(state.threadId);
-  const globalThreshold = Number(settings.values?.autoCompactThresholdPercent ?? THRESHOLD_DEFAULT_PERCENT);
-  const current = state.override.thresholdPercent ?? globalThreshold;
+  const current = state.override.thresholdPercent ?? state.autoCompact.thresholdPercent;
   const [draft, setDraft] = useState(String(current));
   useEffect(() => setDraft(String(current)), [current]);
   const parsed = parseThreshold(draft);

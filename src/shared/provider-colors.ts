@@ -20,8 +20,7 @@ const same = (hex: string): ProviderColor => ({ light: hex, dark: hex });
  * `acp-gemini-cli`).
  */
 const BRAND: ReadonlyArray<readonly [key: string, color: ProviderColor]> = [
-  ["claude-code", { light: "#D97757", dark: "#E3896B" }], // Anthropic clay
-  ["claude", { light: "#D97757", dark: "#E3896B" }],
+  ["claude", { light: "#D97757", dark: "#E3896B" }], // Anthropic clay
   ["codex", { light: "#10A37F", dark: "#2BC49A" }], // OpenAI green
   ["openai", { light: "#10A37F", dark: "#2BC49A" }],
   ["gemini", { light: "#4285F4", dark: "#6EA0F7" }], // Google blue

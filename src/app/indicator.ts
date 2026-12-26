@@ -6,7 +6,6 @@
 
 import type { HostLimits, LimitsSnapshot, PoolLimits, ProviderLimits } from "../shared/contract";
 import { paceRank, type PaceState } from "../shared/pace";
-import type { Tone } from "../shared/thresholds";
 import { formatClock, limitPercentText, providerName, windowLabel, type NameOf } from "./format";
 import type { Strings } from "./i18n";
 import { hostStale, windowView, withoutForecast } from "./model";
@@ -28,7 +27,6 @@ export interface WorstWindow {
   resetsAt: number | null;
   /** The shown pace state; null for a window without a current pace. */
   state: PaceState | null;
-  tone: Tone;
   /** P4: when the window's data comes from a host that cannot be read now, the time it was measured; else null. */
   staleAt: number | null;
 }
@@ -171,7 +169,6 @@ export function indicatorView(snapshot: LimitsSnapshot | undefined, now: number,
           usedPercent: window.usedPercent,
           resetsAt: window.resetsAt,
           state: view.pace,
-          tone: view.tone,
           staleAt: source.staleAt.get(provider) ?? null,
         });
       }

@@ -109,9 +109,9 @@ export function withoutForecast(providers: readonly ProviderLimits[]): ProviderL
   return providers.map((p) => (isPoolAccount(p) ? p : { ...p, windows: p.windows.map((w) => ({ ...w, forecast: null, pace: null })) }));
 }
 
-/** The time of a host's newest measured data, else its last poll. */
-function dataTime(host: HostLimits): number | null {
-  const measured = host.providers.map((p) => p.measuredAt).filter((t): t is number => t !== null);
+/** The time of a host's newest measured data, else its last poll. The band counts every provider, the card those with windows. */
+export function dataTime(host: HostLimits, providers = host.providers): number | null {
+  const measured = providers.map((p) => p.measuredAt).filter((t): t is number => t !== null);
   return measured.length > 0 ? Math.max(...measured) : host.polledAt;
 }
 

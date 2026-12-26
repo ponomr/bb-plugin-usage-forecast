@@ -101,8 +101,8 @@ describe("context card section", () => {
 
 describe("AE6: per-thread override", () => {
   it("on with 70 sends the threshold", async () => {
-    const b = backend();
-    render(Section, props, b, { settings: { autoCompactThresholdPercent: 85 } });
+    const b = backend({ thread: threadState({ autoCompact: { ...threadState().autoCompact, thresholdPercent: 85 } }) });
+    render(Section, props, b);
     fireEvent.change(await select(), { target: { value: "on" } });
     await waitFor(() => expect(b.overrides).toEqual([{ autoCompact: "on" }]));
     const input = await thresholdInput();

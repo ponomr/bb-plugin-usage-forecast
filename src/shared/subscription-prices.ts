@@ -1,7 +1,6 @@
 // The `subscriptionPrices` setting: each provider's subscription price in USD
 // per month, for the Tokens view's payback line (the period's cost at API
-// prices against the subscription's price for the same time). The plugin
-// cannot know what a plan costs, so only what the user enters counts.
+// prices against the subscription's price for the same time).
 
 /** Average month length, so a 30-day period weighs a little under one month. */
 export const MONTH_MS = (365.25 / 12) * 24 * 3_600_000;

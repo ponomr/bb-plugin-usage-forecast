@@ -19,11 +19,8 @@
 
 import { z } from "zod";
 import { cleanMessage } from "../shared/messages";
-import { poolUsage } from "./pool";
+import { GET_METHOD, LIST_METHOD, poolUsage } from "./pool";
 import { withTimeout } from "./poller";
-
-export const LIST_METHOD = "provider-usage.v1.listResources";
-const GET_METHOD = "provider-usage.v1.getResource";
 
 /** bb's built-in publishers: their providers are in `usageLimits`, the pool has its own setting. */
 export const SKIPPED_PUBLISHERS: ReadonlySet<string> = new Set([
@@ -65,7 +62,6 @@ export interface ExtraSourcesDeps {
   rpc: SourceRpc;
   primaryHostId: () => Promise<string | null>;
   now?: () => number;
-  callTimeoutMs?: number;
   log?: { warn(message: string): void };
 }
 
@@ -118,13 +114,9 @@ export class ExtraSources {
     return out;
   }
 
-  private get callTimeout(): number {
-    return this.deps.callTimeoutMs ?? CALL_TIMEOUT_MS;
-  }
-
   private async read(r: Resource): Promise<unknown> {
     try {
-      const answer = await withTimeout(this.deps.rpc(r.pluginId, GET_METHOD, { resourceId: r.id, refresh: false }, resourceOutput), this.callTimeout);
+      const answer = await withTimeout(this.deps.rpc(r.pluginId, GET_METHOD, { resourceId: r.id, refresh: false }, resourceOutput), CALL_TIMEOUT_MS);
       const usage = poolUsage(answer.usage);
       if (usage === null) return { status: "error", message: `${r.pluginId}: unreadable usage` };
       this.warn(r.pluginId, null);
@@ -149,7 +141,7 @@ export class ExtraSources {
     const lists = await Promise.all(
       ids.map(async (pluginId) => {
         try {
-          const out = await withTimeout(this.deps.rpc(pluginId, LIST_METHOD, {}, resourcesOutput), this.callTimeout);
+          const out = await withTimeout(this.deps.rpc(pluginId, LIST_METHOD, {}, resourcesOutput), CALL_TIMEOUT_MS);
           return out.resources.map((r) => ({
             pluginId,
             id: r.id,

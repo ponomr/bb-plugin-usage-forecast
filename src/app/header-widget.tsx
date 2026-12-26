@@ -26,7 +26,7 @@ import type { Strings } from "./i18n";
 import { loopTab } from "./keys";
 import { windowView, type WindowView } from "./model";
 import { LimitsCard } from "./sidebar-card";
-import { Bar, CompactReset, Ink, PHONE_EDGE_32, SURFACE, SURFACE_HOVER } from "./ui";
+import { clampPercent, Bar, CompactReset, Ink, PHONE_EDGE_32, SURFACE, SURFACE_HOVER } from "./ui";
 
 const HEADER_ROW = "[data-testid=app-page-header-content-row]";
 const DOCK = "data-bb-header-addons";
@@ -121,7 +121,7 @@ interface Gauge {
 
 function gauge(s: Strings, w: LimitWindow, now: number): Gauge {
   const view = windowView(w, now);
-  const percent = limitPercent(s, Math.max(0, Math.min(100, w.usedPercent)));
+  const percent = limitPercent(s, clampPercent(w.usedPercent));
   const state = view.pace === null ? "" : `, ${s.paceStateName[view.pace]}`;
   const reset = w.resetsAt === null ? null : formatSpan(s, Math.max(0, w.resetsAt - now));
   return {
@@ -169,21 +169,13 @@ function HeaderLineGauge({ g }: { g: Gauge }) {
 }
 
 /** One provider for `providers`: its worst window's percent and that window's reset. */
-interface ProviderGauge {
-  providerId: string;
-  name: string;
-  view: WindowView;
-  percent: number;
-  reset: string | null;
-  title: string;
-}
+type ProviderGauge = Gauge & { providerId: string };
 
 function providerGauge(s: Strings, p: ProviderLimits, now: number, nameOf: NameOf): ProviderGauge | null {
   const w = worstWindowOf(p.windows, now);
   if (w === null) return null;
   const g = gauge(s, w, now);
-  const name = nameOf(p.providerId);
-  return { providerId: p.providerId, name, view: g.view, percent: g.percent, reset: g.reset, title: `${name} · ${g.title}` };
+  return { ...g, providerId: p.providerId, title: `${nameOf(p.providerId)} · ${g.title}` };
 }
 
 /** bb's record of an agent provider when it has artwork, else null. */
@@ -314,17 +306,14 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
     };
   }, [open]);
 
-  const gauges = view === null ? [] : [view.session, view.weekly].flatMap((w) => (w === null ? [] : [gauge(s, w, now)]));
+  const windows = view === null ? [] : [view.session, view.weekly].filter((w): w is LimitWindow => w !== null);
+  const gauges = windows.map((w) => gauge(s, w, now));
   const providers =
     style === "providers" ? headerProviders(s, snapshot, own, now, hidden).flatMap((p) => providerGauge(s, p, now, nameOf) ?? []) : [];
   const empty = style === "providers" ? providers.length === 0 : gauges.length === 0;
 
   // The phone's dot: the worst of what the desktop pill shows.
-  const candidates =
-    style === "providers"
-      ? providers.map((g) => g.view.window)
-      : [view?.session ?? null, view?.weekly ?? null].filter((w): w is LimitWindow => w !== null);
-  const worst = worstWindowOf(candidates, now);
+  const worst = worstWindowOf(style === "providers" ? providers.map((g) => g.view.window) : windows, now);
   const worstView = worst === null ? null : windowView(worst, now);
 
   const lead = style === "icon" && view !== null ? leadWindow(view.session, view.weekly, now) : null;
@@ -358,7 +347,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
       >
         {/* Narrower than 40rem (a phone) the header has no room for the windows: B5, a dot and the worst percent; `icon` fits. */}
         <span className="sm:hidden" data-testid="header-limits-phone">
-          {icon ?? <PhoneDot view={empty ? null : worstView} percent={worst === null ? null : limitPercent(s, Math.max(0, Math.min(100, worst.usedPercent)))} />}
+          {icon ?? <PhoneDot view={empty ? null : worstView} percent={worst === null ? null : limitPercent(s, clampPercent(worst.usedPercent))} />}
         </span>
         <span
           className={empty ? DESKTOP_ROW : style === "bars" ? DESKTOP_GRID : style === "line" ? DESKTOP_LINE : DESKTOP_ROW}

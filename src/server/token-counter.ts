@@ -356,7 +356,6 @@ export class TokenCounter {
         await this.write(state, { ...state, backfill: { ...state.backfill, done: true, threadsRead: read, threadsFailed: failed } });
       });
       this.deps.log.info(`token collection done: ${read} threads read, ${failed} failed`);
-      this.backfilling = false;
       if (counted || this.pendingInvalidate) this.deps.invalidate();
       this.pendingInvalidate = false;
     } catch (cause) {
