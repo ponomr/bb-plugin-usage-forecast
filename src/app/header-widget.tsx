@@ -18,10 +18,10 @@ import type { LimitWindow, ProviderLimits, ThreadCost } from "../shared/contract
 import { formatUsd } from "../shared/costs";
 import type { HeaderShow } from "../shared/setting-enums";
 import { formatPercent } from "../shared/thresholds";
-import { threadCostTitle, formatResetIn, formatSpan, limitPercent, limitPercentText, providerName, shortWindowLabel, windowLabel } from "./format";
+import { threadCostTitle, formatResetIn, formatSpan, limitPercent, limitPercentText, shortWindowLabel, windowLabel, type NameOf } from "./format";
 import { headerProviders, headerView, leadWindow, worstWindowOf } from "./header-model";
 import { providerStaleAt, staleNote } from "./indicator";
-import { useHeaderShow, useHiddenProviders, useNow, useSnapshot, useStrings, useThreadCost, useThreadState } from "./hooks";
+import { useHeaderShow, useHiddenProviders, useNow, useProviderName, useSnapshot, useStrings, useThreadCost, useThreadState } from "./hooks";
 import type { Strings } from "./i18n";
 import { loopTab } from "./keys";
 import { windowView, type WindowView } from "./model";
@@ -178,11 +178,11 @@ interface ProviderGauge {
   title: string;
 }
 
-function providerGauge(s: Strings, p: ProviderLimits, now: number): ProviderGauge | null {
+function providerGauge(s: Strings, p: ProviderLimits, now: number, nameOf: NameOf): ProviderGauge | null {
   const w = worstWindowOf(p.windows, now);
   if (w === null) return null;
   const g = gauge(s, w, now);
-  const name = providerName(s, p.providerId);
+  const name = nameOf(p.providerId);
   return { providerId: p.providerId, name, view: g.view, percent: g.percent, reset: g.reset, title: `${name} · ${g.title}` };
 }
 
@@ -202,7 +202,7 @@ type ProviderArt = ReturnType<typeof useProviderArt>;
 function ProviderMark({ id, artOf, className }: { id: string; artOf: ProviderArt; className: string }) {
   const s = useStrings();
   const art = artOf(id);
-  const name = providerName(s, id);
+  const name = useProviderName()(id);
   if (art !== null) return <ProviderIcon providerKind="agent" provider={art} className={`${className} shrink-0`} aria-label={name} />;
   return (
     <span className="font-semibold" data-provider-label="">
@@ -285,6 +285,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
   const snapshot = useSnapshot().data;
   const thread = useThreadState(threadId).data;
   const artOf = useProviderArt();
+  const nameOf = useProviderName();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -315,7 +316,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
 
   const gauges = view === null ? [] : [view.session, view.weekly].flatMap((w) => (w === null ? [] : [gauge(s, w, now)]));
   const providers =
-    style === "providers" ? headerProviders(s, snapshot, own, now, hidden).flatMap((p) => providerGauge(s, p, now) ?? []) : [];
+    style === "providers" ? headerProviders(s, snapshot, own, now, hidden).flatMap((p) => providerGauge(s, p, now, nameOf) ?? []) : [];
   const empty = style === "providers" ? providers.length === 0 : gauges.length === 0;
 
   // The phone's dot: the worst of what the desktop pill shows.
@@ -332,7 +333,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
       <IconGauge g={gauge(s, lead, now)} providerId={view.provider.providerId} artOf={artOf} />
     );
 
-  const name = view === null ? null : providerName(s, view.provider.providerId);
+  const name = view === null ? null : nameOf(view.provider.providerId);
   const staleAt = view === null || snapshot === undefined ? null : providerStaleAt(snapshot, view.provider.providerId, now);
   const label = empty
     ? `${s.indicatorLabel}: ${s.noLimitsData}`

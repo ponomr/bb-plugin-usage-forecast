@@ -5,13 +5,13 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import type { LimitWindow } from "../shared/contract";
-import { limitPercentText, providerName, windowLabel } from "./format";
+import { limitPercentText, windowLabel } from "./format";
 import { headerView } from "./header-model";
 import { STRINGS, type Strings } from "./i18n";
 import { indicatorTitle, indicatorView, providerStaleAt, staleNote, worstSource } from "./indicator";
 import { ringWindow, windowView, type RingWindow } from "./model";
 import { createStore } from "./store";
-import { storedLanguage, useHiddenProviders, useNow, useRememberLanguage, useSnapshot, useStrings } from "./hooks";
+import { storedLanguage, useHiddenProviders, useNow, useProviderName, useRememberLanguage, useSnapshot, useStrings } from "./hooks";
 
 interface IndicatorState {
   title: string;
@@ -42,7 +42,7 @@ function ringsTitle(s: Strings, host: string | null, provider: string, windows: 
     const pace = windowView(w, now).pace;
     return [`${windowLabel(s, w.label, w.model)}: ${limitPercentText(s, w.usedPercent)}${pace === null ? "" : `, ${s.paceStateName[pace]}`}`];
   });
-  const head = host === null ? providerName(s, provider) : `${host} · ${providerName(s, provider)}`;
+  const head = host === null ? provider : `${host} · ${provider}`;
   return `${head} · ${parts.join(" · ")}${staleNote(s, stale, now)}`;
 }
 
@@ -54,8 +54,9 @@ export function IndicatorFeeder() {
   const now = useNow();
   const hidden = useHiddenProviders();
   const snapshot = useSnapshot().data;
+  const nameOf = useProviderName();
   const worst = snapshot === undefined ? null : indicatorView(snapshot, now, hidden).worst;
-  let title = snapshot === undefined ? s.indicatorLabel : indicatorTitle(s, worst, now);
+  let title = snapshot === undefined ? s.indicatorLabel : indicatorTitle(s, worst, now, nameOf);
   let outer: RingWindow | null = null;
   let inner: RingWindow | null = null;
   if (snapshot !== undefined) {
@@ -64,7 +65,7 @@ export function IndicatorFeeder() {
       outer = ringWindow(s, view.session, now);
       inner = ringWindow(s, view.weekly, now);
       const id = view.provider.providerId;
-      title = ringsTitle(s, worstSource(s, worst), id, [view.session, view.weekly], now, providerStaleAt(snapshot, id, now));
+      title = ringsTitle(s, worstSource(s, view.worst), nameOf(id), [view.session, view.weekly], now, providerStaleAt(snapshot, id, now));
     }
   }
   useEffect(() => setIndicatorState({ title, outer, inner }));

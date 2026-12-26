@@ -219,7 +219,7 @@ function numbered<T extends { providerId: string }>(accounts: readonly T[]): { a
 export class PoolPoller {
   private failures = 0;
   private lastAttemptAt: number | null = null;
-  private inFlight: Promise<void> | null = null;
+  private running: { fresh: boolean; result: Promise<void> } | null = null;
   private warned: string | null = null;
   private statusWarned: string | null = null;
   private readonly now: () => number;
@@ -245,7 +245,8 @@ export class PoolPoller {
 
   /**
    * Polls the pool now when the setting is on; `fresh` asks bb to read the
-   * usage again instead of its cache. Concurrent calls share one poll. Never throws.
+   * usage again instead of its cache. Concurrent calls share one poll, but a
+   * `fresh` one waits for a poll of the cache to end and runs. Never throws.
    */
   async poll(fresh = true): Promise<void> {
     try {
@@ -253,10 +254,16 @@ export class PoolPoller {
     } catch {
       return;
     }
-    this.inFlight ??= this.run(fresh).finally(() => {
-      this.inFlight = null;
+    while (this.running !== null) {
+      const { fresh: covers, result } = this.running;
+      await result;
+      if (covers || !fresh) return;
+    }
+    const result = this.run(fresh).finally(() => {
+      this.running = null;
     });
-    return this.inFlight;
+    this.running = { fresh, result };
+    return result;
   }
 
   private warn(text: string | null): void {

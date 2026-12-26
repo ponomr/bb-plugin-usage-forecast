@@ -13,7 +13,7 @@ import type { LimitsSnapshot, ProviderLimits, ThreadState } from "../shared/cont
 import { planText } from "../shared/plan";
 import { formatPercent } from "../shared/thresholds";
 import { CompactButton, ContextPanel, ContextSummary } from "./context-row";
-import { threadCostTitle, formatClock, formatSpan, formatTokens, providerName, shortWindowLabel, statusText } from "./format";
+import { threadCostTitle, formatClock, formatSpan, formatTokens, shortWindowLabel, statusText } from "./format";
 import { autoCompactNext } from "./auto-compact-next";
 import { useCompact, useComposerThreadId, useExpanded, useHiddenProviders, useHideProvider, useNow, useProviderName, useSetOverride, useSnapshot, useThreadState, useTokens, type CompactState, useBandShown, useStrings } from "./hooks";
 import { bannerView, bandAlert, contextView, headline, threadHost, windowView, type BannerView } from "./model";
@@ -28,6 +28,7 @@ import { CollapsedRow, WindowList, WindowPercent, ProviderHeader, Credits, Provi
 
 function Status({ view, now }: { view: BannerView; now: number }) {
   const s = useStrings();
+  const nameOf = useProviderName();
   switch (view.kind) {
     case "loading":
       return <span className="inline-block h-3 w-40 animate-pulse rounded bg-muted" aria-label={s.loading} />;
@@ -46,7 +47,7 @@ function Status({ view, now }: { view: BannerView; now: number }) {
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
           {head === null ? (
             <span className="text-muted-foreground">
-              {providerName(s, primary.providerId)}
+              {nameOf(primary.providerId)}
               {plan === null ? "" : ` · ${plan}`}
             </span>
           ) : (
@@ -337,10 +338,11 @@ function Band() {
   const [expanded, setExpanded] = useExpanded();
   const now = useNow();
   const hidden = useHiddenProviders();
+  const nameOf = useProviderName();
   if (threadId === null) return null;
 
   const state = thread.data;
-  const view = bannerView(s, snapshot.data, snapshot.error?.message ?? null, state, now, hidden);
+  const view = bannerView(s, snapshot.data, snapshot.error?.message ?? null, state, now, hidden, nameOf);
   const host = snapshot.data === undefined ? null : threadHost(snapshot.data.hosts, state?.hostId);
   const ownHost = host === null || typeof host === "string" ? null : host;
   const primary = view.kind === "limits" ? view.primary : null;

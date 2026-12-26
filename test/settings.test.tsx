@@ -17,7 +17,7 @@ import {
 } from "../src/app/format";
 import { browserLang, LANG, LANGUAGE, resolveLang } from "../src/shared/setting-enums";
 import { HOUR_MS } from "../src/shared/windows";
-import { backend, callsTo, entry, provider, render, snapshot, win } from "./app-fixtures";
+import { backend, callsTo, entry, GROK, provider, render, snapshot, win } from "./app-fixtures";
 
 let Section: React.ComponentType<object>;
 let Preview: React.ComponentType<object>;
@@ -52,6 +52,12 @@ describe("settings section", () => {
     await waitFor(() => expect(callsTo(b, "refresh")).toHaveLength(1));
   });
 
+  it("names a provider as bb does (UF-44)", async () => {
+    render(Section, {}, backend({ snapshot: snapshot([provider("acp-grok", [])], { recentCompactions: [entry(1, { providerId: "acp-grok" })] }) }), { providers: GROK });
+    await waitFor(() => expect(screen.getByTestId("usage-settings").textContent).toContain("Grok Build: ok"));
+    expect(screen.getByTestId("usage-settings").textContent).toContain("(Grok Build), auto");
+  });
+
   it("shows auto compact off by default", async () => {
     render(Section, {}, backend({ snapshot: snapshot([], { polledAt: null }) }), { settings: {} });
     const root = await screen.findByTestId("usage-settings");
@@ -65,6 +71,7 @@ describe("settings section", () => {
     expect(root.textContent).toContain("Авто-компакт: выкл. Опрос лимитов: авто.");
     await waitFor(() => expect(root.textContent).toContain("Последний опрос: только что"));
     expect(screen.getByRole("button", { name: "Обновить сейчас" })).toBeTruthy();
+    expect(root.textContent).toContain("Claude Code: в порядке");
   });
 });
 

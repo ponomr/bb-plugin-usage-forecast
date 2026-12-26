@@ -1,5 +1,5 @@
 // Per-host storage: the legacy owner keeps the pre-0.4.6 keys, every other
-// host has its own keys, and the host index stays bounded.
+// host has its own keys, and the host index stays bounded; the compact log.
 
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it } from "vitest";
@@ -11,6 +11,7 @@ import {
   type HostEntry,
   type StoredLatest,
 } from "../src/server/storage";
+import type { CompactLogEntry } from "../src/shared/contract";
 import { HOUR_MS } from "../src/shared/windows";
 import { MIN, NOW } from "./helpers";
 
@@ -129,5 +130,40 @@ describe("host index", () => {
     const { storage } = setup();
     const hosts = [host("h0", NOW), ...Array.from({ length: MAX_HOSTS - 1 }, (_, i) => host(`p${i}`, NOW + i)), host("never", null)];
     expect(await storage.setHostIndex({ legacyOwner: "h0", hosts })).toEqual(["never"]);
+  });
+});
+
+describe("compact log", () => {
+  const logged = (threadId: string, at: number): CompactLogEntry => ({
+    threadId,
+    providerId: "codex",
+    at,
+    trigger: "auto",
+    beforePercent: 85,
+    afterPercent: null,
+    result: "compacted",
+    message: null,
+  });
+
+  it("keeps the writes of two threads that compact at once (UF-44)", async () => {
+    const { storage } = setup();
+    await Promise.all([storage.prependLog(logged("a", 1)), storage.prependLog(logged("b", 2))]);
+    expect((await storage.log()).map((e) => e.threadId).sort()).toEqual(["a", "b"]);
+    await Promise.all([storage.updateLog("a", 1, { afterPercent: 30 }), storage.prependLog(logged("c", 3)), storage.updateLog("b", 2, { afterPercent: 40 })]);
+    expect((await storage.log()).map((e) => [e.threadId, e.afterPercent])).toEqual([
+      ["c", null],
+      ["b", 40],
+      ["a", 30],
+    ]);
+  });
+
+  it("a failed write does not stop the next one", async () => {
+    const { kv, storage } = setup();
+    const set = kv.set.bind(kv);
+    kv.set = async () => Promise.reject(new Error("kv down"));
+    await expect(storage.prependLog(logged("a", 1))).rejects.toThrow("kv down");
+    kv.set = set;
+    await storage.prependLog(logged("b", 2));
+    expect((await storage.log()).map((e) => e.threadId)).toEqual(["b"]);
   });
 });

@@ -2,13 +2,13 @@
 // windows. In a thread it is the provider the band shows (the thread's own
 // provider when it has windows, else the worst one of the thread's host);
 // elsewhere, or while the thread is not known, the provider of the worst
-// window across every host. With the pool first, a pool account stands in
+// window across every host that has one of the two. With the pool first, a pool account stands in
 // for its provider (`sourceHosts`).
 
 import type { LimitWindow, LimitsSnapshot, ProviderLimits } from "../shared/contract";
 import { paceRank } from "../shared/pace";
 import type { Strings } from "./i18n";
-import { compareWorst, indicatorView } from "./indicator";
+import { compareWorst, indicatorView, type WorstWindow } from "./indicator";
 import { bannerView, isWeekly, windowView } from "./model";
 
 interface HeaderView {
@@ -17,6 +17,8 @@ interface HeaderView {
   session: LimitWindow | null;
   /** The weekly window of all models, or null when the provider has none. */
   weekly: LimitWindow | null;
+  /** Outside a thread, the worst window of the provider, with its host; else null. */
+  worst: WorstWindow | null;
 }
 
 /** The provider's 5-hour and all-model weekly windows. */
@@ -29,7 +31,7 @@ export function headerWindows(provider: ProviderLimits): { session: LimitWindow 
 
 /**
  * `thread`: the open thread's state, undefined while it loads or outside a
- * thread. Null when no provider has windows.
+ * thread. Null when no provider has either window.
  */
 export function headerView(
   s: Strings,
@@ -39,23 +41,24 @@ export function headerView(
   hidden: readonly string[] = [],
 ): HeaderView | null {
   if (snapshot === undefined) return null;
-  let provider: ProviderLimits | null = null;
   if (thread !== undefined) {
     const band = bannerView(s, snapshot, null, thread, now, hidden);
-    if (band.kind === "limits") provider = band.primary;
+    if (band.kind === "limits") return withWindows(band.primary, null);
   }
-  if (provider === null) {
-    const view = indicatorView(snapshot, now, hidden);
-    const worst = view.worst;
-    if (worst !== null) {
-      const group = view.source.find((g) => g.hostId === worst.hostId) ?? view.source[0];
-      provider = group?.providers.find((e) => e.provider.providerId === worst.providerId)?.provider ?? null;
-    }
+  const { ranked, source } = indicatorView(snapshot, now, hidden);
+  for (const worst of ranked) {
+    const group = source.find((g) => g.hostId === worst.hostId);
+    const provider = group?.providers.find((e) => e.provider.providerId === worst.providerId)?.provider;
+    const view = provider === undefined ? null : withWindows(provider, worst);
+    if (view !== null) return view;
   }
-  if (provider === null) return null;
+  return null;
+}
+
+/** Null for a provider with neither window: one with model windows only (Antigravity). */
+function withWindows(provider: ProviderLimits, worst: WorstWindow | null): HeaderView | null {
   const { session, weekly } = headerWindows(provider);
-  if (session === null && weekly === null) return null;
-  return { provider, session, weekly };
+  return session === null && weekly === null ? null : { provider, session, weekly, worst };
 }
 
 /**

@@ -9,7 +9,7 @@ import { lastingBudget, mainProjection } from "../shared/forecast";
 import { paceRank, paceStateTone, rawPaceState, worsePace, type PaceState } from "../shared/pace";
 import { DAY_MS } from "../shared/windows";
 import { isHidden } from "../shared/hidden-providers";
-import { formatClock, formatResetIn, formatRunOut, formatSpan, formatTime, limitPercent, providerName, showsLeft, statusText, windowLabel } from "./format";
+import { formatClock, formatResetIn, formatRunOut, formatSpan, formatTime, limitPercent, providerName, showsLeft, statusText, windowLabel, type NameOf } from "./format";
 import type { Strings } from "./i18n";
 import { isPoolAccount, poolStaleAt, sourceHosts } from "./pool";
 
@@ -63,9 +63,9 @@ export type BannerView =
   | { kind: "limits"; primary: ProviderLimits; others: ProviderLimits[]; staleSince: number | null };
 
 /** One line of reasons, e.g. "Claude Code: sign-in expired · Codex: not installed". */
-function reasonsLine(s: Strings, providers: readonly ProviderLimits[]): string {
+function reasonsLine(s: Strings, providers: readonly ProviderLimits[], nameOf: NameOf): string {
   return providers
-    .map((p) => `${providerName(s, p.providerId)}: ${statusText(s, p.status, p.message) ?? s.noWindows}`)
+    .map((p) => `${nameOf(p.providerId)}: ${statusText(s, p.status, p.message) ?? s.noWindows}`)
     .join(" · ");
 }
 
@@ -122,6 +122,7 @@ export function bannerView(
   thread: { providerId: string | null; hostId: string | null } | undefined,
   now: number,
   hidden: readonly string[] = [],
+  nameOf: NameOf = (id) => providerName(s, id),
 ): BannerView {
   if (snapshot === undefined) return errorMessage === null ? { kind: "loading" } : { kind: "error", message: errorMessage };
   if (snapshot.polledAt === null) return { kind: "empty" };
@@ -145,7 +146,7 @@ export function bannerView(
   if (providers.length === 0) {
     return host.pollError === null ? { kind: "reasons", text: s.noProviders } : { kind: "error", message: host.pollError };
   }
-  return { kind: "reasons", text: reasonsLine(s, providers) };
+  return { kind: "reasons", text: reasonsLine(s, providers, nameOf) };
 }
 
 // --- Windows -----------------------------------------------------------------

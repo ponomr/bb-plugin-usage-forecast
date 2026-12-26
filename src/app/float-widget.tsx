@@ -13,9 +13,9 @@ import { createPortal } from "react-dom";
 import { experimental_usePluginId, useBbContext } from "@get-bb/plugin-sdk/app";
 import type { ProviderLimits } from "../shared/contract";
 import { formatPercent } from "../shared/thresholds";
-import { limitPercent, limitPercentText, providerName, shortWindowLabel } from "./format";
+import { limitPercent, limitPercentText, shortWindowLabel, type NameOf } from "./format";
 import { headerProviders, headerView, headerWindows } from "./header-model";
-import { pluginSettingsPath, readStored, useFloatWidget, useHiddenProviders, useNow, usePathname, useSnapshot, useStrings, useThreadState, writeStored } from "./hooks";
+import { pluginSettingsPath, readStored, useFloatWidget, useHiddenProviders, useNow, usePathname, useProviderName, useSnapshot, useStrings, useThreadState, writeStored } from "./hooks";
 import type { Strings } from "./i18n";
 import { ringWindow, windowView } from "./model";
 import { Rings } from "./ring-icon";
@@ -55,22 +55,25 @@ export function floatTopPx(share: number, viewport: number, height: number): num
   return Math.round(Math.max(min, Math.min(max, share * viewport)));
 }
 
-function briefName(s: Strings, providerId: string): string {
-  return Object.hasOwn(s.providerBrief, providerId) ? s.providerBrief[providerId]! : providerName(s, providerId);
+/** A provider's short name, else the one bb shows. */
+function useBriefName(): NameOf {
+  const s = useStrings();
+  const nameOf = useProviderName();
+  return (id) => (Object.hasOwn(s.providerBrief, id) ? s.providerBrief[id]! : nameOf(id));
 }
 
 /** One provider's line: «Claude 5H 41% W 38%». */
-function lineText(s: Strings, p: ProviderLimits): string {
+function lineText(s: Strings, p: ProviderLimits, briefName: NameOf): string {
   const { session, weekly } = headerWindows(p);
   const parts = [session, weekly].flatMap((w) => (w === null ? [] : [`${shortWindowLabel(s, w.label, w.model)} ${limitPercentText(s, w.usedPercent)}`]));
-  return [briefName(s, p.providerId), ...parts].join(" ");
+  return [briefName(p.providerId), ...parts].join(" ");
 }
 
 function FloatLine({ s, provider, now }: { s: Strings; provider: ProviderLimits; now: number }) {
   const { session, weekly } = headerWindows(provider);
   return (
     <span className="flex items-baseline gap-1.5 whitespace-nowrap" data-provider={provider.providerId}>
-      <span className="font-medium">{briefName(s, provider.providerId)}</span>
+      <span className="font-medium">{useBriefName()(provider.providerId)}</span>
       {[session, weekly].map((w) =>
         w === null ? null : (
           <span key={w.label} className="inline-flex items-baseline gap-0.5" data-window={w.label}>
@@ -90,7 +93,7 @@ function FloatBig({ s, provider, now }: { s: Strings; provider: ProviderLimits; 
   const { session, weekly } = headerWindows(provider);
   return (
     <span className="contents" data-provider={provider.providerId}>
-      <span className="col-span-2 pb-1.5 font-semibold [[data-provider]+[data-provider]>&]:pt-3">{briefName(s, provider.providerId)}</span>
+      <span className="col-span-2 pb-1.5 font-semibold [[data-provider]+[data-provider]>&]:pt-3">{useBriefName()(provider.providerId)}</span>
       {[session, weekly].map((w, i) => (w === null ? <span key={i} /> : <WindowFigure key={i} window={w} label={shortWindowLabel(s, w.label, w.model)} now={now} />))}
     </span>
   );
@@ -135,6 +138,7 @@ function FloatWidget() {
   const snapshot = useSnapshot().data;
   const { threadId } = useBbContext();
   const thread = useThreadState(threadId).data;
+  const briefName = useBriefName();
   const pluginId = experimental_usePluginId();
   const topKey = `${pluginId}:float-top`;
   const foldKey = `${pluginId}:float-folded`;
@@ -176,7 +180,7 @@ function FloatWidget() {
   const badge = headerView(s, snapshot, own, now, hidden);
   const outer = ringWindow(s, badge?.session ?? null, now);
   const inner = ringWindow(s, badge?.weekly ?? null, now);
-  const summary = providers.length === 0 ? `${s.indicatorLabel}: ${s.noLimitsData}` : providers.map((p) => lineText(s, p)).join(" · ");
+  const summary = providers.length === 0 ? `${s.indicatorLabel}: ${s.noLimitsData}` : providers.map((p) => lineText(s, p, briefName)).join(" · ");
   const top = floatTopPx(share, viewport, height);
 
   return (

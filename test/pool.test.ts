@@ -193,6 +193,14 @@ describe("PoolPoller", () => {
     expect(fake.calls.find((c) => c.method === "provider-usage.v1.getResource")?.input).toEqual({ resourceId: "res_1", refresh: true });
   });
 
+  it("a manual poll during a scheduled one still asks for fresh numbers, once (UF-44)", async () => {
+    const { fake, poller } = setup();
+    fake.resources = [{ id: "res_1", providerId: "codex", usage: usage(10, 20) }];
+    await Promise.all([poller.poll(false), poller.poll(), poller.poll()]);
+    const reads = fake.calls.filter((c) => c.method === "provider-usage.v1.getResource").map((c) => c.input?.refresh);
+    expect(reads).toEqual([false, true]);
+  });
+
   it("waits for the interval between ticks and backs off after a failure", async () => {
     const { fake, poller, clock } = setup();
     fake.listFails = "Plugin account-pool is not installed";

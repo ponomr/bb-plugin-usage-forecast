@@ -7,7 +7,7 @@
 import type { HostLimits, LimitsSnapshot, PoolLimits, ProviderLimits } from "../shared/contract";
 import { paceRank, type PaceState } from "../shared/pace";
 import type { Tone } from "../shared/thresholds";
-import { formatClock, limitPercentText, providerName, windowLabel } from "./format";
+import { formatClock, limitPercentText, providerName, windowLabel, type NameOf } from "./format";
 import type { Strings } from "./i18n";
 import { hostStale, windowView, withoutForecast } from "./model";
 import { accountGroups, hostName } from "../shared/accounts";
@@ -52,6 +52,8 @@ export interface IndicatorGroup {
 
 interface IndicatorView {
   worst: WorstWindow | null;
+  /** Every current window of the `source` hosts, worst first. */
+  ranked: WorstWindow[];
   /** The card's tabs: the hosts, and the pool first or last when it is on. */
   groups: IndicatorGroup[];
   /** The hosts the compact widgets draw from, a pool account standing in when the pool is first (`sourceHosts`). */
@@ -75,7 +77,7 @@ export function compareWorst(a: Ranked, b: Ranked): number {
   return rank(b) - rank(a) || b.usedPercent - a.usedPercent || (a.resetsAt ?? Infinity) - (b.resetsAt ?? Infinity);
 }
 
-const EMPTY: IndicatorView = { worst: null, groups: [], source: [], defaultGroup: undefined, showHosts: false, unavailable: [] };
+const EMPTY: IndicatorView = { worst: null, ranked: [], groups: [], source: [], defaultGroup: undefined, showHosts: false, unavailable: [] };
 
 interface HostGroups {
   groups: IndicatorGroup[];
@@ -84,6 +86,9 @@ interface HostGroups {
   /** Hosts that cannot be read now and have nothing listed. */
   unavailable: HostLimits[];
 }
+
+/** Whether the host's answer counts: a host whose poll failed keeps its last good windows (`error` answers keep them), which show marked stale. */
+const hasData = (p: ProviderLimits, host: HostLimits) => p.status === "ok" || (p.status === "error" && hostStale(host));
 
 /** One group per host that lists a provider with windows; an account shared by hosts is listed on each from its newest answer. */
 function hostGroups(hosts: readonly HostLimits[], now: number, hidden: readonly string[]): HostGroups {
@@ -98,8 +103,7 @@ function hostGroups(hosts: readonly HostLimits[], now: number, hidden: readonly 
     let bestHost = -1;
     for (const i of members) {
       const p = providersOf[i]!.find((x) => x.providerId === providerId);
-      // A host whose poll failed keeps its last good windows (`error` answers keep them); they show marked stale.
-      if (p === undefined || !(p.status === "ok" || (p.status === "error" && hostStale(hosts[i]!)))) continue;
+      if (p === undefined || !hasData(p, hosts[i]!)) continue;
       if (best === null || (p.measuredAt ?? -Infinity) > (best.measuredAt ?? -Infinity)) {
         best = p;
         bestHost = i;
@@ -149,7 +153,7 @@ export function indicatorView(snapshot: LimitsSnapshot | undefined, now: number,
 
   const hosts = sourceHosts(snapshot, now);
   const source = hosts === snapshot.hosts ? machines : hostGroups(hosts, now, hidden);
-  let worst: WorstWindow | null = null;
+  const ranked: WorstWindow[] = [];
   for (const group of source.groups) {
     for (const { provider } of group.providers) {
       const pooled = isPoolAccount(provider);
@@ -157,7 +161,7 @@ export function indicatorView(snapshot: LimitsSnapshot | undefined, now: number,
         // A passed reset: the percent belongs to the finished window.
         if (window.resetsAt !== null && window.resetsAt <= now) continue;
         const view = windowView(window, now);
-        const candidate: WorstWindow = {
+        ranked.push({
           hostName: showHosts && !pooled ? group.hostName : null,
           hostId: group.hostId,
           pool: pooled,
@@ -169,19 +173,20 @@ export function indicatorView(snapshot: LimitsSnapshot | undefined, now: number,
           state: view.pace,
           tone: view.tone,
           staleAt: source.staleAt.get(provider) ?? null,
-        };
-        if (worst === null || compareWorst(candidate, worst) < 0) worst = candidate;
+        });
       }
     }
   }
-  const w = worst as WorstWindow | null;
+  ranked.sort(compareWorst);
+  const worst = ranked[0] ?? null;
   const defaultGroup =
     (pool?.position === "first" ? tab! : undefined) ??
-    (w === null ? undefined : groups.find((g) => !g.pool && g.hostId === w.hostId)) ??
+    (worst === null ? undefined : groups.find((g) => !g.pool && g.hostId === worst.hostId)) ??
     groups[0];
 
   return {
     worst,
+    ranked,
     groups,
     source: source.groups,
     defaultGroup,
@@ -200,7 +205,7 @@ export function providerStaleAt(snapshot: LimitsSnapshot, providerId: string, no
   for (const host of sourceHosts(snapshot, now)) {
     const p = host.providers.find((x) => x.providerId === providerId);
     if (p !== undefined && isPoolAccount(p)) return poolStaleAt(p, now);
-    if (p?.status !== "ok" || p.windows.length === 0) continue;
+    if (p === undefined || !hasData(p, host) || p.windows.length === 0) continue;
     if (!hostStale(host)) return null;
     const at = p.measuredAt ?? host.polledAt;
     if (at !== null && (latest === null || at > latest)) latest = at;
@@ -220,10 +225,10 @@ export function worstSource(s: Strings, worst: Pick<WorstWindow, "hostName" | "p
 }
 
 /** The ring's title, e.g. "laptop · Claude Code · 5H: 92%, critical". */
-export function indicatorTitle(s: Strings, worst: WorstWindow | null, now: number): string {
+export function indicatorTitle(s: Strings, worst: WorstWindow | null, now: number, nameOf: NameOf = (id) => providerName(s, id)): string {
   if (worst === null) return `${s.indicatorLabel}: ${s.noLimitsData}`;
   const value = limitPercentText(s, worst.usedPercent);
-  const parts = [providerName(s, worst.providerId), windowLabel(s, worst.label, worst.model)];
+  const parts = [nameOf(worst.providerId), windowLabel(s, worst.label, worst.model)];
   const source = worstSource(s, worst);
   if (source !== null) parts.unshift(source);
   const state = worst.state === null ? "" : `, ${s.paceStateName[worst.state]}`;

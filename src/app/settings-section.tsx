@@ -10,8 +10,8 @@ import {
   type CompactLogEntry,
 } from "../shared/contract";
 import { AUTO_COMPACT, POLL_EVERY } from "../shared/setting-enums";
-import { compactEntryText, formatAgo, providerName, shortTokens, statusText } from "./format";
-import { useNow, useRefreshLimits, useSnapshot, useStrings } from "./hooks";
+import { compactEntryText, formatAgo, shortTokens, statusText } from "./format";
+import { useNow, useProviderName, useRefreshLimits, useSnapshot, useStrings } from "./hooks";
 import { providersOfHosts } from "./model";
 import { Toned } from "./ui";
 import { Button } from "../../components/ui/button";
@@ -27,6 +27,7 @@ export function RecentCompacts({
   heading?: boolean;
 }) {
   const s = useStrings();
+  const nameOf = useProviderName();
   if (entries.length === 0) return null;
   return (
     <section className="flex flex-col gap-1">
@@ -34,7 +35,7 @@ export function RecentCompacts({
       <ul className="flex flex-col gap-0.5" aria-label={s.recentCompacts}>
         {entries.map((e) => (
           <li key={`${e.threadId}:${e.at}`} className="text-muted-foreground" title={e.message ?? undefined}>
-            {formatAgo(s, e.at, now)} — {compactEntryText(s, e)}
+            {formatAgo(s, e.at, now)} — {compactEntryText(s, e, nameOf)}
           </li>
         ))}
       </ul>
@@ -47,6 +48,7 @@ export function SettingsSection() {
   const settings = useSettings();
   const snapshot = useSnapshot();
   const now = useNow();
+  const nameOf = useProviderName();
   const { refresh, pending, error } = useRefreshLimits();
 
   const values = settings.values ?? {};
@@ -89,7 +91,7 @@ export function SettingsSection() {
           <ul className="flex flex-col">
             {providers.map((p) => (
               <li key={p.providerId}>
-                {providerName(s, p.providerId)}: {statusText(s, p.status, p.message) ?? "ok"}
+                {nameOf(p.providerId)}: {statusText(s, p.status, p.message) ?? s.statusOk}
               </li>
             ))}
           </ul>

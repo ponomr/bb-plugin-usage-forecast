@@ -4,6 +4,40 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.94 — 2026-12-26
+
+### Fixed
+
+Bugs found by the code audit of 2026-12-25, each with a test that failed on it.
+
+- A refresh pressed while one host was read after its turn returned with that
+  host alone; now every host is read. After a redeemed Codex reset the limits
+  are read again even when a poll was already running.
+- Outside a thread, a provider with model windows only (Antigravity) as the
+  worst one emptied the header and the ring; the worst provider with a 5-hour
+  or weekly window is shown instead.
+- When every provider of a host failed, the header and the ring's tooltip
+  showed its last percents as current; they now say from when they are.
+- The payback line vanished when another host had the provider not installed or
+  signed out, and counted a shared subscription twice after one of its hosts
+  signed out.
+- `subscriptionPrices` reads a decimal comma («codex=4,99» was $4) and a comma
+  between thousands.
+- After a redeemed reset the number of credits left could stay old for 15
+  minutes.
+- A manual refresh of the account pool during a scheduled one got bb's cached
+  numbers.
+- With nine or more providers the «W limit» lines and the top threads by limit
+  window had no data.
+- After one failed write the settings form's labels no longer followed the
+  language until the plugin was reloaded.
+- Two threads compacting at the same moment could lose one entry of the
+  compact log.
+- A third-party provider is named as bb names it («Grok Build») in the header,
+  the ring's tooltip, the limits card, the band, the floating widget, the
+  thread's context and the settings, not by its id.
+- The settings page says «в порядке» instead of «ok» in Russian.
+
 ## 0.4.93 — 2026-12-25
 
 ### Changed

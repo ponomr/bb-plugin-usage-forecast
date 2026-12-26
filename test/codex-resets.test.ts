@@ -251,6 +251,27 @@ describe("CodexResets", () => {
     expect(t.consumes.map((c) => c.key)).toEqual(["key-1", "key-2"]);
   });
 
+  it("consume re-reads the count when a read from before it is still running (UF-44)", async () => {
+    const t = setupResets({ h1: ok(2) });
+    let release = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const read = t.host.credits;
+    t.host.credits = async (hostId) => {
+      const answer = await read(hostId);
+      if (t.reads.length === 1) await gate;
+      return answer;
+    };
+    const before = t.resets.refresh(["h1"]);
+    const consumed = t.resets.consume("h1");
+    await new Promise((r) => setTimeout(r, 0));
+    release();
+    await before;
+    expect(await consumed).toEqual({ status: "ok", outcome: "reset", available: 1 });
+    expect(t.resets.summary("h1")?.available).toBe(1);
+  });
+
   it("codexHosts: connected hosts whose Codex answered ok", () => {
     const h = (hostId: string | null, status: string, connected = true) => ({ hostId, connected, latest: { providers: [{ providerId: "codex", status }] } });
     expect(codexHosts([h("a", "ok"), h("b", "error"), h(null, "ok"), h("c", "ok", false)])).toEqual(["a"]);

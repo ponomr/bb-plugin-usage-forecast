@@ -150,7 +150,7 @@ export class Poller {
   private readonly backoff = new Map<string, Backoff>();
   /** Each host's accounts as last answered, to link hosts polled at different times. Never stored or logged. */
   private readonly accounts: KnownAccounts = new Map();
-  private inFlight: Promise<RunResult> | null = null;
+  private running: { interval: number | null; only: string | undefined; result: Promise<RunResult> } | null = null;
   /** The last text written to the log by `tick`, so a pause is logged once. */
   private warned: string | null = null;
   private readonly now: () => number;
@@ -184,9 +184,13 @@ export class Poller {
     }
   }
 
-  /** Polls every connected host now. Concurrent calls share one request. Never throws. */
-  poll(): Promise<PollResult> {
-    return this.share(null);
+  /**
+   * Polls every connected host now. Concurrent calls share one request, unless
+   * the poll in flight leaves hosts out; `fresh`: nor one that started before
+   * this call, which may have read the limits already. Never throws.
+   */
+  poll({ fresh = false } = {}): Promise<PollResult> {
+    return this.share(null, undefined, fresh);
   }
 
   /**
@@ -197,16 +201,24 @@ export class Poller {
   async pollHost(hostId: string): Promise<boolean> {
     const b = this.backoff.get(hostId);
     if (b !== undefined && (b.failures > 0 || this.now() - b.lastAttemptAt < AFTER_TURN_MIN_GAP_MS)) return false;
-    if (this.inFlight !== null) return false;
+    if (this.running !== null) return false;
     await this.share(null, hostId);
     return true;
   }
 
-  private share(interval: number | null, only?: string): Promise<RunResult> {
-    this.inFlight ??= this.run(interval, only).finally(() => {
-      this.inFlight = null;
+  /** Joins the run in flight when it covers this request, else waits for it to end and runs. */
+  private async share(interval: number | null, only?: string, fresh = false): Promise<RunResult> {
+    const { running } = this;
+    if (running !== null) {
+      if (!fresh && running.only === undefined && (running.interval === null || interval !== null)) return running.result;
+      await running.result.catch(() => {});
+      return this.share(interval, only);
+    }
+    const result = this.run(interval, only).finally(() => {
+      this.running = null;
     });
-    return this.inFlight;
+    this.running = { interval, only, result };
+    return result;
   }
 
   /** True when the host is due; `interval` null means now. */

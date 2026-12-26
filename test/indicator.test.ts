@@ -238,7 +238,7 @@ describe("indicatorView: groups", () => {
   });
 
   it("no snapshot yet, or one never polled, gives no data", () => {
-    expect(indicatorView(undefined, NOW)).toEqual({ worst: null, groups: [], source: [], showHosts: false, unavailable: [] });
+    expect(indicatorView(undefined, NOW)).toEqual({ worst: null, ranked: [], groups: [], source: [], showHosts: false, unavailable: [] });
     expect(indicatorView({ ...snap([]), polledAt: null }, NOW).worst).toBeNull();
   });
 });

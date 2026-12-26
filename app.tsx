@@ -53,7 +53,7 @@ export default definePluginApp((app) => {
   app.slots.experimental_appOverlay({ id: "indicator-feeder", component: IndicatorFeeder });
   // bb has no header slot: this overlay moves its own element into the page header.
   app.slots.experimental_appOverlay({ id: "header-limits", component: HeaderLimits });
-  // The floating widget at the window's right edge, by the `showFloat` setting.
+  // The floating widget at the window's right edge, by the `floatWidget` setting.
   app.slots.experimental_appOverlay({ id: "float-limits", component: FloatLimits });
   // Setup has no settings, so the item cannot follow one: the host's More →
   // Customize footer hides it (docs/host-facts.md, Sidebar footer).

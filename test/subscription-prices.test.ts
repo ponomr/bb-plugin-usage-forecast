@@ -13,6 +13,12 @@ describe("parseSubscriptionPrices", () => {
     expect(parseSubscriptionPrices("")).toEqual({});
   });
 
+  it("reads a decimal comma and a comma between thousands (UF-44)", () => {
+    expect(parseSubscriptionPrices("codex=4,99")).toEqual({ codex: 4.99 });
+    expect(parseSubscriptionPrices("codex=4,99, claude-code: $1,200;gemini=19,9 $\nkimi=20,x=5")).toEqual({ codex: 4.99, "claude-code": 1200, gemini: 19.9, kimi: 20, x: 5 });
+    expect(parseSubscriptionPrices("codex=20,360=5")).toEqual({ codex: 20, "360": 5 });
+  });
+
   it("looks a provider up case-insensitively", () => {
     const prices = parseSubscriptionPrices("claude-code=200");
     expect(subscriptionPrice(prices, "Claude-Code")).toBe(200);

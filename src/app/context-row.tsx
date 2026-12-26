@@ -16,8 +16,8 @@ import {
   type ThreadState,
 } from "../shared/contract";
 import { formatPercent } from "../shared/thresholds";
-import { contextPercent, contextTitle, formatSpan, formatTokens, providerName, shortTokens, usedOfLimit } from "./format";
-import { useCompact, useNow, useSetOverride, useThreadState, type CompactState, useStrings } from "./hooks";
+import { contextPercent, contextTitle, formatSpan, formatTokens, shortTokens, usedOfLimit } from "./format";
+import { useCompact, useNow, useProviderName, useSetOverride, useThreadState, type CompactState, useStrings } from "./hooks";
 import type { Strings } from "./i18n";
 import { contextView } from "./model";
 import { Ink, SegmentBar, SMALL_BUTTON, Swatch, Toned } from "./ui";
@@ -213,6 +213,7 @@ export function ContextSummary({ state }: { state: ThreadState }) {
 export function ContextPanel({ state, band = false }: { state: ThreadState; band?: boolean }) {
   const s = useStrings();
   const now = useNow();
+  const nameOf = useProviderName();
   const ctx = state.context;
   const view = ctx === null ? null : contextView(ctx);
   return (
@@ -248,7 +249,7 @@ export function ContextPanel({ state, band = false }: { state: ThreadState; band
             {s.limitLine(
               shortTokens(ctx.limitTokens),
               ctx.limitSource,
-              providerName(s, state.providerId),
+              state.providerId === null ? s.provider : nameOf(state.providerId),
               ctx.limitTokens < ctx.windowTokens ? shortTokens(ctx.windowTokens) : null,
             )}
           </div>

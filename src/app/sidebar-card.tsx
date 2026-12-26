@@ -15,9 +15,9 @@ import type { ResetCreditsSummary } from "../shared/codex-resets";
 import { ResetCreditsRow } from "./reset-credits";
 import { planText } from "../shared/plan";
 import { WindowRow } from "./banner-windows";
-import { formatClock, providerName, statusText, windowLabel } from "./format";
+import { formatClock, statusText, windowLabel } from "./format";
 import { headerWindows } from "./header-model";
-import { errorText, useCardStyle, useHiddenProviders, useNow, useSnapshot, useStrings } from "./hooks";
+import { errorText, useCardStyle, useHiddenProviders, useNow, useProviderName, useSnapshot, useStrings } from "./hooks";
 import { choiceKeys } from "./keys";
 import { indicatorView, type IndicatorProvider } from "./indicator";
 import { hostStale } from "./model";
@@ -82,7 +82,8 @@ function ProviderSection({
   const { provider, alsoOn, account } = entry;
   const plan = planText(provider.planLabel, provider.planMultiplier);
   // Several pool accounts of one provider are told apart by number, in pool order.
-  const name = account !== undefined && account.count > 1 ? `${providerName(s, provider.providerId)} ${account.number}` : providerName(s, provider.providerId);
+  const base = useProviderName()(provider.providerId);
+  const name = account !== undefined && account.count > 1 ? `${base} ${account.number}` : base;
   const pooled = isPoolAccount(provider);
   const status = pooled && provider.status !== "ok" ? statusText(s, provider.status, provider.message) : null;
   // Windows kept after a failed read, or the pool's own last readings, carry their time.
