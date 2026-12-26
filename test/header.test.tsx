@@ -10,8 +10,8 @@ import { headerProviders, headerView, headerWindows, leadWindow, worstWindowOf }
 import { HeaderLimits } from "../src/app/header-widget";
 import { pluginSettingsPath } from "../src/app/hooks";
 import { en } from "../src/app/i18n";
-import { DAY_MS } from "../src/shared/windows";
-import { backend, callsTo, forecastOf, host, provider, render, snapshot, threadState, win } from "./app-fixtures";
+import { DAY_MS, HOUR_MS } from "../src/shared/windows";
+import { backend, callsTo, GROK, forecastOf, host, provider, render, snapshot, threadState, win } from "./app-fixtures";
 
 const desktop = (pill: HTMLElement) => within(pill).getByTestId("header-limits-desktop");
 const phone = (pill: HTMLElement) => within(pill).getByTestId("header-limits-phone");
@@ -49,6 +49,16 @@ describe("header model", () => {
     expect(headerView(en, s, { providerId: "claude-code", hostId: null }, Date.now())?.provider.providerId).toBe("claude-code");
     expect(headerView(en, s, undefined, Date.now())?.provider.providerId).toBe("codex");
     expect(headerView(en, snapshot([provider("codex", [])]), undefined, Date.now())).toBeNull();
+  });
+
+  it("skips a worst provider that has only model windows, and names the host of the one it shows (UF-44)", () => {
+    const models = provider("acp-antigravity", [win("Gemini Models: Five Hour Limit", 99, { model: "Gemini" })]);
+    const s = snapshot([], { hosts: [host("server", [models]), host("laptop", [provider("codex", [win("Current session", 40), weekly(50)])])] });
+    const view = headerView(en, s, undefined, Date.now());
+    expect(view?.provider.providerId).toBe("codex");
+    expect(view?.weekly?.usedPercent).toBe(50);
+    expect(view?.worst?.hostName).toBe("laptop");
+    expect(headerView(en, snapshot([models]), undefined, Date.now())).toBeNull();
   });
 
   it("lists the thread's provider first for the providers mode, and only providers with windows", () => {
@@ -218,6 +228,16 @@ describe("HeaderLimits", () => {
     expect(pill.title).toBe("Usage limits: No limits data");
   });
 
+  it("P4: a host whose every provider failed shows its last numbers as old (UF-44)", async () => {
+    headerRow();
+    const measuredAt = Date.now() - 2 * HOUR_MS;
+    const failed = provider("codex", [win("Current session", 40)], { status: "error", message: "boom", measuredAt });
+    render(HeaderLimits, {}, backend({ snapshot: snapshot([], { hosts: [host("server", [failed], { pollError: "codex: boom" })] }) }));
+    const pill = await screen.findByTestId("header-limits");
+    await waitFor(() => expect(pill.dataset.data).toBe("stale"));
+    expect(pill.title).toContain(". Host unavailable, data from ");
+  });
+
   it("B5: on a phone shows a dot and the worst window's percent in its tone, whatever the desktop mode but icon", async () => {
     headerRow();
     const s = snapshot([provider("codex", [runsOut("Current session", 30, 20), weekly(61)])]);
@@ -245,6 +265,18 @@ describe("HeaderLimits", () => {
     expect(cx!.querySelector("[data-provider-label]")?.textContent).toBe("CX");
     expect(cx!.textContent).toMatch(/^CX30%/);
     expect(pill.getAttribute("aria-label")).toMatch(/^Claude Code · 5H: 97%.* · Codex · W: 30%/);
+  });
+
+  it("names a provider as bb does (UF-44)", async () => {
+    headerRow();
+    const s = snapshot([provider("acp-grok", [win("Current session", 40)])]);
+    const view = render(HeaderLimits, {}, backend({ snapshot: s }), { providers: GROK });
+    const pill = await screen.findByTestId("header-limits");
+    await waitFor(() => expect(pill.title).toMatch(/^Grok Build · 5H: 40%/));
+    view.unmount();
+    render(HeaderLimits, {}, backend({ snapshot: s }), { settings: { headerShow: "providers" }, providers: GROK });
+    await waitFor(() => expect(screen.getByTestId("header-limits").title).toMatch(/^Grok Build · 5H: 40%/));
+    expect(screen.getByTestId("header-limits").querySelector("[data-provider-label]")?.textContent).toBe("GR");
   });
 
   it("without a header row uses the shared fixed dock", async () => {

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { CompactResult } from "../src/shared/contract";
 import { HOUR_MS } from "../src/shared/windows";
 import { worstProvider } from "../src/app/model";
-import { backend, callsTo, entry, forecastOf, provider, render, snapshot, T, threadState, win } from "./app-fixtures";
+import { backend, callsTo, entry, forecastOf, GROK, provider, render, snapshot, T, threadState, win } from "./app-fixtures";
 import { Banner, twoProviders, findWindow, opened, providerBlock } from "./banner-fixtures";
 
 describe("band, collapsed", () => {
@@ -76,6 +76,16 @@ describe("band, collapsed", () => {
     render(Banner, {}, backend({ snapshot: s }));
     expect(await screen.findByText("Claude Code · Max")).toBeTruthy();
     expect(screen.queryByTestId("headline")).toBeNull();
+  });
+
+  it("names a provider as bb does, in the band and in the reasons (UF-44)", async () => {
+    const s = snapshot([provider("acp-grok", [win("Current session", 30, { forecast: null })])]);
+    opened();
+    render(Banner, {}, backend({ snapshot: s, thread: threadState({ providerId: "acp-grok" }) }), { providers: GROK });
+    expect(await screen.findByText("Grok Build", { selector: "span.text-muted-foreground" })).toBeTruthy();
+    cleanup();
+    render(Banner, {}, backend({ snapshot: snapshot([provider("acp-grok", [], { status: "not_installed" })]) }), { providers: GROK });
+    expect(await screen.findByText("Grok Build: not installed")).toBeTruthy();
   });
 
   it("joins the plan multiplier to the plan name (UF-11 AE1)", async () => {

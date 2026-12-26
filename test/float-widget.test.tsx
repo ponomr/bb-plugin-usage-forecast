@@ -7,7 +7,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FloatLimits, floatTopPx, parseFloatTop } from "../src/app/float-widget";
 import { DAY_MS } from "../src/shared/windows";
-import { backend, provider, render, snapshot, T, threadState, win } from "./app-fixtures";
+import { backend, GROK, provider, render, snapshot, T, threadState, win } from "./app-fixtures";
 
 const weekly = (used: number) => win("Weekly limit", used, { durationMs: 7 * DAY_MS, resetsAt: Date.now() + 3 * DAY_MS });
 const two = () =>
@@ -70,6 +70,13 @@ describe("float widget", () => {
     expect(widget.getAttribute("data-folded")).toBe("false");
     expect(widget.getAttribute("aria-label")).toMatch(/^Codex 5H 5% W 22% · Claude 5H 41% W 38%\./);
     expect(widget.style.top).toBe(`${floatTopPx(0.5, window.innerHeight, 0)}px`);
+  });
+
+  it("names a provider as bb does (UF-44)", async () => {
+    render(FloatLimits, {}, backend({ snapshot: snapshot([provider("acp-grok", [win("Current session", 41)])]) }), { settings: on, providers: GROK });
+    const widget = await screen.findByTestId("float-limits");
+    await waitFor(() => expect(widget.querySelector("[data-provider]")?.textContent).toBe("Grok Build5H41%"));
+    expect(widget.getAttribute("aria-label")).toMatch(/^Grok Build 5H 41%/);
   });
 
   it("shows the share left by the percent mode", async () => {

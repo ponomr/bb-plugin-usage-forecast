@@ -60,6 +60,18 @@ describe("formRelabeler", () => {
     expect(d.log.warn).toHaveBeenCalled();
   });
 
+  it("takes the next change after a write that failed or did not stick (UF-44)", async () => {
+    for (const fail of [async () => Promise.reject(new Error("kv down")), async () => {}]) {
+      const { d, scheduled } = deps("en");
+      const relabel = formRelabeler("en", d);
+      d.store.mockImplementationOnce(fail);
+      await relabel("ru");
+      expect(scheduled).toHaveLength(0);
+      await relabel("ru");
+      expect(scheduled).toHaveLength(1);
+    }
+  });
+
   it("logs a failed write or reload instead of throwing", async () => {
     const { d, scheduled } = deps("en");
     d.store.mockRejectedValueOnce(new Error("kv down"));

@@ -226,4 +226,7 @@ export function render<P extends object>(
   });
 }
 
+/** bb's provider directory with a name of its own for a third-party provider. */
+export const GROK = { status: "ready", providers: [{ id: "acp-grok", displayName: "Grok Build" }] } as unknown as NonNullable<Parameters<typeof renderSlot>[2]>["providers"];
+
 export const callsTo = (b: Backend, method: string) => b.calls.filter((c) => c.method === method);

@@ -2,6 +2,7 @@ import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it } from "vitest";
 import { Storage } from "../src/server/storage";
 import { groupAutomationRuns, TokenCounter } from "../src/server/token-counter";
+import { usageForecastContract } from "../src/shared/contract";
 import { DAY_MS, HOUR_MS, MIN_MS } from "../src/shared/windows";
 import { FakeThreads, NOW } from "./helpers";
 
@@ -534,6 +535,14 @@ describe("TokenCounter", () => {
     // A ledger stored before the fix says costs began with the install; it is repaired when read.
     await storage.setCostState({ ...(await storage.costState()), since: NOW });
     expect((await new TokenCounter(deps).days([began, NOW])).costSince).toBe(began);
+  });
+
+  it("takes a window of every provider of a large install (UF-44)", () => {
+    const ids = Array.from({ length: 12 }, (_, i) => `acp-${i}`);
+    const windows = Object.fromEntries(ids.map((id) => [id, NOW]));
+    expect(usageForecastContract.tokenMarks.input.safeParse({ marks: ids.map(() => NOW) }).success).toBe(true);
+    expect(usageForecastContract.tokenThreads.input.safeParse({ from: null, limit: 10, windows }).success).toBe(true);
+    expect(usageForecastContract.tokenProjects.input.safeParse({ from: null, windows }).success).toBe(true);
   });
 
   it("tokenMarks: per provider the tokens from the hour of each mark, in mark order", async () => {

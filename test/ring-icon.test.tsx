@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { IndicatorFeeder, getIndicatorState, setIndicatorState } from "../src/app/indicator-store";
 import { STORED_LANGUAGE_KEY } from "../src/app/hooks";
 import { RING_ICON, RingIcon, Rings } from "../src/app/ring-icon";
-import { backend, forecastOf, host, provider, render, snapshot, win } from "./app-fixtures";
+import { backend, forecastOf, GROK, host, provider, render, snapshot, win } from "./app-fixtures";
 
 afterEach(() => {
   cleanup();
@@ -71,6 +71,23 @@ describe("Rings", () => {
 });
 
 describe("IndicatorFeeder", () => {
+  it("names a provider as bb does (UF-44)", async () => {
+    render(IndicatorFeeder, {}, backend({ snapshot: snapshot([provider("acp-grok", [win("Current session", 40)])]) }), { providers: GROK });
+    await waitFor(() => expect(getIndicatorState().title).toMatch(/^Grok Build · 5H: 40%/));
+    cleanup();
+    // Only a model's window: the title of the worst window alone.
+    render(IndicatorFeeder, {}, backend({ snapshot: snapshot([provider("acp-grok", [win("Fast", 41, { model: "fast" })])]) }), { providers: GROK });
+    await waitFor(() => expect(getIndicatorState().title).toMatch(/^Grok Build · .*41%/));
+  });
+
+  it("names the host of the provider whose rings it draws (UF-44)", async () => {
+    const models = provider("acp-antigravity", [win("Gemini Models: Five Hour Limit", 99, { model: "Gemini" })]);
+    const s = snapshot([], { hosts: [host("server", [models]), host("laptop", [provider("codex", [win("Current session", 40)])])] });
+    render(IndicatorFeeder, {}, backend({ snapshot: s }));
+    await waitFor(() => expect(getIndicatorState().title).toMatch(/^laptop · Codex · 5H: 40%/));
+    expect(getIndicatorState().outer?.percent).toBe(40);
+  });
+
   const critical = () =>
     snapshot([], {
       hosts: [

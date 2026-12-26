@@ -11,7 +11,7 @@ import { SidebarCard } from "../src/app/sidebar-card";
 import { STORED_LANGUAGE_KEY } from "../src/app/hooks";
 import { IndicatorFeeder } from "../src/app/indicator-store";
 import { HOUR_MS } from "../src/shared/windows";
-import { backend, callsTo, host, provider, render, snapshot, win } from "./app-fixtures";
+import { backend, callsTo, GROK, host, provider, render, snapshot, win } from "./app-fixtures";
 
 afterEach(() => cleanup());
 
@@ -129,6 +129,11 @@ describe("SidebarCard", () => {
     fireEvent.click(screen.getByRole("tab", { name: "laptop" }));
     expect(screen.getByTestId("provider-name").getAttribute("title")).toBe("also server");
     expect(card().querySelectorAll('[data-provider="claude-code"]')).toHaveLength(1);
+  });
+
+  it("names a provider as bb does (UF-44)", async () => {
+    render(SidebarCard, props, backend({ snapshot: snapshot([provider("acp-grok", [win("Current session", 30)])]) }), { providers: GROK });
+    await waitFor(() => expect(screen.getByTestId("provider-name").textContent).toBe("Grok Build"));
   });
 
   it("puts the plan with its multiplier into the name's tooltip, not on the card", async () => {

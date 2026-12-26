@@ -258,6 +258,26 @@ describe("subscriptionPrices", () => {
     expect(subscriptionPrices({ codex: 25 }, shared)).toEqual({ prices: { codex: 25, "claude-code": 100 }, plans: { "claude-code": "Max" } });
   });
 
+  it("leaves out a host where the provider is not installed or signed out (UF-44)", () => {
+    const plus = host("server", [provider("codex", [], { planLabel: "Plus" })]);
+    for (const status of ["not_installed", "unauthenticated"] as const) {
+      const s = snapshot([], { hosts: [plus, host("mac", [provider("codex", [], { status })])] });
+      expect(subscriptionPrices({}, s)).toEqual({ prices: { codex: 20 }, plans: { codex: "Plus" } });
+    }
+  });
+
+  it("does not count a shared account twice after one host signed out (UF-44)", () => {
+    // The poller keeps the signed-out host's plan and drops its link.
+    const max = host("server", [provider("claude-code", [], { planLabel: "Max" })]);
+    const out = (status: "unauthenticated" | "expired") => host("mac", [provider("claude-code", [], { planLabel: "Max", status })]);
+    for (const status of ["unauthenticated", "expired"] as const) {
+      expect(subscriptionPrices({}, snapshot([], { hosts: [max, out(status)] })).prices).toEqual({ "claude-code": 100 });
+      expect(subscriptionPrices({}, snapshot([], { hosts: [out(status), max] })).prices).toEqual({ "claude-code": 100 });
+    }
+    // Signed out everywhere: the last known plan still prices the period, once.
+    expect(subscriptionPrices({}, snapshot([], { hosts: [out("expired"), out("expired")] })).prices).toEqual({ "claude-code": 100 });
+  });
+
   it("gives a provider none when one of its accounts has no known price", () => {
     const mixed = snapshot([], { hosts: [host("server", [provider("codex", [], { planLabel: "Plus" })]), host("mac", [provider("codex", [], { planLabel: "Pro" })])] });
     expect(subscriptionPrices({}, mixed)).toEqual({ prices: {}, plans: {} });

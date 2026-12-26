@@ -5,6 +5,7 @@
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { describe, expect, it } from "vitest";
 import { AFTER_TURN_MIN_GAP_MS, Poller, readHosts, toSnapshot, type HostInfo, type HostRecord } from "../src/server/poller";
+import { createService } from "../src/server/rpc";
 import { keys, Storage } from "../src/server/storage";
 import { accountGroups } from "../src/shared/accounts";
 import { HOUR_MS, windowKey } from "../src/shared/windows";
@@ -314,6 +315,34 @@ describe("poll every host", () => {
     const running = t.poller.poll();
     expect(await t.poller.pollHost(SERVER)).toBe(false);
     await running;
+  });
+
+  it("a refresh during the poll of one host still polls every host, once for several refreshes (UF-44)", async () => {
+    const t = setup({ hosts: twoHosts, answers: { [SERVER]: () => codex("acct-a", 18, 57), [MAC]: () => codex("acct-b", 2, 5) } });
+    const turn = t.poller.pollHost(MAC);
+    const [a, b] = await Promise.all([t.poller.poll(), t.poller.poll()]);
+    await turn;
+    expect([...t.calls].sort()).toEqual([MAC, MAC, SERVER]);
+    expect(a.hosts.map((h) => [h.hostId, h.answered])).toEqual([
+      [SERVER, true],
+      [MAC, true],
+    ]);
+    expect(b).toBe(a);
+  });
+
+  it("a redeemed reset polls again after a poll that read the limits before it (UF-44)", async () => {
+    let used = 90;
+    const t = setup({ hosts: twoHosts, answers: { [SERVER]: () => codex("acct-a", used, 57), [MAC]: () => codex("acct-b", 2, 5) } });
+    const consume = async () => {
+      used = 0;
+      return { status: "ok", outcome: "reset", available: 0 };
+    };
+    const service = createService({ poller: t.poller, resets: { consume } } as unknown as Parameters<typeof createService>[0]);
+    const running = t.poller.poll();
+    while (!t.calls.includes(SERVER)) await Promise.resolve();
+    await service.codexReset(SERVER);
+    await running;
+    expect((await t.storage.latest(null)).providers[0]!.windows[0]!.usedPercent).toBe(0);
   });
 
   it("fails the tick while no connected host answers", async () => {

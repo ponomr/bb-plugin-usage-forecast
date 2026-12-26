@@ -7,7 +7,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { CARD_SECTION_GROUP } from "../app";
 import { parseLimit, parseThreshold } from "../src/app/context-row";
 import { contextView } from "../src/app/model";
-import { backend, callsTo, render, T, threadState } from "./app-fixtures";
+import { backend, callsTo, GROK, render, T, threadState } from "./app-fixtures";
 
 type Props = { threadId: string; projectId: string; environment: null };
 let Section: React.ComponentType<Props>;
@@ -62,6 +62,11 @@ describe("context card section", () => {
     const context = { usedTokens: 50_000, windowTokens: 475_000, limitTokens: 150_000, limitSource: "settings" as const, percent: 33, estimated: false, autoCompactAtTokens: null, categories: [] };
     render(Section, props, backend({ thread: threadState({ providerId: "codex", context }) }), { settings: { language: "ru" } });
     expect((await screen.findByTestId("context-limit")).textContent).toBe("Лимит 150k (общая настройка), окно 475k");
+  });
+
+  it("names the provider of the limit as bb does (UF-44)", async () => {
+    render(Section, props, backend({ thread: threadState({ providerId: "acp-grok" }) }), { providers: GROK });
+    expect((await screen.findByTestId("context-limit")).textContent).toContain("Grok Build");
   });
 
   it("renders nothing until the thread state loads", () => {
