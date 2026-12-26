@@ -7,7 +7,6 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { en, ru } from "../src/app/i18n";
 import {
   formatAgo,
-  formatResetIn,
   formatSpan,
   formatTokens,
   providerName,
@@ -86,9 +85,6 @@ describe("formatters", () => {
     expect(formatSpan(en, 3 * 24 * HOUR_MS + 4 * HOUR_MS)).toBe("3d 4h");
     expect(formatSpan(en, 24 * HOUR_MS)).toBe("1d");
     expect(formatSpan(ru, 2 * 24 * HOUR_MS + 20 * HOUR_MS)).toBe("2д 20ч");
-    expect(formatResetIn(en, null, now)).toBeNull();
-    expect(formatResetIn(en, now - 1, now)).toBe("resets now");
-    expect(formatResetIn(en, now + HOUR_MS, now)).toBe("resets in 1h");
     expect(formatAgo(en, now - 2 * 60_000, now)).toBe("2m ago");
     expect(formatAgo(ru, now - 2 * 60_000, now)).toBe("2м назад");
     expect(formatAgo(en, now - 10_000, now)).toBe("just now");

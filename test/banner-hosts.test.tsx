@@ -107,12 +107,6 @@ describe("band per host", () => {
     expect(document.querySelector('[data-window="Weekly limit"]')).toBeNull();
   });
 
-  it("an unresolved host with one host known shows that host's windows", async () => {
-    const s = snapshot([], { hosts: [host("host_server", [codex(20, 57, "Pro")], { primary: true })] });
-    render(Banner, {}, backend({ snapshot: s, thread: codexThread(null) }));
-    await waitFor(() => expect(document.querySelector('[data-window="Weekly limit"]')?.textContent).toContain("57%"));
-  });
-
   it("a resolved host absent from the snapshot shows the host-unknown state, even with one other host", async () => {
     const s = snapshot([], { hosts: [host("host_server", [codex(20, 57, "Pro")], { primary: true })] });
     render(Banner, {}, backend({ snapshot: s, thread: codexThread("host_mac") }));

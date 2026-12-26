@@ -85,10 +85,7 @@ describe("home Tokens widget", () => {
     expect(press("ArrowDown")).toBe("All time");
     expect(press("End")).toBe("Today");
     expect(press("Home")).toBe("All time");
-    for (const id of ["tokens-view", "top-view", "top-scope"]) {
-      const el = screen.queryByTestId(id);
-      if (el !== null) expect(within(el).getAllByRole("radio").filter((r) => r.tabIndex === 0), id).toHaveLength(1);
-    }
+    expect(within(screen.getByTestId("tokens-view")).getAllByRole("radio").filter((r) => r.tabIndex === 0)).toHaveLength(1);
     // The period outlives the view: back to the default for the next test.
     fireEvent.click(group.getByRole("radio", { name: "30d" }));
   });

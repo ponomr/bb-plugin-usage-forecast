@@ -28,13 +28,8 @@ describe("forecastWindow", () => {
     const f = forecastWindow({ usedPercent: 40, resetsAt: NOW + FIVE_HOURS / 2, durationMs: FIVE_HOURS, now: NOW });
     expect(f?.current?.projectedPercent).toBeCloseTo(80);
     expect(f?.current?.runOutAt).toBeNull();
-    expect(f?.warning).toBe(false);
-  });
-
-  it("gives the current pace and no learned pace without history", () => {
-    const f = forecastWindow({ usedPercent: 10, resetsAt: NOW + 4 * HOUR_MS, durationMs: FIVE_HOURS, now: NOW });
-    expect(f?.current?.projectedPercent).toBeCloseTo(50);
     expect(f?.learned).toBeNull();
+    expect(f?.warning).toBe(false);
   });
 
   it("learns the median peak of past windows", () => {
@@ -62,18 +57,6 @@ describe("forecastWindow", () => {
     });
     expect(f?.current).not.toBeNull();
     expect(f?.learned).not.toBeNull();
-  });
-
-  it("withholds the current pace in the first 5 % of a window", () => {
-    const f = forecastWindow({
-      usedPercent: 2,
-      resetsAt: NOW + FIVE_HOURS - 5 * 60_000,
-      durationMs: FIVE_HOURS,
-      now: NOW,
-    });
-    expect(f?.status).toBe("running");
-    expect(f?.current).toBeNull();
-    expect(f?.warning).toBe(false);
   });
 
   it("uses only the most recent windows for the learned pace", () => {
@@ -107,6 +90,7 @@ describe("forecastWindow", () => {
     expect(f?.current?.projectedPercent).toBeCloseTo(40);
     expect(f?.learned?.projectedPercent).toBeCloseTo(120);
     expect(f?.main).toBe("current");
+    expect(f?.early).toBe(false);
     expect(f?.warning).toBe(false);
   });
 
@@ -124,17 +108,6 @@ describe("forecastWindow", () => {
     expect(f?.warning).toBe(true);
   });
 
-  it("names the current pace as main once 5 % of the window has passed", () => {
-    const f = forecastWindow({
-      usedPercent: 20,
-      resetsAt: NOW + FIVE_HOURS / 2,
-      durationMs: FIVE_HOURS,
-      now: NOW,
-      closedWindows: closed([50]),
-    });
-    expect(f).toMatchObject({ main: "current", early: false });
-  });
-
   it("names the learned pace as main and never warns while early (AE4)", () => {
     // 6 minutes of 5 h is 2 %; a usual peak of 110 % projects above 100 %.
     const f = forecastWindow({
@@ -150,7 +123,7 @@ describe("forecastWindow", () => {
 
   it("has no main projection while early without history", () => {
     const f = forecastWindow({ usedPercent: 2, resetsAt: NOW + FIVE_HOURS - 5 * 60_000, durationMs: FIVE_HOURS, now: NOW });
-    expect(f).toMatchObject({ main: null, early: true, warning: false });
+    expect(f).toMatchObject({ status: "running", current: null, main: null, early: true, warning: false });
   });
 
   it("marks a hit limit", () => {

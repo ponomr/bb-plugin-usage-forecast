@@ -3,22 +3,10 @@
 // under Codex's windows when Codex is the thread's provider and under its line
 // when it is another provider; Reset redeems on the thread's host.
 
-import { loadPluginApp } from "@get-bb/plugin-sdk/testing/app";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import { backend, callsTo, host, provider, render, snapshot, threadState, win } from "./app-fixtures";
-
-let Banner: React.ComponentType<object>;
-
-beforeAll(async () => {
-  const app = await loadPluginApp(() => import("../app"));
-  Banner = app.composerCustomizations[0]!.banners![0]!.component as React.ComponentType<object>;
-});
-
-afterEach(() => {
-  cleanup();
-  localStorage.clear();
-});
+import { Banner } from "./banner-fixtures";
 
 const DAY = 24 * 3_600_000;
 const first = Date.now() + 3 * DAY;

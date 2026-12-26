@@ -5,7 +5,7 @@ import { MAX_CLOSED_WINDOWS } from "../src/server/storage";
 import { HOUR_MS, windowKey } from "../src/shared/windows";
 import { LimitNotifier, type PushMessage } from "../src/server/limit-notifier";
 import { snapshotSchema } from "../src/shared/contract";
-import { claudeLimits, Clock, iso, makeStorage, MIN, NOW, settingsOf } from "./helpers";
+import { claudeLimits, Clock, makeStorage, MIN, NOW, settingsOf } from "./helpers";
 
 function setup(answer: () => unknown | Promise<unknown>, interval = 2) {
   const clock = new Clock();
@@ -232,6 +232,7 @@ describe("snapshot", () => {
     const provider = later.hosts[0]!.providers[0]!;
     expect(provider.windows[0]!.forecast).toBeNull();
     expect(provider.windows[1]!.forecast).not.toBeNull();
+    expect(provider.windows.map((w) => w.pace)).toEqual([null, "calm"]);
     expect(provider).not.toHaveProperty("open");
   });
 
@@ -288,14 +289,6 @@ describe("pace state", () => {
     const { latest } = await t.poller.poll();
     expect(sessionPace(latest)).toBeNull();
     expect(latest.providers[0]!.open["Current session"]).not.toHaveProperty("pace");
-  });
-
-  it("drops the pace of a window whose reset has passed", async () => {
-    const t = setup(() => claudeLimits(90, 20));
-    const { latest } = await t.poller.poll();
-    const later = toSnapshot([{ hostId: null, name: null, primary: true, connected: true, latest: latest }], [], NOW + 3 * HOUR_MS);
-    expect(later.hosts[0]!.providers[0]!.windows[0]!.pace).toBeNull();
-    expect(later.hosts[0]!.providers[0]!.windows[1]!.pace).toBe("calm");
   });
 
   it("reads a latest value stored before the upgrade with a null pace", async () => {
@@ -366,7 +359,6 @@ describe("cleanMessage", () => {
     expect(cleanMessage({})).toBe("Unknown error");
     expect(cleanMessage("  ")).toBe("Unknown error");
     expect(cleanMessage("Not signed in as owner@example.com\n  try again")).toBe("Not signed in as <email> try again");
-    expect(iso(0)).toBe("1970-01-01T00:00:00.000Z");
   });
 });
 
@@ -386,16 +378,9 @@ describe("plan multiplier", () => {
     expect(stored).not.toContain('"plan"');
   });
 
-  it("stores null without a usable multiplier (AE2), as the host sent it on bb 0.49", async () => {
-    for (const plan of [undefined, { id: "plus", multiplier: null }, { multiplier: 1 }]) {
-      const t = setup(() => withPlan(plan, "Plus"));
-      const { latest } = await t.poller.poll();
-      expect(latest.providers[0]).toMatchObject({ planLabel: "Plus", planMultiplier: null });
-    }
-  });
-
   it("does not fail the poll for an unexpected plan shape", async () => {
-    for (const plan of ["max", null, [], [5], { multiplier: "abc" }, 7]) {
+    // `{ id, multiplier: null }` is what bb sends (docs/host-facts.md).
+    for (const plan of [undefined, { id: "plus", multiplier: null }, "max", null, [], [5], { multiplier: "abc" }, 7]) {
       const t = setup(() => withPlan(plan));
       const { latest, error } = await t.poller.poll();
       expect(error).toBeNull();

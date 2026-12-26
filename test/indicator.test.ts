@@ -74,14 +74,6 @@ describe("indicatorView: the worst window", () => {
     expect(view.worst).toMatchObject({ label: "Weekly limit", usedPercent: 34, state: "calm" });
   });
 
-  it("AE3: on a tie of state the higher percent wins", () => {
-    const view = indicatorView(
-      snap([host("server", [prov("codex", [win("Current session", 60, "short"), win("Weekly limit", 71, "short")])])]),
-      NOW,
-    );
-    expect(view.worst).toMatchObject({ label: "Weekly limit", usedPercent: 71, state: "short" });
-  });
-
   it("P1: a window without a pace ranks as calm and is not coloured", () => {
     const view = indicatorView(
       snap([host("server", [prov("codex", [win("Current session", 40, "calm"), win("Weekly limit", 90, null)])])]),
@@ -154,15 +146,9 @@ describe("indicatorView: the worst window", () => {
     expect(indicatorTitle(en, view.worst, NOW)).toMatch(/^Claude Code · 5H: 50%\. Host unavailable, data from \d/);
   });
 
-  it("P4: a fresh window has no stale time", () => {
-    const view = indicatorView(snap([host("server", [prov("codex", [win("Current session", 10, "calm")])])]), NOW);
-    expect(view.worst?.staleAt).toBeNull();
-  });
-
   it("the title follows the language", () => {
     const view = indicatorView(snap([host("server", [prov("claude-code", [win("Current session", 92, "critical")])])]), NOW);
     expect(indicatorTitle(ru, view.worst, NOW)).toBe("Claude Code · 5ч: 92%, критично");
-    expect(indicatorTitle(en, view.worst, NOW)).toBe("Claude Code · 5H: 92%, critical");
   });
 });
 

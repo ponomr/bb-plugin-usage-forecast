@@ -46,7 +46,7 @@ describe("tokenTotals (R1)", () => {
   });
 
   it("AE1: Codex uses cacheReadInputTokens over cachedInputTokens", () => {
-    const total = { totalTokens: 130_671, inputTokens: 130_343, cachedInputTokens: 130_048, cacheReadInputTokens: 130_048, outputTokens: 328 };
+    const total = { totalTokens: 130_671, inputTokens: 130_343, cachedInputTokens: 1, cacheReadInputTokens: 130_048, outputTokens: 328 };
     expect(tokenTotals(total)).toEqual({ work: 623, all: 130_671, out: 328 });
   });
 

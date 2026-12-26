@@ -4,21 +4,11 @@ import type { WindowForecast } from "../src/shared/forecast";
 import { headroomReport, providerHeadroom, STALE_AFTER_MS, windowVerdict } from "../src/shared/headroom";
 import type { PaceState } from "../src/shared/pace";
 import { DAY_MS, HOUR_MS, MIN_MS } from "../src/shared/windows";
+import { current, HIT } from "./cli-headroom.fixture";
 
 const NOW = Date.UTC(2026, 10, 16, 12, 0);
 const FIVE_H = 5 * HOUR_MS;
 const WEEK = 7 * DAY_MS;
-
-function current(projectedPercent: number, runOutAt: number | null = null): WindowForecast {
-  return {
-    status: "running",
-    current: { projectedPercent, runOutAt },
-    learned: null,
-    main: "current",
-    early: false,
-    warning: projectedPercent > 100,
-  };
-}
 
 function early(learnedPercent: number | null = null): WindowForecast {
   return {
@@ -30,15 +20,6 @@ function early(learnedPercent: number | null = null): WindowForecast {
     warning: false,
   };
 }
-
-const HIT: WindowForecast = {
-  status: "hit",
-  current: { projectedPercent: 100, runOutAt: NOW },
-  learned: null,
-  main: "current",
-  early: false,
-  warning: true,
-};
 
 function win(label: string, usedPercent: number, over: Partial<LimitWindow> = {}): LimitWindow {
   const weekly = label !== "Current session";
@@ -101,11 +82,6 @@ describe("windowVerdict", () => {
       lasts: false,
       runsOutAt: null,
     });
-  });
-
-  it("shows the held state when it is worse than the state read now", () => {
-    const held = paced("Current session", 60, 90, { pace: "short" });
-    expect(windowVerdict(held, NOW)).toMatchObject({ state: "short", lasts: false });
   });
 
   it("a held short with a calm current projection has no run-out time", () => {

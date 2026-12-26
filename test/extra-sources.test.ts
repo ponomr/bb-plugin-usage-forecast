@@ -9,7 +9,6 @@ interface Res {
   id: string;
   providerId: string;
   scope?: unknown;
-  usage?: unknown;
   fail?: string;
 }
 
@@ -37,7 +36,7 @@ function setup(resources: Res[], publishers = ["kimi-usage", "provider-codex", "
     }
     const r = resources.find((x) => x.pluginId === pluginId && x.id === (input as { resourceId: string }).resourceId)!;
     if (r.fail !== undefined) throw new Error(r.fail);
-    return output.parse({ accountKey: null, observedAt: 1, usage: r.usage ?? kimiUsage });
+    return output.parse({ accountKey: null, observedAt: 1, usage: kimiUsage });
   };
   const sources = new ExtraSources({
     discover: async (method) => {

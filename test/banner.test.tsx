@@ -5,7 +5,7 @@ import type { CompactResult } from "../src/shared/contract";
 import { HOUR_MS } from "../src/shared/windows";
 import { worstProvider } from "../src/app/model";
 import { backend, callsTo, entry, forecastOf, GROK, provider, render, snapshot, T, threadState, win } from "./app-fixtures";
-import { Banner, twoProviders, findWindow, opened, providerBlock } from "./banner-fixtures";
+import { Banner, expand, twoProviders, findWindow, opened, providerBlock } from "./banner-fixtures";
 
 describe("band, collapsed", () => {
   it("renders nothing and asks for nothing when the showBand setting is off", async () => {
@@ -68,6 +68,7 @@ describe("band, collapsed", () => {
     const head = await screen.findByTestId("headline");
     expect(head.textContent).toMatch(/^Limit reached\. Back .+\.$/);
     expect(head.firstElementChild!.getAttribute("data-tone")).toBe("red");
+    expect(screen.getByTestId("usage-banner").getAttribute("data-band")).toBe("alert");
   });
 
   it("names the provider and plan when no window has a forecast", async () => {
@@ -278,8 +279,6 @@ describe("band, compact button", () => {
 });
 
 describe("band, expanded", () => {
-  const expand = async () => fireEvent.click(await screen.findByRole("button", { name: "Show details" }));
-
   it("AE1: lists both providers, one line a window with its pace note as the tooltip, cost and the last 5 compacts", async () => {
     const s = twoProviders();
     s.recentCompactions = [0, 1, 2, 3, 4].map((i) => entry(i));
@@ -433,6 +432,7 @@ describe("band, expanded", () => {
     cleanup();
     render(Banner, {}, backend({ snapshot: twoProviders() })); // still expanded: the state is kept per device
     await screen.findByTestId("banner-details");
+    expect(screen.getByRole("button", { name: "Hide details" }).getAttribute("aria-expanded")).toBe("true");
     expect(screen.queryByRole("button", { name: /Compacts/ })).toBeNull();
   });
 
@@ -478,6 +478,7 @@ describe("band, expanded", () => {
     const context = { ...threadState().context!, percent: 85 };
     render(Banner, {}, backend({ snapshot: twoProviders(), thread: threadState({ context }) }));
     await waitFor(() => expect(screen.getByTestId("usage-banner").getAttribute("data-band")).toBe("alert"));
+    await screen.findByTestId("headline");
     const classes = (id: string) => screen.getByTestId(id).className.split(" ");
     expect(classes("status")).toEqual(expect.arrayContaining(["hidden", "@2xl:block"]));
     expect(classes("controls")).toEqual(expect.arrayContaining(["flex", "flex-1", "@2xl:contents"]));
@@ -491,33 +492,11 @@ describe("band, expanded", () => {
     expect(classes("controls")).toEqual(expect.arrayContaining(["flex", "order-1", "w-full"]));
   });
 
-  it("C2: a reached limit is an alert too", async () => {
-    const hit = { status: "hit" as const, current: null, learned: null, main: null, early: false, warning: true };
-    render(Banner, {}, backend({ snapshot: snapshot([provider("claude-code", [win("Current session", 100, { forecast: hit })])]) }));
-    await screen.findByTestId("headline");
-    expect(screen.getByTestId("usage-banner").getAttribute("data-band")).toBe("alert");
-  });
-
   it("C2: an expired sign-in keeps the full band with its note", async () => {
     const s = snapshot([provider("codex", [win("Weekly limit", 6)], { status: "error", message: "session expired" })]);
     render(Banner, {}, backend({ snapshot: s, thread: threadState({ providerId: "codex" }) }));
     await screen.findByTestId("collapsed-row");
     await waitFor(() => expect(screen.getByTestId("usage-banner").getAttribute("data-band")).toBe("full"));
     expect(screen.getByTestId("usage-banner").textContent).toContain("session expired");
-  });
-
-  it("C2: a red context is an alert while the limits are calm", async () => {
-    render(Banner, {}, backend({ snapshot: twoProviders(), thread: threadState({ context: { ...threadState().context!, percent: 85 } }) }));
-    await screen.findByTestId("headline");
-    expect(screen.getByTestId("usage-banner").getAttribute("data-band")).toBe("alert");
-  });
-
-  it("keeps the expanded state per device", async () => {
-    render(Banner, {}, backend());
-    await expand();
-    expect(localStorage.getItem("usage-forecast:banner-expanded")).toBe("1");
-    cleanup();
-    render(Banner, {}, backend());
-    expect((await screen.findByRole("button", { name: "Hide details" })).getAttribute("aria-expanded")).toBe("true");
   });
 });

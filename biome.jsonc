@@ -32,10 +32,6 @@
         "noAssignInExpressions": "off",
         "noShadowRestrictedNames": "off"
       },
-      "correctness": {
-        // Baseline: unused `ae6` in test/model.test.ts (keeps its comment as a spec note).
-        "noUnusedVariables": "off"
-      },
       "a11y": {
         // Baseline: 3 UI findings (aria props on generic elements, role on div).
         // Fixing them changes markup; not part of the tooling change.
