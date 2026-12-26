@@ -263,7 +263,10 @@ export function subscriptionPrices(setting: Readonly<Record<string, number>>, sn
     accounts.set(providerId, [...(accounts.get(providerId) ?? []), answers]);
   }
   for (const [providerId, all] of accounts) {
-    const planOf = (answers: ProviderLimits[]) => answers.find((p) => p.planLabel)?.planLabel ?? null;
+    const planOf = (answers: ProviderLimits[]) => {
+      const p = answers.find((x) => x.planLabel && x.planMultiplier) ?? answers.find((x) => x.planLabel);
+      return p === undefined ? null : planText(p.planLabel, p.planMultiplier);
+    };
     const signedIn = all.filter((answers) => answers.some((p) => p.status === "ok" || p.status === "error"));
     const names = signedIn.length > 0 ? signedIn.map(planOf) : all.map(planOf).filter((n) => n !== null).slice(0, 1);
     const known = names.map((n) => planPrice(providerId, n));

@@ -1,7 +1,8 @@
 // Public monthly list prices (USD, billed monthly) of the subscription plans
 // that bb reports as a provider's `planLabel`, for the payback line when the
 // `subscriptionPrices` setting names no price. Read on 2026-12-19 from:
-//   Claude      https://claude.com/pricing        Pro $20, Max $100, Ultra $200
+//   Claude      https://claude.com/pricing        Pro $20, Max $100 (5×; also
+//               when the multiplier is not known) or $200 (20×), Ultra $200
 //   ChatGPT     https://chatgpt.com/pricing       Go $8, Plus $20, Pro 100/200/500
 //   Google AI   https://gemini.google/subscriptions/  AI Plus $4.99, AI Pro $19.99,
 //               AI Ultra 5x $99.99, AI Ultra 20x $199.99

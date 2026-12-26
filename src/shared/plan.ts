@@ -2,7 +2,8 @@
 // host's `planLabel` plus the multiplier of its undocumented
 // `plan: {id, multiplier}` ("Max 5×"). On bb 0.49 the host sent
 // `multiplier: null` for every provider (docs/host-facts.md), so nothing is
-// guessed: only a finite number above 1 is shown. Of `plan` only the
+// guessed: only a finite number above 1 is shown. Claude Code's comes from its
+// own `auth status` (`src/server/claude-plan.ts`). Of `plan` only the
 // multiplier is ever kept.
 //
 // Pure: no SDK.

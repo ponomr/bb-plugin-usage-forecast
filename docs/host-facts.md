@@ -39,7 +39,13 @@ Usage limits:
   multiplier: null}`; an `unauthenticated` provider (`acp-opencode`) has no
   `plan`. No provider sent a non-null multiplier, so its type when present is
   unseen; `planLabel` carried no multiplier. The plugin reads only a finite
-  number above 1.
+  number above 1. Still null on bb 0.52.0 (2026-12-26).
+- `claude auth status` (checked 2026-12-26, Claude Code 2.1.358 on the
+  server) prints JSON with `planTier: "max_5x"` and `subscriptionType: "max"`
+  in about 0.25 s, next to `email`, `orgId` and `orgName`, which the plugin
+  drops on the host. `claude auth --help` begins with `Usage: claude auth`;
+  a Claude Code without that line is not asked. The tiers of other plans and
+  the Mac are unchecked.
 
 Hosts (checked 2026-11-16 from the bb CLI on the server, a two-host install):
 

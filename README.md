@@ -175,11 +175,12 @@ right edge and the two rings in the sidebar footer.
   and the drag are the same. The widget hides on the plugin's own settings
   page, where «How it looks» draws it.
 - **Plan multiplier.** When bb reports a plan multiplier above 1 (the
-  host's `plan.multiplier`), the tooltip of the provider name in the expanded
+  host's `plan.multiplier`), or for Claude Code when the host's own
+  `claude auth status` names one (Max 5× or 20×), the tooltip of the provider name in the expanded
   band and in the limits card, the band's header while it has no forecast to
   tell, and the CLI show it after the plan name: «Claude Code · Max 5×». A
-  label that already names a multiplier is left as it is. On bb 0.49.0 no provider sent one yet, so the
-  plan name shows alone.
+  label that already names a multiplier is left as it is. bb itself sends none
+  yet (0.52.0), so the other providers show the plan name alone.
 - **Codex reset credits.** Codex can grant credits that reset its weekly
   and 5-hour windows at once. When a host's Codex has any, the limits card
   shows a pill under Codex on that host's tab, «2 resets · until Dec 12»,
@@ -334,7 +335,7 @@ right edge and the two rings in the sidebar footer.
 
   | Provider | Plans (USD a month) |
   | --- | --- |
-  | Claude ([pricing](https://claude.com/pricing)) | Pro 20, Max 100, Ultra 200 |
+  | Claude ([pricing](https://claude.com/pricing)) | Pro 20, Max 100 (Max 20× 200), Ultra 200 |
   | ChatGPT / Codex ([pricing](https://chatgpt.com/pricing)) | Go 8, Plus 20, K12 20 (the education plan, not on the page), Pro 100 / 200 / 500 (only when the plan name has the number) |
   | Google AI ([plans](https://gemini.google/subscriptions/)) | AI Plus 4.99, AI Pro 19.99, AI Ultra 5x 99.99, AI Ultra 20x 199.99 |
   | Kimi ([pricing](https://www.kimi.com/membership/pricing)) | Plus 19, Pro 39, Max 99, Ultra 199 (also the older Moderato, Allegretto, Allegro, Vivace) |

@@ -4,6 +4,17 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.95 — 2026-12-26
+
+### Added
+
+- The Claude plan is named with its multiplier, «Max 5×» or «Max 20×», and
+  the payback line counts Max 20× at $200 a month; it was $100 for every Max.
+  bb does not report the multiplier, so the plugin asks each host's own
+  `claude auth status`, at most once an hour. Only the plan and the number
+  leave the host; the e-mail and the organization in that answer are dropped
+  there.
+
 ## 0.4.94 — 2026-12-26
 
 ### Fixed
