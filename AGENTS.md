@@ -10,63 +10,17 @@ auto-compact without open clients.
 
 ## Layout
 
-- `server.ts` — wires storage, schedule, events, RPC contract and CLI.
-- `host.ts` — the host entry (`bb.host` in `package.json`): runs in every
-  host daemon and answers the server's calls for Codex reset credits and the Claude plan;
-  `src/host/codex-app-server.ts` talks to a short-lived `codex app-server`,
-  `src/host/claude-plan.ts` runs `claude auth status` for the plan's multiplier.
-- `src/shared/` — RPC contract, window table, thresholds, the forecast
-  (`forecast.ts`, adapted from `claude-code-usage-quota-mod`, see `NOTICE`)
-  and the window's pace state with its hold (`pace.ts`), the settings
-  with a fixed list of values and their parsers (`setting-enums.ts`:
-  language, limits shown as left or used, header, floating widget, API cost,
-  limit pushes, polling, account pool, auto-compact, and the limits card's
-  style, which is kept in KV and chosen in the card), account grouping across hosts
-  (`accounts.ts`: `accountGroups` is the one grouping for the sidebar card
-  and the CLI; a `sharedWith` link counts from either side), the CLI's window verdict and provider headroom
-  (`headroom.ts`), the plan multiplier and its text (`plan.ts`) and the
-  `hiddenProviders` setting's parser (`hidden-providers.ts`), and the token
-  totals' pure core: counting with the output share, hourly entries rolled
-  into UTC days past retention, each thread's last 32 UTC days and 8 days of UTC hours for the
-  top-threads list (by period or by limit window) and its sums by project, trims, sums by day bounds and number format
-  (`tokens.ts`), the providers' colours (`provider-colors.ts`: brand table,
-  then bb's `iconTint`, then a hashed fallback),
-  and the host-entry contract with the parsers of Codex's reset-credit
-  answers (`codex-resets.ts`), and the cost at API prices: the cost ledger by hour,
-  day and thread, model-name matching and USD format (`costs.ts`), and the
-  `subscriptionPrices` setting's parser (`subscription-prices.ts`) with the
-  plans' public monthly prices behind its default (`plan-prices.ts`; sources
-  and the date read are in its header, update them together).
-- `src/server/` — poller (with `pollHost` for one host, `pollMinutes` for
-  the idle slowdown) and the poll of a
-  thread's host after its turn (`turn-poll.ts`), KV storage, auto-compact, limit push
-  notifications for hosts and pool accounts (through the `push-notifications` plugin), the token counter with its first
-  collection and the `tokenThreads` (titles from `threads.get`, cached),
-  `tokenProjects` (projects from `threads.list` and `projects.list`, cached) and
-  `tokenMarks` answers (`token-counter.ts`), the per-host Codex reset credits cache and
-  redeem (`codex-resets.ts`), the Account Pooler reader (`pool.ts`: each
-  pool account stored like a host under `pool~<hash>`), other plugins'
-  `provider-usage.v1` limits merged into each host's poll answer
-  (`extra-sources.ts`), the Claude plan's multiplier put into it
-  (`claude-plan.ts`), LiteLLM's price
-  table, downloaded at most daily and kept only for the models seen
-  (`prices.ts`), the one-time move of the settings of before 0.4.88 to the
-  merged ones (`settings-move.ts`), CLI.
-- `src/app/` — composer band (design after `claude-code-usage-quota-mod`;
-  `auto-compact-next.ts`: what auto-compact does next),
-  context card section, settings section with its live preview (`preview-section.tsx`), the sidebar-footer ring
-  (`indicator.ts` model, `ring-icon.tsx`, `indicator-store.ts` with its
-  overlay feeder, the `store.ts` helper behind the module stores,
-  `sidebar-card.tsx`), the page-header limits (`header-model.ts` model,
-  `header-widget.tsx` with its popover card), the floating widget
-  (`float-widget.tsx`), the big-numbers figure the card and the widget share
-  (`window-figure.tsx`), the cards' refresh and
-  settings row (`card-actions.tsx`), the pool's card tab and widget source
-  (`pool.ts`: `sourceHosts` swaps in each provider's freest pool account
-  when the pool is first), the token view (`tokens-model.ts` periods,
-  heatmap, weekly windows, tokens-per-percent and subscription payback model, `tokens-panel.tsx` the view, `home-tokens.tsx` the home
-  page section with its setting),
-  the shared dark-mode hook (`theme.ts`); UI strings in `i18n.ts`.
+- `server.ts` wires the server part (`src/server/`), `host.ts` the entry that runs in
+  every host daemon (`src/host/`), `app.tsx` the UI (`src/app/`); `src/shared/` holds
+  the RPC contract and the pure logic all of them use.
+- Read [`ARCHITECTURE.md`](ARCHITECTURE.md) when you look for the file that owns a
+  behaviour, before you add a module or move code between them. Its section «What each
+  part does» explains the parts, its tables list the modules; update both when you
+  add, move or delete one. The tables' import columns lag behind: check them in the code.
+- `accountGroups` (`src/shared/accounts.ts`) is the one account grouping: the sidebar
+  card and the CLI both use it.
+- `src/shared/plan-prices.ts` names its sources and the date read in its header:
+  update them together with the prices.
 - `components/`, `lib/` — vendored BB UI components (only the ones `src/`
   imports); import them by relative path and keep them unchanged.
 
@@ -77,7 +31,7 @@ Tests are in `test/`, one file per module: `src/shared/<x>.ts` → `<x>.test.ts`
 `codex-resets`, `cli*`, `hosts-cli-push`; app → `banner*`, `header`, `float-widget`,
 `context-row`, `*-style`. Terms: window (a limit period), pace (usage vs time to
 reset), headroom (CLI verdict), compact / auto-compact, account group (hosts sharing
-an account). Detail: Layout above and `docs/`.
+an account). Detail: `ARCHITECTURE.md` and `docs/`.
 
 ## Critical Rules
 
@@ -162,22 +116,14 @@ the running bb before you rely on it, and record new facts there.
 
 ## Repository and release contract
 
-- Repository: public `ponomr/bb-plugin-usage-forecast`, MIT, with the GitHub
-  topic `bb-plugin`. The BB marketplace lists it self-published (since
-  0.4.60): its crawler reads the newest `vX.Y.Z` tag, never `main`, so a
-  release updates the listing within a crawl (the schedule says 30 min,
-  GitHub runs it every 3-6 h). The listing's name and description are
-  `bb.name` and `bb.description`, its icon `bb.branding.icon`, its tags
-  `keywords` (at most 10; `bb-plugin` is dropped), its category and up to six
-  screenshots `bbMarketplace` (each a file in `docs/screenshots/`, at least
-  1200 px wide, at most 2 MB), its long description `PLUGIN_OVERVIEW.md` (at
-  most 4000 characters, else it is left out). Run `bb plugin publish --check`
-  before tagging; the crawl's verdict is under
-  `github:ponomr/bb-plugin-usage-forecast` in
-  <https://getbb.app/marketplace/index/v1/report.json>. It replaces the
-  legacy entry `entries/usage-forecast.json` in get-bb/marketplace (same
-  source); no marketplace PR is needed. Screenshots show host names as Server
-  and Laptop and placeholder thread titles.
+- Repository: public `ponomr/bb-plugin-usage-forecast`, MIT. The BB marketplace reads
+  the newest `vX.Y.Z` tag, never `main`, so a release updates the listing by itself; no
+  marketplace PR is needed.
+- Before you change `bb.name`, `bb.description`, `bb.branding.icon`, `keywords`,
+  `bbMarketplace`, `PLUGIN_OVERVIEW.md` or `docs/screenshots/`, read
+  [`docs/marketplace.md`](docs/marketplace.md): limits, sizes and where the verdict is.
+  Screenshots show host names as Server and Laptop and placeholder thread titles.
+- Run `bb plugin publish --check` before tagging.
 - Checks: the commands above; GitHub Actions (`.github/workflows/ci.yml`) runs
   it on every PR and on `main`, with the bb CLI from npm (`bb-app`).
 - Release: bump `version` in `package.json` and `package-lock.json` and add
