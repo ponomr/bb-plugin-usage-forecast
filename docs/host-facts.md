@@ -228,6 +228,33 @@ Token usage (checked 2026-11-16 with a throwaway plugin over 105 threads):
   has none (the same on 0.52). `autoCompact: cache` plans the compact
   from it.
 
+Turn events and token readings (read in the server's bb.db 2026-12-29: types,
+ids and counts only; `src/shared/turn-proof.ts` rests on them):
+
+- A turn's events share `scope.turnId`. Its request is found through
+  `turn/input/accepted`: `data.clientRequestId` there is the `data.requestId` of
+  a `client/turn/requested`, which carries the model.
+- Their order is requested, started, accepted, token usage, completed. A request
+  came before the end of the previous turn once in about 3,500 turns.
+  `turn/completed` has `data.status`; anything but `completed` was interrupted
+  or failed.
+- Claude Code reports usage once, at the end of a turn: `last` is the whole
+  turn.
+- A compaction's own request is in no reading of Claude Code. In 38 of 40 turns
+  without a compaction `last` had exactly the input tokens of the turn's
+  messages in Claude Code's transcript; so it did in 5 of 11 turns with a
+  compaction inside, of about 300,000 tokens each. In the other 6 it was
+  higher, not told why. The counter starts again after a turn of compaction
+  alone: the next reading had `total` equal to `last` in 39 of 39 threads.
+- Codex reports every request of a turn, and `last` is only the newest one: the
+  turn is what `total` grew by. `total` starts from 0 at `client/thread/start`
+  and belongs to `providerThreadId`, which changed in 4 of 611 threads.
+- A Codex subagent is a turn of its own with `data.parentToolCallId`.
+- 312 turns had no accepted request, so their model is unknown. An unbroken
+  chain of provable turns existed in 299 of 412 Claude Code threads and 116 of
+  140 Codex threads.
+- A fork has `originKind` and `sourceThreadId` set in `threads.get`.
+
 UI surfaces:
 
 - The composer banner (`app.composer.customize`, scope `thread`) and the

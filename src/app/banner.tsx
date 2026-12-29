@@ -17,7 +17,7 @@ import { threadCostTitle, formatClock, formatSpan, formatTokens, shortWindowLabe
 import { autoCompactNext } from "./auto-compact-next";
 import { useCompact, useComposerThreadId, useExpanded, useHiddenProviders, useHideProvider, useNow, useProviderName, useSetOverride, useSnapshot, useThreadState, useTokens, type CompactState, useBandShown, useStrings } from "./hooks";
 import { autoCompactOn, bannerView, bandAlert, contextView, headline, threadHost, windowView, type BannerView } from "./model";
-import { formatUsd } from "../shared/costs";
+import { hasLastTurn, LastTurnButton, LastTurnNote, ThreadCostFigure } from "./thread-cost";
 import { formatTokenCount, type TokenPair } from "../shared/tokens";
 import { BandQuotaHint } from "./quota-hint";
 import { quotaHint } from "./quota-hint-model";
@@ -242,8 +242,9 @@ function FootRow({
   now: number;
 }) {
   const s = useStrings();
-  const [open, setOpen] = useState<"compacts" | "noData" | null>(null);
-  const flip = (part: "compacts" | "noData") => setOpen(open === part ? null : part);
+  const [open, setOpen] = useState<"compacts" | "noData" | "cost" | null>(null);
+  const flip = (part: "compacts" | "noData" | "cost") => setOpen(open === part ? null : part);
+  const cost = useTokens(threadId).data?.thread?.cost;
   return (
     <div className="flex flex-col gap-1 border-t pt-1" data-testid="band-foot">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -257,11 +258,12 @@ function FootRow({
             {s.noDataCount(noData.length)}
           </FootToggle>
         )}
-        <TokensLine threadId={threadId} providerId={providerId} />
+        <TokensLine threadId={threadId} providerId={providerId} costOpen={open === "cost"} onCost={() => flip("cost")} />
         <div className="ml-auto">
           <CardActions polledAt={polledAt} now={now} />
         </div>
       </div>
+      {open === "cost" && hasLastTurn(cost) ? <LastTurnNote cost={cost} /> : null}
       {open === "compacts" && compactions.length > 0 ? <RecentCompacts entries={compactions} now={now} heading={false} /> : null}
       {open === "noData" && noData.length > 0 ? (
         <div className="flex flex-col gap-1" data-testid="no-data">
@@ -296,11 +298,11 @@ function HideButton({ providerId }: { providerId: string }) {
 const fullPair = (p: TokenPair) => `${formatTokens(p.work)} (${formatTokens(p.all)})`;
 
 /**
- * UF-12 R8: the thread's own total and cost, "Thread: 86k · ≈ $4.20"; the
- * tooltip adds its provider's sums for today and the month. No line without
+ * UF-12 R8: the thread's own total and cost, "Thread: 86k · ≈ $4.20"; with
+ * the last turn's part of it the cost is a button (UF-52). The tooltip adds its provider's sums for today and the month. No line without
  * the thread's data, and none while the query loads or after it failed.
  */
-function TokensLine({ threadId, providerId }: { threadId: string; providerId: string | null }) {
+function TokensLine({ threadId, providerId, costOpen, onCost }: { threadId: string; providerId: string | null; costOpen: boolean; onCost: () => void }) {
   const s = useStrings();
   const data = useTokens(threadId).data;
   if (data === undefined || data.thread === null) return null;
@@ -309,7 +311,9 @@ function TokensLine({ threadId, providerId }: { threadId: string; providerId: st
   const title = s.tokensTitle(fullPair(data.thread), sums === undefined ? null : fullPair(sums.today), sums === undefined ? null : fullPair(sums.month));
   return (
     <span className="text-muted-foreground tabular-nums" data-testid="tokens-line" title={cost === undefined ? title : `${title} ${threadCostTitle(s, cost)}`}>
-      {s.tokensThread(formatTokenCount(data.thread.work, s.lang), cost === undefined ? null : formatUsd(cost.usd))}
+      {s.tokensThread(formatTokenCount(data.thread.work, s.lang))}
+      {cost === undefined ? null : " · "}
+      {cost === undefined ? null : hasLastTurn(cost) ? <LastTurnButton cost={cost} open={costOpen} onClick={onCost} /> : <ThreadCostFigure cost={cost} />}
     </span>
   );
 }
