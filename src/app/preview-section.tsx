@@ -2,13 +2,14 @@
 // above switch, drawn live by the same components and data. bb's settings
 // form has no images, so this is the example next to the options. A part
 // turned off still shows, marked off; the header then shows its default look
-// (two rows), the floating widget big numbers.
+// (two rows), the composer's limits bars, the floating widget big numbers.
 
 import type { ReactNode } from "react";
 import { BandPreview } from "./banner";
+import { ComposerPreview } from "./composer-limits";
 import { FloatPreview } from "./float-widget";
 import { HeaderPill } from "./header-widget";
-import { useBandShown, useFloatWidget, useHeaderShow, useStrings } from "./hooks";
+import { useBandShown, useComposerLimits, useFloatWidget, useHeaderShow, useStrings } from "./hooks";
 import { RingIcon } from "./ring-icon";
 import { LimitsCard } from "./sidebar-card";
 import { SURFACE } from "./ui";
@@ -29,6 +30,7 @@ function Part({ name, off, children }: { name: string; off: boolean; children: R
 export function PreviewSection() {
   const s = useStrings();
   const header = useHeaderShow();
+  const composer = useComposerLimits();
   return (
     <div className="flex flex-col gap-4 text-sm" data-testid="usage-preview">
       <Part name={s.previewHeader} off={header === "off"}>
@@ -43,6 +45,9 @@ export function PreviewSection() {
       </Part>
       <Part name={s.previewBand} off={!useBandShown()}>
         <BandPreview />
+      </Part>
+      <Part name={s.previewComposer} off={composer === "off"}>
+        <ComposerPreview mode={composer === "off" ? "bars" : composer} />
       </Part>
       <Part name={s.previewFloat} off={useFloatWidget() === "off"}>
         <FloatPreview />

@@ -258,6 +258,25 @@ UI surfaces:
 - `experimental_useThreadContextKind()` is `card` on the Mac and `banner` on
   the phone.
 
+Composer (checked 2026-12-29 in headless Chromium against the web app, bb
+0.52.1; the markup is bb's own and not part of the plugin API):
+
+- A composer action (`actions`) renders by the microphone. The row is
+  `[data-promptbox-action-row]` with two `[data-promptbox-standard-actions]`
+  groups: the first, which takes the free width, has «+» and the model picker,
+  the second the plugins' actions, the microphone and send. An element added to
+  the end of the first group with `flex: 1 1 0; min-width: 0` gets only the
+  width left free: 445 px at 1280, 83 px at 390 and 13 px at 320 with
+  «Opus 5.6».
+- On a phone a composer without the focus is folded (`useComposer().layout` is
+  `compact`): the first group and the actions are not rendered. The banners are,
+  in both layouts. Moving the focus out of the editor folds it at once, so
+  a control in the row must keep the focus there until its click.
+- The composer is bb's own plugin (`bb--composer`), and its scoped CSS loads after
+  this one's: its `.hidden` beats this plugin's `@min-[…]:inline-flex` inside
+  the composer, though both match with the same weight. A class for one width
+  that contradicts a plain class of the same element needs `!` there.
+
 Sidebar footer (checked 2026-11-16 with a throwaway plugin in headless
 Chrome against the web app, bb 0.49.0):
 

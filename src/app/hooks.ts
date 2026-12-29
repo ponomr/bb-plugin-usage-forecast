@@ -19,6 +19,7 @@ import {
   API_COST,
   browserLang,
   CARD_STYLE,
+  COMPOSER_LIMITS,
   FLOAT_WIDGET,
   HEADER_SHOW,
   LANG,
@@ -26,6 +27,7 @@ import {
   PERCENT_MODE,
   resolveLang,
   type CardStyle,
+  type ComposerLimits,
   type FloatWidget,
   type HeaderShow,
   type Lang,
@@ -76,6 +78,11 @@ export function useStrings(): Strings {
 /** The `headerShow` setting; two rows until the settings load. */
 export function useHeaderShow(): HeaderShow {
   return HEADER_SHOW.parse(useSettings().values?.headerShow);
+}
+
+/** The `composerLimits` setting; off until the settings load. */
+export function useComposerLimits(): ComposerLimits {
+  return COMPOSER_LIMITS.parse(useSettings().values?.composerLimits);
 }
 
 /** The `floatWidget` setting; off until the settings load. */
@@ -435,6 +442,20 @@ export function usePathname(): string {
     };
   }, []);
   return path;
+}
+
+const PHONE = "(width < 40rem)";
+const phoneQuery = () => window.matchMedia?.(PHONE) ?? null;
+
+function subscribePhone(onChange: () => void): () => void {
+  const query = phoneQuery();
+  query?.addEventListener("change", onChange);
+  return () => query?.removeEventListener("change", onChange);
+}
+
+/** True in a window narrower than 40rem, where Tailwind's `sm:` stops. */
+export function usePhone(): boolean {
+  return useSyncExternalStore(subscribePhone, () => phoneQuery()?.matches ?? false);
 }
 
 /** Re-renders every minute so "resets in 2h" and "5m ago" stay current. */

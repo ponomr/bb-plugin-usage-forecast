@@ -7,7 +7,6 @@
 // for its provider (`sourceHosts`).
 
 import type { LimitWindow, LimitsSnapshot, ProviderLimits } from "../shared/contract";
-import { paceRank } from "../shared/pace";
 import type { Strings } from "./i18n";
 import { compareWorst, indicatorView, providerStaleAt, type WorstWindow } from "./indicator";
 import { bannerView, isWeekly, keptFrom, windowView, withoutForecast } from "./model";
@@ -105,16 +104,34 @@ export function worstWindowOf(windows: readonly LimitWindow[], now: number): Lim
   return ranked[0]?.w ?? null;
 }
 
-/**
- * The one window of the `icon` look: the 5-hour one, or the weekly one when
- * it will not last to its reset (or is used up) and is the worse of the two:
- * a full 5-hour window says nothing then. By the held pace, as the colour, so
- * it does not flicker.
- */
-export function leadWindow(session: LimitWindow | null, weekly: LimitWindow | null, now: number): LimitWindow | null {
-  if (session === null || weekly === null) return session ?? weekly;
-  const pace = windowView(weekly, now).pace;
-  const short = pace !== null && paceRank(pace) >= paceRank("short");
-  return short && worstWindowOf([session, weekly], now) === weekly ? weekly : session;
+export interface ComposerView {
+  /** The thread's own provider; null when it has no windows. */
+  own: { provider: ProviderLimits; session: LimitWindow | null; weekly: LimitWindow | null } | null;
+  /** The host's other providers with windows, the hidden ones left out. */
+  others: ProviderLimits[];
+  /** When the host or the pool account cannot be read now, the time of the numbers; else null. */
+  staleSince: number | null;
 }
 
+/**
+ * The limits beside the composer: the thread's own provider and no stand-in,
+ * since they sit by its model. Null while the limits or the thread load.
+ */
+export function composerView(
+  s: Strings,
+  snapshot: LimitsSnapshot | undefined,
+  thread: { providerId: string | null; hostId: string | null } | undefined,
+  now: number,
+  hidden: readonly string[] = [],
+): ComposerView | null {
+  if (snapshot === undefined || thread === undefined) return null;
+  const band = bannerView(s, snapshot, null, thread, now, hidden);
+  if (band.kind !== "limits") return { own: null, others: [], staleSince: null };
+  const isOwn = band.primary.providerId === thread.providerId;
+  const provider = greyKept(band.primary);
+  return {
+    own: isOwn ? { provider, ...threadWindows(provider, now) } : null,
+    others: (isOwn ? band.others : [band.primary, ...band.others]).filter((p) => p.providerId !== thread.providerId && p.windows.length > 0).map(greyKept),
+    staleSince: band.staleSince,
+  };
+}

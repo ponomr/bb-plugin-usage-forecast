@@ -1,6 +1,6 @@
 // The last row of every expanded limits card: when the limits were polled,
 // a button that polls them now and one that opens the plugin's settings. The
-// limits card adds a two-way switch at the row's start that sets its style at
+// limits card adds a three-way switch at the row's start that sets its style at
 // once (`styleToggle`), kept apart from the data's age and the buttons.
 
 import type { ReactNode } from "react";
@@ -42,12 +42,23 @@ function BigIcon() {
   );
 }
 
+/** A ring part full: the rings style. */
+function RingsIcon() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={ICON} aria-hidden data-icon="rings">
+      <circle cx="8" cy="8" r="5.6" opacity="0.35" />
+      <path d="M8 2.4a5.6 5.6 0 1 1-5.6 5.6" />
+    </svg>
+  );
+}
+
 const STYLES = [
   { style: "rows", Icon: RowsIcon },
   { style: "big", Icon: BigIcon },
+  { style: "rings", Icon: RingsIcon },
 ] as const;
 
-/** The limits card's style: two segments, the shown one marked; a press on the other switches at once. */
+/** The limits card's style: a segment each, the shown one marked; a press on another switches at once. */
 function StyleSwitch({ choose }: { choose: (style: CardStyle) => void }) {
   const s = useStrings();
   const style = useCardStyle();

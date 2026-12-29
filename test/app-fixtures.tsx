@@ -25,6 +25,7 @@ import {
   type TokenProjectThreadsInput,
   type TokenThreads,
 } from "../src/shared/contract";
+import type { CardStyle } from "../src/shared/setting-enums";
 import { HOUR_MS } from "../src/shared/windows";
 
 export const T = "thr_a";
@@ -155,7 +156,7 @@ export interface Backend {
   /** The `codexReset` answer; a reset with one credit left by default. */
   codexReset: (input: { hostId: string }) => Promise<CodexResetResult>;
   /** The `setCardStyle` answer; echoes the input by default. */
-  setCardStyle: (input: { cardStyle: "rows" | "big" }) => Promise<{ cardStyle: "rows" | "big" }>;
+  setCardStyle: (input: { cardStyle: CardStyle }) => Promise<{ cardStyle: CardStyle }>;
   calls: { method: string; input: unknown }[];
   overrides: ThreadOverride[];
 }
@@ -187,6 +188,8 @@ export function render<P extends object>(
   options: {
     /** The thread open in the app, `T` by default; null for a page without one. */
     threadId?: string | null;
+    /** The composer's layout, `expanded` by default. */
+    layout?: "compact" | "expanded";
     settings?: Record<string, string | number | boolean>;
     providers?: NonNullable<Parameters<typeof renderSlot>[2]>["providers"];
   } = {},
@@ -200,7 +203,7 @@ export function render<P extends object>(
   return renderSlot({ component }, props, {
     experimental_rpcContract: usageForecastContract,
     pluginId: "usage-forecast",
-    composer: { scope: { kind: "thread", threadId: T } },
+    composer: { scope: { kind: "thread", threadId: T }, ...(options.layout === undefined ? {} : { layout: options.layout }) },
     threadContextKind: "card",
     context: { threadId: options.threadId === undefined ? T : options.threadId },
     ...(options.providers === undefined ? {} : { providers: options.providers }),
@@ -219,7 +222,7 @@ export function render<P extends object>(
       tokenProjectThreads: log("tokenProjectThreads", (input: TokenProjectThreadsInput) => b.tokenProjectThreads(input)),
       tokenMarks: log("tokenMarks", (input: { marks: number[] }) => b.tokenMarks(input)),
       codexReset: log("codexReset", (input: { hostId: string }) => b.codexReset(input)),
-      setCardStyle: log("setCardStyle", (input: { cardStyle: "rows" | "big" }) => b.setCardStyle(input)),
+      setCardStyle: log("setCardStyle", (input: { cardStyle: CardStyle }) => b.setCardStyle(input)),
       setClientLanguage: log("setClientLanguage", () => null),
       setThreadOverride: log("setThreadOverride", (input: { threadId: string; override: ThreadOverride }) => {
         b.overrides.push(input.override);

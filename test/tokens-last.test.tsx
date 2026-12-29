@@ -65,7 +65,7 @@ describe("the Tokens widget's last answer", () => {
     await waitFor(() => expect(localStorage.getItem(LAST_KEY)).toBeNull());
   });
 
-  it("is dropped when it holds costs from before their gaps were told (0.4.100)", () => {
+  it("is dropped when it holds costs from before their gaps were told (0.4.102)", () => {
     const bounds = dayBounds(Date.now());
     const kept = { bounds, data: days(bounds.length - 1, 5_000_000), snapshot: limits, hidden: [], prices: {} };
     writeLast({ ...kept, data: { ...kept.data, costs: [], costSince: 0, costCoverage: [], costReliableFrom: 0 } });

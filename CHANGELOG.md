@@ -4,7 +4,7 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
-## 0.4.100 — 2026-12-29
+## 0.4.102 — 2026-12-29
 
 ### Added
 
@@ -27,8 +27,8 @@ listed here.
   payback ratio: a ratio of a part looked like the subscription paid off less.
 - Hidden providers' threads and projects are left out before the top lists are
   cut, so they no longer shorten them.
-- The marketplace overview is back under its 4,000-character limit; two over it,
-  the listing would have dropped it.
+- The marketplace overview is back under its 4,000-character limit; over it, the
+  listing drops the overview.
 
 ### Changed
 
@@ -37,6 +37,24 @@ listed here.
   period lies after the update.
 - Threads bb no longer lists read «Threads not in BB's list» instead of
   «Deleted threads»: some of them still exist.
+
+## 0.4.101 — 2026-12-29
+
+### Added
+
+- Limits by the message field (UF-55, UF-48): a new setting, Bars, Rings or Off
+  (the default). The 5-hour and weekly percents of the thread's own provider
+  stand beside the model picker; a press opens a card with resets, forecasts,
+  the context and the other providers. On a phone a thin line over the folded
+  message field shows the same with the context's fill, unless the band is on.
+- The limits card has a third style, Rings: the 5-hour and weekly percents
+  inside rings, with the label and the reset beside them.
+
+### Changed
+
+- «Icon and 5H» in the header always shows the 5-hour percent. Since 0.4.87 the
+  week took its place, named «W», when it would not last to its reset. A
+  provider without a 5-hour window still shows its weekly one, named.
 
 ## 0.4.99 — 2026-12-29
 

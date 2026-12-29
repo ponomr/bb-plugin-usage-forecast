@@ -52,7 +52,7 @@ export function readLast(): LastTokens | null {
     const data = usageForecastContract.tokenDays.output.parse(raw.data);
     const snapshot = usageForecastContract.snapshot.output.parse(raw.snapshot);
     const { hidden, prices } = raw;
-    // An answer from before 0.4.100 does not tell what its costs miss.
+    // An answer from before 0.4.102 does not tell what its costs miss.
     if (data.costs !== undefined && data.costCoverage === undefined) return null;
     if (!Array.isArray(hidden) || typeof prices !== "object" || prices === null) return null;
     return { bounds, data, snapshot, hidden, prices };

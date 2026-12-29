@@ -627,7 +627,7 @@ function parseCostState(value: unknown): CostState {
     days: parseCostEntries(v.days),
     threads,
     ...(Array.isArray(v.unpriced) ? { unpriced: v.unpriced.filter(isModelGrowth) } : {}),
-    // Before 0.4.100 only the last gap's time was kept.
+    // Before 0.4.102 only the last gap's time was kept.
     ...(gaps === null ? {} : { gaps: Object.fromEntries(gaps.filter(([, at]) => at.length > 0)) }),
     ...(isCount(v.reliableFrom) ? { reliableFrom: v.reliableFrom } : {}),
     ...(counted === null ? {} : { counted: Object.fromEntries(counted) }),

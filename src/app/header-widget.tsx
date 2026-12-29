@@ -2,7 +2,7 @@
 // of bb's own header buttons (`rounded-md`, so they follow the theme), by the
 // `headerShow` setting: the 5-hour and weekly windows of one provider, each
 // with its label, bar, percent and reset, one row per window (`bars`) or all
-// in one line (`line`); the provider's icon and one large percent (`icon`);
+// in one line (`line`); the provider's icon and the 5-hour percent in large type (`icon`);
 // or each provider's worst window by its bb icon (`providers`). Narrower than
 // 40rem (a phone) the pill is the worst window's name over its percent, with
 // `icon` the same as on a desktop. A press opens the limits card below it. bb has no
@@ -18,7 +18,7 @@ import type { LimitWindow, ProviderLimits, ThreadCost } from "../shared/contract
 import type { HeaderShow } from "../shared/setting-enums";
 import { formatPercent } from "../shared/thresholds";
 import { threadCostTitle, formatResetIn, formatSpan, limitPercent, limitPercentText, phoneWindowLabel, shortWindowLabel, windowLabel, type NameOf } from "./format";
-import { headerProviders, headerView, leadWindow, worstWindowOf } from "./header-model";
+import { headerProviders, headerView, worstWindowOf } from "./header-model";
 import { keptNote, staleNote } from "./indicator";
 import { useHeaderShow, useHiddenProviders, useNow, useProviderName, useSnapshot, useStrings, useThreadCost, useThreadState } from "./hooks";
 import type { Strings } from "./i18n";
@@ -121,7 +121,7 @@ interface Gauge {
   title: string;
 }
 
-function gauge(s: Strings, w: LimitWindow, now: number): Gauge {
+export function gauge(s: Strings, w: LimitWindow, now: number): Gauge {
   const view = windowView(w, now);
   const percent = limitPercent(s, clampPercent(w.usedPercent));
   const state = view.pace === null ? "" : `, ${s.paceStateName[view.pace]}`;
@@ -205,7 +205,7 @@ function ProviderMark({ id, artOf, className }: { id: string; artOf: ProviderArt
   );
 }
 
-/** `icon`: the provider's icon and one window's percent in large type; the window is named only when it is not the 5-hour one. */
+/** `icon`: the provider's icon and one window's 5-hour percent in large type; a provider without that window shows its other one, named. */
 function IconGauge({ g, providerId, artOf }: { g: Gauge; providerId: string; artOf: ProviderArt }) {
   const named = g.label !== shortWindowLabel(useStrings(), "Current session");
   return (
@@ -337,7 +337,8 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
   // Two lines on a phone: 44 px wide with its border, and taller when the text is enlarged. `icon` and the dash keep the pill's own size.
   const phoneSize = style !== "icon" && worst !== null ? "max-sm:h-auto max-sm:min-h-8 max-sm:min-w-[44px] max-sm:px-[5px] max-sm:py-0.5" : "";
 
-  const lead = style === "icon" && view !== null ? leadWindow(view.session, view.weekly, now) : null;
+  // Always the 5-hour window: the sidebar ring and the composer's limits show the week.
+  const lead = style === "icon" && view !== null ? (view.session ?? view.weekly) : null;
   const icon =
     view === null || lead === null ? null : (
       <IconGauge g={gauge(s, lead, now)} providerId={view.provider.providerId} artOf={artOf} />

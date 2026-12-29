@@ -6,7 +6,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { CardActions } from "../src/app/card-actions";
-import { headerProviders, headerView, headerWindows, leadWindow, worstWindowOf } from "../src/app/header-model";
+import { headerProviders, headerView, headerWindows, worstWindowOf } from "../src/app/header-model";
 import { HeaderLimits } from "../src/app/header-widget";
 import { pluginSettingsPath } from "../src/app/hooks";
 import { en } from "../src/app/i18n";
@@ -87,25 +87,6 @@ describe("header model", () => {
     expect(worstWindowOf([calm, out], Date.now())).toBe(out);
     expect(worstWindowOf([win("Current session", 20), calm], Date.now())).toBe(calm);
     expect(worstWindowOf([], Date.now())).toBeNull();
-  });
-
-  it("leads with the 5-hour window, or the weekly one once it will not last and is the worse", () => {
-    const now = Date.now();
-    const session = win("Current session", 20);
-    const shortWeek = (used: number, inMin: number) => runsOut("Weekly limit", used, inMin, { durationMs: 7 * DAY_MS, resetsAt: now + 3 * DAY_MS });
-    // A week that lasts stays out, however much of it is used.
-    expect(leadWindow(session, weekly(90), now)).toBe(session);
-    const short = shortWeek(53, 2 * 24 * 60);
-    expect(leadWindow(session, short, now)).toBe(short);
-    const hit = weekly(100);
-    expect(leadWindow(session, hit, now)).toBe(hit);
-    // Both short: the worse one, here the used-up 5 hours.
-    const used = win("Current session", 100);
-    expect(leadWindow(used, short, now)).toBe(used);
-    // Only one window: that one.
-    expect(leadWindow(null, session, now)).toBe(session);
-    expect(leadWindow(session, null, now)).toBe(session);
-    expect(leadWindow(null, null, now)).toBeNull();
   });
 });
 
@@ -211,7 +192,7 @@ describe("HeaderLimits", () => {
     await waitFor(() => expect(desktop(screen.getByTestId("header-limits")).textContent).toBe("—"));
   });
 
-  it("icon: the provider's icon and the 5-hour percent, also on a phone; the named week when it will not last", async () => {
+  it("icon: the provider's icon and the 5-hour percent, also on a phone and when the week will not last; the named week only without a 5-hour window", async () => {
     headerRow();
     const providers = { status: "ready" as const, providers: [{ id: "codex", logoUrl: "/api/v1/system/providers/codex/logo" }] } as never;
     const show = async (windows: Parameters<typeof provider>[1], art = true) => {
@@ -230,8 +211,9 @@ describe("HeaderLimits", () => {
     expect(pill.title).toMatch(/^Codex · 5H: 42%.*reset.* · W: 90%.*reset/);
     cleanup();
     const week = await show([win("Current session", 0), runsOut("Weekly limit", 53, 2 * 24 * 60, { durationMs: 7 * DAY_MS, resetsAt: Date.now() + 3 * DAY_MS })]);
-    expect([desktop(week).textContent, phone(week).textContent]).toEqual(["W53%", "W53%"]);
-    expect(desktop(week).querySelector("[data-gauge]")!.getAttribute("data-tone")).toBe("amber");
+    expect([desktop(week).textContent, phone(week).textContent]).toEqual(["0%", "0%"]);
+    cleanup();
+    expect(desktop(await show([weekly(53)])).textContent).toBe("W53%");
     cleanup();
     // bb has no icon: the short label. No limits: the dash of every look.
     expect(desktop(await show([win("Current session", 42)], false)).textContent).toBe("CX42%");

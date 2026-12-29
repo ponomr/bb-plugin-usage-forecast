@@ -132,8 +132,8 @@ right edge and the two rings in the sidebar footer.
   puts one window under the other: label, bar, percent, reset. «Bars, one line»
   puts them side by side, label, percent and reset over the bar; it is about 60
   px wider. «Icon and 5H» shows only the provider's icon and the 5-hour percent
-  in large type; when the weekly window will not last to its reset and is the
-  worse of the two, its percent stands there instead, named: «W 47%». «All
+  in large type (a provider without a 5-hour window shows its weekly one, named:
+  «W 47%»). «All
   providers» shows every provider of the host by bb's provider icon with its
   worst window's percent and reset. Pressing the box opens the same card as the
   sidebar ring. On a phone «Icon and 5H» looks the same; every other look shows
@@ -142,8 +142,8 @@ right edge and the two rings in the sidebar footer.
 - **Refresh and settings in every card.** The expanded band, the sidebar
   card and the header card end with the time of the last poll, a button that
   polls the limits now and a button that opens the plugin's settings. The
-  sidebar and header cards also start that row with a two-way style switch
-  (list or tiles) that sets rows or big numbers at once, for every device;
+  sidebar and header cards also start that row with a three-way style switch
+  that sets rows, big numbers or rings at once, for every device;
   if the save fails, the card goes back and says so.
 - **Rings in the sidebar footer.** Next to bb's own footer buttons, a 26 px
   icon: the 5-hour window outside and the weekly one inside, in seven parts
@@ -162,8 +162,19 @@ right edge and the two rings in the sidebar footer.
   each of their tabs («also laptop»). The Big numbers style shows the 5-hour
   and weekly percents in large type, in two columns, each under its label and
   the time to its reset, and any other window, such as a model's own (Fable),
-  as a line below them: «Fable 57% 1d 7h». The plan and the window's pace note
+  as a line below them: «Fable 57% 1d 7h». The Rings style is the same with
+  each percent inside a ring, its label and reset beside it. The plan and the window's pace note
   are tooltips.
+- **Limits by the message field.** Off by default; the «Limits by the message
+  field» setting picks Bars or Rings. The 5-hour and weekly windows of the
+  thread's own provider stand beside the model picker: two small bars with
+  their percents, or two rings with the percent inside. They take only the room
+  the row has free: with a long model name on a phone the bars shorten, then the
+  tile goes. While the composer is folded on a phone, a thin line over it shows
+  the same windows and the context's fill, with a tick where auto-compact acts;
+  the line is not there while the band is on. A press opens a card with every
+  window of the provider (reset and forecast), the context and the host's other
+  providers. A provider without limits has no tile.
 - **Floating widget.** Off by default; the «Floating widget» setting picks
   Lines or Big numbers. Lines: a small panel, about 120 px wide, at the right
   edge of the window at mid-height, one line per provider with its 5-hour and
@@ -331,7 +342,7 @@ right edge and the two rings in the sidebar footer.
   When tokens of the period are missing from the sum, it reads «part of the
   spending at API prices», and a line per provider names the reason: no price
   yet, a cost that was not recorded, or tokens from before costs were counted.
-  Before the upgrade to 0.4.100 a missing cost left no mark, so an older
+  Before the upgrade to 0.4.102 a missing cost left no mark, so an older
   period reads as a part too. A provider with such a line gets no payback
   ratio below.
   With «Subscription prices» set (USD a month per provider, for example
@@ -405,8 +416,9 @@ Settings → Plugins → Ultimate Usage Widgets, or `bb plugin config usage-fore
 bb has no groups or headings in the settings form, so the settings keep
 their order and the first one of each group carries its name: DISPLAY,
 TOKENS, LIMITS, CONTEXT. Below the form, «How it looks» draws the header limits,
-the sidebar icon, the band, the floating widget and the limits card live,
-in the styles chosen above. The limits card's own style (rows or big numbers)
+the sidebar icon, the band, the limits by the message field, the floating
+widget and the limits card live, in the styles chosen above. The limits card's
+own style (rows, big numbers or rings)
 is chosen in the card. Settings from before 0.4.88 move to the merged ones
 on the first load (see the [changelog](CHANGELOG.md)).
 
@@ -414,8 +426,9 @@ on the first load (see the [changelog](CHANGELOG.md)).
 | --- | --- | --- | --- |
 | DISPLAY · Language | Auto | Auto, English, Русский | Language of the plugin UI. Auto: Russian in a browser set to Russian, else English; pushes and the settings form use the language a browser reported last (English before any) |
 | Percents | Left | Left, Used | What every limit indicator shows: the share of the window left (rings and bars drain) or the share used. Percents, notes, tooltips and limit pushes follow it; the colours do not, so little left is red. Context fill, thresholds and the CLI always speak of the share used |
-| Header | Bars, two rows | Bars, two rows; Bars, one line; Icon and 5H; All providers; Off | The limits at the top right of the page. Bars, two rows: each window is a row of label, bar, percent and the time to its reset. Bars, one line: both windows side by side, label, percent and reset over a bar. Icon and 5H: the provider's icon and the 5-hour percent in large type, or the weekly one, named, when the week will not last to its reset and is the worse. All providers: each provider's worst window by its icon. On a phone Icon and 5H stays as it is and every other look but Off is the worst window's name over its percent. Off removes them |
+| Header | Bars, two rows | Bars, two rows; Bars, one line; Icon and 5H; All providers; Off | The limits at the top right of the page. Bars, two rows: each window is a row of label, bar, percent and the time to its reset. Bars, one line: both windows side by side, label, percent and reset over a bar. Icon and 5H: the provider's icon and the 5-hour percent in large type (the weekly one, named, without a 5-hour window). All providers: each provider's worst window by its icon. On a phone Icon and 5H stays as it is and every other look but Off is the worst window's name over its percent. Off removes them |
 | Band above the composer | on | on (Auto), off | The limits and context band above the message field. On: one row of bars while all is calm; the headline, the switch and Compact appear when a window runs out or hits its limit, or the context passes 80%. Off: the band and its Compact button are gone; the context card, the sidebar ring, pushes and auto-compact work as before |
+| Limits by the message field | Off | Bars, Rings, Off | The 5-hour and weekly percents of the thread's provider beside the model picker, as bars or rings; a press opens the details. On a phone also a thin line over the folded message field, with the context, unless the band is on |
 | Floating widget | Off | Off, Lines, Big numbers | A panel at the right edge of the window. Lines: one line per provider with its 5-hour and weekly percents. Big numbers: per provider its name over the two percents in large type, each under its label and the time to its reset. A press folds it into a round badge with two rings; drag it up or down. The place and the fold are kept per device |
 | TOKENS · Tokens on the home page | on | on, off | The wide Tokens widget under the new-thread composer. Off removes the section with its heading |
 | Cost at API prices | Home and header | Off, Home page, Home and header | An estimate of threads' cost at the models' API prices, from LiteLLM's public price table downloaded from GitHub at most once a day. Home page: in the Tokens widget and the band's token line. Home and header: also the open thread's cost in the page header, on a wide screen. Off: no download and no costs |
@@ -619,7 +632,7 @@ e-mail addresses in error texts are masked.
   Hourly sums and threads are kept for 40 days, under 200 KB each.
 - The last turn's cost needs proof from bb's turn events that the thread grew
   by exactly one finished turn on one model and that every turn before it was
-  proven too. So there is none in a thread that began before 0.4.100, in a
+  proven too. So there is none in a thread that began before 0.4.102, in a
   fork, for providers other than Claude Code and Codex, or while a turn runs.
   After the plugin restarts it returns with the thread's next turn. One turn
   that cannot be proven (interrupted, failed, started without a message of
@@ -644,6 +657,9 @@ To hide only the band above the composer, switch off «Band
 above the composer» in the plugin settings.
 
 To hide only the header limits, set «Header» to Off.
+
+The limits by the message field show only while that setting is Bars or Rings
+(off by default).
 
 The floating widget shows only while «Floating widget» is on (off by default).
 

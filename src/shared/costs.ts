@@ -45,7 +45,7 @@ export interface CostState {
   /**
    * Whatever is missing from the sums since this time is in `unpriced` or
    * `gaps`; 0 when the ledger began with the install's first tokens. Absent in
-   * a ledger from before 0.4.100, which dropped waiting growth without a mark.
+   * a ledger from before 0.4.102, which dropped waiting growth without a mark.
    */
   reliableFrom?: number;
   /** Per provider, the tokens that passed through the ledger, priced or not (`reconciled`). */
@@ -222,7 +222,7 @@ export function withCounted(state: CostState, providerId: string, all: number): 
  * The ledger as read from storage, held against the token buckets. The
  * tokens are written first, so a plugin reload between the two writes leaves
  * more tokens there than passed through here: a gap, at the provider's newest
- * hour, as the lost one is not known. A ledger from before 0.4.100 becomes
+ * hour, as the lost one is not known. A ledger from before 0.4.102 becomes
  * reliable now; with no tokens yet it is reliable from the start.
  */
 export function reconciled(state: CostState, tokens: Pick<TokenState, "hours" | "days">, now: number): CostState {

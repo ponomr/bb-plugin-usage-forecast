@@ -1,9 +1,11 @@
-// App entry: the composer banner of every thread, a section of the thread
+// App entry: the composer banner of every thread, the limits beside its model
+// picker (a line over a folded phone composer), a section of the thread
 // context card (Mac), settings page sections and the limits ring in the
 // sidebar footer, the 5-hour and weekly limits in the page header, an
 // optional floating widget and the Tokens widget on the home page.
 import { definePluginApp } from "@get-bb/plugin-sdk/app";
 import { Banner } from "./src/app/banner";
+import { ComposerLine, ComposerTile } from "./src/app/composer-limits";
 import { ContextCardSection } from "./src/app/context-row";
 import { FloatLimits } from "./src/app/float-widget";
 import { HeaderLimits } from "./src/app/header-widget";
@@ -26,7 +28,11 @@ export default definePluginApp((app) => {
   app.composer.customize({
     id: "usage-forecast",
     scopes: ["thread"],
-    banners: [{ id: "limits", chrome: "card", component: Banner }],
+    banners: [
+      { id: "limits", chrome: "card", component: Banner },
+      { id: "limits-line", chrome: "bare", component: ComposerLine },
+    ],
+    actions: [{ id: "limits-tile", component: ComposerTile }],
   });
   app.slots.experimental_threadContextCardSection({
     id: "context",

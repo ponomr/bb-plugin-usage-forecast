@@ -32,7 +32,7 @@ import { LimitNotifier } from "./src/server/limit-notifier";
 import { AUTO_POLL_MINUTES, IDLE_POLL_MINUTES, Poller, pollMinutes, TICK_CRON } from "./src/server/poller";
 import { ACCOUNT_POOL_PLUGIN_ID, PoolPoller } from "./src/server/pool";
 import { ExtraSources } from "./src/server/extra-sources";
-import { ACCOUNT_POOL, API_COST, AUTO_COMPACT, FLOAT_WIDGET, HEADER_SHOW, LANGUAGE, LIMIT_PUSHES, PERCENT_MODE, POLL_EVERY, resolveLang } from "./src/shared/setting-enums";
+import { ACCOUNT_POOL, API_COST, AUTO_COMPACT, COMPOSER_LIMITS, FLOAT_WIDGET, HEADER_SHOW, LANGUAGE, LIMIT_PUSHES, PERCENT_MODE, POLL_EVERY, resolveLang } from "./src/shared/setting-enums";
 import { createService, hideProvider, setCardStyle } from "./src/server/rpc";
 import { moveSettings } from "./src/server/settings-move";
 import { Storage } from "./src/server/storage";
@@ -89,6 +89,7 @@ export default async function plugin(bb: BbPluginApi) {
     percentMode: select(f.percentMode, PERCENT_MODE),
     headerShow: select(f.headerShow, HEADER_SHOW),
     showBand: { type: "boolean", label: f.showBand.label, description: f.showBand.description, default: true },
+    composerLimits: select(f.composerLimits, COMPOSER_LIMITS),
     floatWidget: select(f.floatWidget, FLOAT_WIDGET),
     showHomeTokens: { type: "boolean", label: f.showHomeTokens.label, description: f.showHomeTokens.description, default: true },
     apiCost: select(f.apiCost, API_COST),

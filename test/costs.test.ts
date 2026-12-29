@@ -184,7 +184,7 @@ describe("what the ledger knows to be missing (UF-50)", () => {
     const lost = reconciled(withCounted({ ...emptyCostState(), reliableFrom: 0 }, "codex", 110), tokens, NOW);
     expect(lost.gaps).toEqual({ codex: [DAY + HOUR_MS], pi: [DAY] });
     expect(lost.counted).toEqual({ codex: 120, pi: 7 });
-    // Before 0.4.100 nothing was held against the tokens: reliable from the update on, or from the start without tokens.
+    // Before 0.4.102 nothing was held against the tokens: reliable from the update on, or from the start without tokens.
     expect(reconciled(emptyCostState(), tokens, NOW)).toMatchObject({ reliableFrom: NOW, counted: { codex: 120, pi: 7 } });
     expect(reconciled(emptyCostState(), tokens, NOW).gaps).toBeUndefined();
     expect(reconciled(emptyCostState(), { hours: {}, days: {} }, NOW).reliableFrom).toBe(0);
