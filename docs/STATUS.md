@@ -6,8 +6,8 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Installed
 
-- 0.4.96 is installed on the owner's server host from the git source `^0.4.0`
-  (checked 2026-12-26 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
+- 0.4.103 is installed on the owner's server host from the git source `^0.4.0`
+  (checked 2026-12-29 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-23): `headerShow` icon, `floatWidget` off, `apiCost` home,
   `limitPushes` all at 90 %, `pollEvery` auto, `autoCompact` off,
   `summaryClearEnabled` on, `contextLimitTokens` and
@@ -25,6 +25,18 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Checked live
 
+- 2026-12-29, 0.4.103, the installed version in a browser on the server, every
+  write from the page blocked. On a temporary Claude Code thread: the tokens left
+  to the threshold and the cache time in the band's details at 1280 and 390 px
+  and in the thread context card; on a real turn the cache time went about two
+  seconds after the send command started and came back with a new hour when the
+  turn ended. Over RPC the cache time is there for idle Claude threads with
+  auto-compact off and absent for a working one. The threshold passed (amber)
+  and the planned compact were shown by changing the server's answer in the
+  browser; the plan's line went on the same real turn. Also seen: the last turn's
+  cost, a project's threads on the home page, the limits by the message field.
+  Unchecked: a compact really planned by the server in this version, the cache
+  time running out on its own, Safari and the native apps.
 - 2026-12-29, 0.4.101, in a browser on the server, the build before the release,
   every write blocked: the limits by the message field as bars and rings at
   1280, 390 and 320 px, light and dark, Russian and English; model names up to
