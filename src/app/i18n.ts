@@ -433,7 +433,7 @@ export const en = {
     modelsUnchecked: "Whether a model is available is not checked.",
     generalOnly: "Limits of single models are not counted.",
     someLeftOut: "Some readings are left out.",
-    poolNewChats: "The pool's account is the one for new chats.",
+    poolNewChats: "Pool numbers are those a new chat gets, the tightest if there are several.",
     poolOwn: "The used-up limit is the pool's: this chat may run on another account.",
   },
 };
@@ -748,7 +748,7 @@ export const ru: Strings = {
     modelsUnchecked: "Доступность моделей не проверена.",
     generalOnly: "Лимиты отдельных моделей не учтены.",
     someLeftOut: "Часть замеров исключена.",
-    poolNewChats: "Аккаунт пула — для новых чатов.",
+    poolNewChats: "Числа пула — для нового чата; если аккаунтов несколько, самый тесный.",
     poolOwn: "Исчерпан лимит из пула: этот чат может работать через другой аккаунт.",
   },
 };

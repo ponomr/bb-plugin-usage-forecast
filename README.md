@@ -75,8 +75,8 @@ right edge and the two rings in the sidebar footer.
   readings up to 30 minutes old by the time the source took them and leaves hidden
   providers out. With the «Account Pooler» setting on, wherever its tab stands,
   a provider the pool serves is judged by the account a new chat would get (the
-  tightest, when it can be one of several), and is not offered when the pool
-  does not tell which. A used-up limit of one model family («Fable») does not
+  tightest, when it can be one of several), and is not offered when that is
+  not known. A used-up limit of one model family («Fable») does not
   start it.
 - **Forecast to the reset.** From the current pace of the window, and from
   the pace of past windows of the same kind once the server has seen enough of
@@ -653,9 +653,10 @@ e-mail addresses in error texts are masked.
 - While the «Account Pooler» setting is off, the plugin does not read the pool:
   the hint about quota to spare goes by the machine's own sign-in, also when bb
   gives new chats a pool account. With the setting on, it offers no provider
-  whose new chats go to an API key, to a parent server's pool, or, before the
-  pool's first chat, to one of several accounts: the pool does not tell their
-  limits or its choice.
+  whose new chats can go to an API key or a held account, or go to a parent
+  server's pool: their limits are not known here. With the pool's switch
+  threshold set below 98 %, a used-up limit of one model family can send a new
+  chat to another account than the one the hint counts.
 - The hint leaves out limits from other plugins (Kimi, Gemini…) that do not say
   when they took their numbers. The card by the message field does not have it.
 - The last turn's cost needs proof from bb's turn events that the thread grew

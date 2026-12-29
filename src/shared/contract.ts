@@ -171,10 +171,11 @@ export const POOL_PROVIDERS = { claude: "claude-code", codex: "codex" } as const
 
 /**
  * Where a new chat of a provider starts: `host` on the machine's own sign-in;
- * a list of `accountId` on one of these pool accounts; `unknown` in the pool,
- * on an account whose limits are not known here.
+ * a list of `accountId` on one of these pool accounts; `none` in the pool, which
+ * has no account with quota; `unknown` in the pool, on an account whose limits
+ * are not known here.
  */
-const newChatRouteSchema = z.union([z.enum(["host", "unknown"]), z.array(z.string()).min(1)]);
+const newChatRouteSchema = z.union([z.enum(["host", "none", "unknown"]), z.array(z.string()).min(1)]);
 export type NewChatRoute = z.infer<typeof newChatRouteSchema>;
 export const newChatsSchema = z.record(z.string(), newChatRouteSchema);
 

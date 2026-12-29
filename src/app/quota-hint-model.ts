@@ -69,14 +69,15 @@ function standsIn(own: ProviderLimits, pool: LimitsSnapshot["pool"]): boolean {
 /**
  * Whose numbers a new chat of a provider goes by: the host's own sign-in, or
  * the pool accounts it can start on, wherever the pool's tab stands. Else why
- * that is not known: the pool was not read lately, or it does not tell.
+ * that is not known: the pool was not read lately, or it does not tell. `none`:
+ * the pool serves it and has no quota.
  */
-function newChatSource(pool: LimitsSnapshot["pool"], providerId: string, now: number): "host" | PoolAccount[] | "stale" | "unpicked" {
+function newChatSource(pool: LimitsSnapshot["pool"], providerId: string, now: number): "host" | "none" | PoolAccount[] | "stale" | "unpicked" {
   if (!pool || !(Object.values(POOL_PROVIDERS) as string[]).includes(providerId)) return "host";
   const unread = pool.newChats === undefined && pool.pollError !== null;
   if (unread || pool.polledAt === null || now - pool.polledAt > STALE_AFTER_MS) return "stale";
   const route = pool.newChats?.[providerId] ?? "unknown";
-  if (typeof route === "string") return route === "host" ? "host" : "unpicked";
+  if (typeof route === "string") return route === "unknown" ? "unpicked" : route;
   const accounts = pool.accounts.filter((a) => a.providerId === providerId && route.includes(a.accountId));
   return accounts.length === route.length ? accounts : "unpicked";
 }
@@ -102,23 +103,27 @@ export function quotaHint(
   const current = (p: ProviderLimits) =>
     p.status === "ok" && p.observedAt != null && now - p.observedAt <= STALE_AFTER_MS && (poolRead || !isPoolAccount(p));
 
-  const own = host.providers.find((p) => p.providerId === thread.providerId);
-  if (own === undefined || !current(own) || standsIn(own, snapshot.pool)) return null;
+  // The host's own list: a chat needs the provider there, in the pool or not.
+  const local = threadHost(snapshot.hosts, thread.hostId);
+  const here = typeof local === "string" ? [] : local.providers;
+  // With the pool first the widgets can show an account that serves no chat.
+  const onHost = newChatSource(snapshot.pool, thread.providerId, now) === "host";
+  const own = (onHost ? here : host.providers).find((p) => p.providerId === thread.providerId);
+  if (own === undefined || !current(own) || (!onHost && standsIn(own, snapshot.pool))) return null;
   const hit = own.windows.filter((w) => general(w) && w.usedPercent >= 100 && ahead(w, now));
   if (hit.length === 0) return null;
   const resets = hit.map((w) => w.resetsAt).filter((at): at is number => at !== null);
 
   const missing = new Set<"stale" | "unpicked">();
   const known = new Map<string, ProviderLimits>();
-  // The host's own list: a new chat needs the provider there, in the pool or not.
-  const here = threadHost(snapshot.hosts, thread.hostId);
-  for (const p of typeof here === "string" ? [] : here.providers) {
+  for (const p of here) {
     if (p.providerId === own.providerId || isHidden(hidden, p.providerId) || p.status === "not_installed") continue;
     const source = newChatSource(snapshot.pool, p.providerId, now);
     if (source === "stale" || source === "unpicked") {
       missing.add(source);
       continue;
     }
+    if (source === "none") continue;
     const pooled = source !== "host";
     if (!pooled) {
       // Not signed in here, or no limits to read: nothing is missing.

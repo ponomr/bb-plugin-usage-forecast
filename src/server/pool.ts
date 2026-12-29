@@ -87,6 +87,8 @@ const usageInput = z.object({
 const quotaReading = z.object({
   utilization: z.number().finite().nullable(),
   resetAt: z.number().nullable(),
+  /** The provider's own word, `rejected` when it refuses. */
+  status: z.string().nullish().catch(null),
   observedAt: z.number(),
 });
 
@@ -118,6 +120,9 @@ const statusOutput = z.object({
 type PoolStatus = z.infer<typeof statusOutput>;
 type PoolStatusAccount = PoolStatus["accounts"][number];
 
+/** The pool's default `switchThreshold`; `status.get` does not tell a changed one. */
+const SWITCH_THRESHOLD = 0.98;
+
 /** At most this many observed windows are kept per account. */
 const MAX_OBSERVED_WINDOWS = 8;
 
@@ -128,6 +133,8 @@ export interface PoolPollerDeps {
   rpc: PoolRpc;
   storage: Storage;
   setting: () => Promise<AccountPool>;
+  /** Whether bb's Account Pooler is disabled or not installed; asked only after its list failed. */
+  poolerOff: () => Promise<boolean>;
   intervalMinutes: () => Promise<number>;
   invalidate: () => void;
   /** Called after a poll that listed the accounts; its failure does not fail the poll. */
@@ -187,11 +194,15 @@ export function poolPicked(status: { accepting: boolean; routing: Record<string,
  * same on every machine. `listed` are the accounts whose limits are read here:
  * API keys are not among them.
  *
- * A pool that stays on its active account leaves it once it is past the switch
- * threshold, but only for an account below that threshold, so the active one's
- * numbers do not promise too much.
+ * The pool gives a new chat an active account; once that is refused, used up or
+ * past the switch threshold, also for the chat's model family alone, another
+ * enabled one. So with the active one in doubt it is any of the usable ones.
  */
-export function newChatRoutes(status: PoolStatus, listed: ReadonlySet<string>): Record<string, NewChatRoute> {
+export function newChatRoutes(status: PoolStatus, listed: ReadonlySet<string>, now: number): Record<string, NewChatRoute> {
+  const familyUsedUp = (a: PoolStatusAccount) =>
+    Object.values(a.familyWeekly).some(
+      (r) => r !== null && (r.resetAt === null || r.resetAt > now) && (r.status?.toLowerCase() === "rejected" || (r.utilization ?? 0) >= SWITCH_THRESHOLD),
+    );
   const route = (kind: keyof typeof POOL_PROVIDERS): NewChatRoute => {
     const { routing, parent } = status;
     if (routing[kind] === false) return "host";
@@ -200,12 +211,15 @@ export function newChatRoutes(status: PoolStatus, listed: ReadonlySet<string>): 
     if (parent?.mode === "proxy") return parent.availability[kind] === false ? "host" : "unknown";
     const enabled = status.accounts.filter((a) => a.provider === kind && a.enabled);
     if (enabled.length === 0) return "host";
-    // Before its first chat the pool has no active account; a single one is it anyway.
-    const starts = enabled.length === 1 ? enabled : enabled.filter((a) => a.active === true);
+    if (!status.accepting) return "unknown";
+    // The pool's word, not the percents: its threshold can be lower than 100 %.
+    if (enabled.every((a) => a.status === "exhausted")) return "none";
+    const usable = enabled.filter((a) => a.status !== "exhausted" && a.status !== "error");
+    const active = usable.filter((a) => a.active === true);
+    // Before its first chat the pool has no active account.
+    const starts = active.length > 0 && !active.some(familyUsedUp) ? active : usable;
     const ids = starts.map((a) => poolAccountId(a.id));
-    // A refused account of several is passed over for one the pool does not name.
-    const serves = (a: PoolStatusAccount) => a.status === "ready" || (a.status === "exhausted" && enabled.length === 1);
-    return status.accepting && ids.length > 0 && ids.every((id) => listed.has(id)) && starts.every(serves) ? ids : "unknown";
+    return ids.length > 0 && ids.every((id) => listed.has(id)) && starts.every((a) => a.status === "ready") ? ids : "unknown";
   };
   return { [POOL_PROVIDERS.claude]: route("claude"), [POOL_PROVIDERS.codex]: route("codex") };
 }
@@ -328,7 +342,10 @@ export class PoolPoller {
         listed = (await withTimeout(rpc(LIST_METHOD, {}, resourcesOutput), ACCOUNT_TIMEOUT_MS)).resources;
       } catch (cause) {
         error = `Account Pooler: ${cleanMessage(cause)}`;
-        await storage.setPoolIndex({ polledAt: now, pollError: error, accounts: previous?.accounts ?? [] });
+        // Without the pooler every new chat starts on the machine's sign-in.
+        const off = await this.deps.poolerOff().catch(() => false);
+        const newChats = off ? { newChats: Object.fromEntries(Object.values(POOL_PROVIDERS).map((id) => [id, "host" as const])) } : {};
+        await storage.setPoolIndex({ polledAt: now, pollError: error, accounts: previous?.accounts ?? [], ...newChats });
         return;
       }
       const targets = new Map<string, { resourceId: string; providerId: string; accountId: string }>();
@@ -354,7 +371,7 @@ export class PoolPoller {
       // One account's failure stays on its own row; the poll fails only when every account failed.
       const failed = results.flatMap((r) => (r.error === null ? [] : [r.error]));
       error = list.length > 0 && failed.length === list.length ? failed[0]! : null;
-      const newChats = status === null ? {} : { newChats: newChatRoutes(status.answer, new Set(targets.keys())) };
+      const newChats = status === null ? {} : { newChats: newChatRoutes(status.answer, new Set(targets.keys()), now) };
       await storage.setPoolIndex({ polledAt: now, pollError: error, accounts, ...newChats });
       const kept = new Set(accounts.map((a) => a.accountId));
       for (const gone of previous?.accounts ?? []) {
