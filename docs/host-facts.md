@@ -458,12 +458,14 @@ builtin, with `bb plugin rpc list|inspect|call account-pool`):
   - an account's `status` is `disabled`, `ready`, `held`, `exhausted` or
     `error`. API-key accounts are in `status.get` only, `listResources` has the
     OAuth ones;
-  - an active account is passed over for another enabled one when it is refused,
-    used up or past `switchThreshold` (0.98 by default, not in `status.get`),
-    also when only the window of the chat's model family is (`familyWeekly`,
-    which `active` and `status` do not count);
-  - `exhausted` means past that threshold or restricted, so the percents can
-    still look free; with every enabled account so, the pool answers 429;
+  - a new chat goes to an account below `switchThreshold` (0.98 by default, not
+    in `status.get`) in every window, the active one first; with none below it,
+    to one the provider does not refuse; then to a refused one with extra usage,
+    which stays `ready`. The window of the chat's model family counts
+    (`familyWeekly`), while `active` and `status` leave families out;
+  - `exhausted` means the provider refuses the account: a window at `rejected`,
+    or at 100 % without a status, or a usage restriction, whose percents can
+    still look free. With every enabled account so, the pool answers 429;
   - a disabled `account-pool` (its default) answers RPC with 503
     `plugin_not_running`, and new chats use the host's sign-in. `plugins.list()`
     has it with `enabled: false` (seen live 2026-12-29).

@@ -194,15 +194,15 @@ export function poolPicked(status: { accepting: boolean; routing: Record<string,
  * same on every machine. `listed` are the accounts whose limits are read here:
  * API keys are not among them.
  *
- * The pool gives a new chat an active account; once that is refused, used up or
- * past the switch threshold, also for the chat's model family alone, another
- * enabled one. So with the active one in doubt it is any of the usable ones.
+ * The pool gives a new chat an active account while it is below the switch
+ * threshold, else another one below it, else any the provider does not refuse.
+ * The chat's model family counts there but is not known here: with a family of
+ * the active account past the threshold it is any of the usable ones.
  */
 export function newChatRoutes(status: PoolStatus, listed: ReadonlySet<string>, now: number): Record<string, NewChatRoute> {
-  const familyUsedUp = (a: PoolStatusAccount) =>
-    Object.values(a.familyWeekly).some(
-      (r) => r !== null && (r.resetAt === null || r.resetAt > now) && (r.status?.toLowerCase() === "rejected" || (r.utilization ?? 0) >= SWITCH_THRESHOLD),
-    );
+  const past = (r: z.infer<typeof quotaReading> | null) =>
+    r !== null && (r.resetAt === null || r.resetAt > now) && (r.status?.toLowerCase() === "rejected" || (r.utilization ?? 0) >= SWITCH_THRESHOLD);
+  const familyPast = (a: PoolStatusAccount) => Object.values(a.familyWeekly).some(past);
   const route = (kind: keyof typeof POOL_PROVIDERS): NewChatRoute => {
     const { routing, parent } = status;
     if (routing[kind] === false) return "host";
@@ -212,12 +212,15 @@ export function newChatRoutes(status: PoolStatus, listed: ReadonlySet<string>, n
     const enabled = status.accounts.filter((a) => a.provider === kind && a.enabled);
     if (enabled.length === 0) return "host";
     if (!status.accepting) return "unknown";
-    // The pool's word, not the percents: its threshold can be lower than 100 %.
+    // The pool's word, not the percents: a restricted account can still show free windows.
     if (enabled.every((a) => a.status === "exhausted")) return "none";
     const usable = enabled.filter((a) => a.status !== "exhausted" && a.status !== "error");
-    const active = usable.filter((a) => a.active === true);
+    const below = usable.filter((a) => !a.limitWindows.some(past));
+    const preferred = below.length > 0 ? below : usable;
     // Before its first chat the pool has no active account.
-    const starts = active.length > 0 && !active.some(familyUsedUp) ? active : usable;
+    const active = preferred.filter((a) => a.active === true);
+    const first = active.length > 0 ? active : preferred;
+    const starts = first.some(familyPast) ? usable : first;
     const ids = starts.map((a) => poolAccountId(a.id));
     return ids.length > 0 && ids.every((id) => listed.has(id)) && starts.every((a) => a.status === "ready") ? ids : "unknown";
   };

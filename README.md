@@ -655,8 +655,11 @@ e-mail addresses in error texts are masked.
   gives new chats a pool account. With the setting on, it offers no provider
   whose new chats can go to an API key or a held account, or go to a parent
   server's pool: their limits are not known here. With the pool's switch
-  threshold set below 98 %, a used-up limit of one model family can send a new
-  chat to another account than the one the hint counts.
+  threshold changed from its default of 98 %, a new chat can get another account
+  than the one the hint counts.
+- Whether the thread's own limit is used up goes by the numbers the widgets
+  show. With the pool «After machines» that is the machine's sign-in, also when
+  the chat runs on a pool account.
 - The hint leaves out limits from other plugins (Kimi, Gemini…) that do not say
   when they took their numbers. The card by the message field does not have it.
 - The last turn's cost needs proof from bb's turn events that the thread grew

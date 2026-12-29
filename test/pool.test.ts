@@ -445,6 +445,19 @@ describe("PoolPoller and the pool's status", () => {
       for (const free of [reading(0.97, NOW + HOUR_MS), reading(1, NOW), reading(null, null)]) expect(await family(free)).toMatchObject({ codex: [one] });
     });
 
+    it("on another account once the active one is past the switch threshold, while one is below it", async () => {
+      // Extra usage keeps a used-up account `ready`.
+      const at = (utilization: number, resetAt = NOW + HOUR_MS) => ({ limitWindows: [{ slot: "primary", windowMinutes: 300, ...reading(utilization, resetAt) }] });
+      const both = (a: Record<string, unknown>, b: Record<string, unknown>) => routes([codex("res_1", { active: true, ...a }), codex("res_2", b)]);
+      expect(await both(at(1), at(0.2))).toMatchObject({ codex: [two] });
+      expect(await both(at(0.98), at(0.2))).toMatchObject({ codex: [two] });
+      expect(await both(at(0.97), at(0.2))).toMatchObject({ codex: [one] });
+      expect(await both(at(1, NOW), at(0.2))).toMatchObject({ codex: [one] });
+      expect(await both(at(0.99), at(0.98))).toMatchObject({ codex: [one] });
+      // The chat's family may be used up on the one below: then it can be either.
+      expect(await both(at(1), { ...at(0.2), familyWeekly: { fable: reading(1, null) } })).toMatchObject({ codex: [one, two] });
+    });
+
     it("on none with quota when every enabled account is used up", async () => {
       const used = { status: "exhausted" };
       expect(await routes([codex("res_1", { ...used, active: true })])).toMatchObject({ codex: "none" });
