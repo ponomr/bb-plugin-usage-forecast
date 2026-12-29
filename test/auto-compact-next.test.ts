@@ -34,4 +34,10 @@ describe("autoCompactNext", () => {
     expect(autoCompactNext(on({ active: true }), true, NOW)).toEqual({ kind: "afterTurn" });
     expect(autoCompactNext(on({ active: false }), true, NOW)).toEqual({ kind: "nextTurn" });
   });
+
+  it("ignores the previous plan once the next turn starts", () => {
+    const state = on({ active: true });
+    state.autoCompact.plannedAt = NOW + 60_000;
+    expect(autoCompactNext(state, true, NOW)).toEqual({ kind: "afterTurn" });
+  });
 });

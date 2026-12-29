@@ -14,6 +14,7 @@ import {
   type ThreadState,
 } from "../shared/contract";
 import { formatPercent } from "../shared/thresholds";
+import { autoCompactNext } from "./auto-compact-next";
 import { contextPercent, contextTitle, formatSpan, formatTokens, shortTokens, usedOfLimit } from "./format";
 import { useCompact, useNow, useProviderName, useSetOverride, useThreadState, type CompactState, useStrings } from "./hooks";
 import type { Strings } from "./i18n";
@@ -178,6 +179,26 @@ function autoCompactLine(s: Strings, state: ThreadState, now: number): string {
   return s.autoOn(formatPercent(a.thresholdPercent), actsAt, atTokens, forThread, paused);
 }
 
+function autoCompactHeadroom(s: Strings, state: ThreadState, enabled: boolean): string | null {
+  const { context, autoCompact } = state;
+  const threshold = autoCompact.effectiveThresholdTokens;
+  if (!enabled || !(state.compactSupported || state.summaryClear) || context === null || threshold === null) return null;
+
+  const remaining = Math.round(threshold - context.usedTokens);
+  // The server compares the unrounded percentage; the RPC's token threshold is rounded.
+  const below = context.percent < autoCompact.effectiveThresholdPercent;
+  const text = s.autoCompactHeadroom;
+  if (remaining === 0) {
+    if (context.estimated) return text.estimatedAt;
+    return below ? text.lessThanOne : text.reached;
+  }
+  const tokens = Math.abs(remaining);
+  const amount = context.estimated && tokens >= 10_000
+    ? text.estimatedThousands(formatTokens(tokens / 1000))
+    : text.tokens(`${context.estimated ? "≈ " : ""}${formatTokens(tokens)}`, tokens);
+  return below ? text.left(amount) : text.over(amount);
+}
+
 /** The context on the expanded band's one line: the bar, the percent and the tokens of the limit. */
 export function ContextSummary({ state }: { state: ThreadState }) {
   const s = useStrings();
@@ -212,6 +233,10 @@ export function ContextPanel({ state, band = false }: { state: ThreadState; band
   const nameOf = useProviderName();
   const ctx = state.context;
   const view = ctx === null ? null : contextView(ctx);
+  // An explicit switch-off is shown immediately, before the next RPC read.
+  const enabled = state.autoCompact.enabled && state.override.autoCompact !== "off";
+  const headroom = autoCompactHeadroom(s, state, enabled);
+  const next = band ? null : autoCompactNext(state, enabled, now);
   return (
     <div className="flex flex-col gap-1.5" data-testid="context-details">
       {ctx === null || view === null ? (
@@ -240,6 +265,9 @@ export function ContextPanel({ state, band = false }: { state: ThreadState; band
                 </span>
               </div>
             </>
+          )}
+          {headroom === null ? null : (
+            <div className="font-semibold tabular-nums" data-testid="context-headroom">{headroom}</div>
           )}
           <div className="text-muted-foreground" data-testid="context-limit">
             {s.limitLine(
@@ -273,6 +301,11 @@ export function ContextPanel({ state, band = false }: { state: ThreadState; band
         <div className="text-muted-foreground">{state.summaryClear ? s.summaryClearNote : s.compactUnsupported}</div>
       )}
       {band && !state.autoCompact.enabled ? null : <div className="text-muted-foreground">{autoCompactLine(s, state, now)}</div>}
+      {next?.kind === "planned" ? (
+        <div className="text-muted-foreground">{s.autoCompactNext.planned(formatSpan(s, next.at - now))}</div>
+      ) : next?.kind === "afterTurn" ? (
+        <div className="text-muted-foreground">{s.autoCompactNext.afterTurn}</div>
+      ) : null}
       <LimitControl state={state} />
     </div>
   );

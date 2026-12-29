@@ -207,7 +207,7 @@ describe("band, auto compact", () => {
     expect(screen.queryByTestId("auto-compact-next")).toBeNull();
     cleanup();
     render(Banner, {}, backend({ thread: threadState({ autoCompact: { ...autoCompact, effectiveThresholdPercent: 50, plannedAt: Date.now() + 12 * 60_000 } }) }));
-    expect((await screen.findByTestId("auto-compact-next")).textContent).toBe("· in 12m, before the cache expires");
+    expect((await screen.findByTestId("auto-compact-next")).textContent).toBe("· auto-compact planned in 12m");
     cleanup();
     render(Banner, {}, backend());
     await toggle();
@@ -221,8 +221,8 @@ describe("band, auto compact", () => {
     fireEvent.click(await toggle());
     await waitFor(() => expect(b.overrides).toEqual([{ autoCompact: "on", thresholdPercent: 50 }]));
     const next = await screen.findByTestId("auto-compact-next");
-    expect(next.textContent).toBe("· after the next turn");
-    expect(next.title).toBe("after the next turn");
+    expect(next.textContent).toBe("· rechecks after the next turn");
+    expect(next.title).toBe("rechecks after the next turn");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(callsTo(b, "compact")).toEqual([]);
     fireEvent.click(within(screen.getByTestId("controls")).getByRole("button", { name: "Compact" }));
@@ -404,6 +404,22 @@ describe("band, expanded", () => {
     expect(within(details).getByRole("textbox", { name: "Thread limit, k tokens" })).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Context breakdown" })).getByRole("listitem").textContent).toBe("Messages90k");
     expect(details.textContent).toContain("The provider compacts on its own at 117k (78% of the window)");
+  });
+
+  it("keeps the amount to the threshold inside the open context details", async () => {
+    const autoCompact = { ...threadState().autoCompact, enabled: true };
+    render(Banner, {}, backend({ thread: threadState({ autoCompact }) }), { settings: { language: "ru" } });
+    expect((await findWindow("context")).textContent).toContain("занято 60%");
+    expect(screen.queryByTestId("context-headroom")).toBeNull();
+    await expand("Подробнее");
+    const summary = await screen.findByTestId("context-summary");
+    expect(summary.textContent).toBe("Контекст60%90k / 150k");
+    expect(screen.queryByTestId("context-headroom")).toBeNull();
+    fireEvent.click(summary);
+    const details = await screen.findByTestId("context-details");
+    expect(details.firstElementChild?.textContent).toBe("До порога автосжатия 24 000 токенов");
+    fireEvent.click(summary);
+    expect(screen.queryByTestId("context-headroom")).toBeNull();
   });
 
   it("shows another provider on one line and its windows on tap", async () => {

@@ -72,7 +72,7 @@ function Status({ view, now }: { view: BannerView; now: number }) {
 /**
  * The band header's controls, as direct items of its flex row: the switch with the threshold, what
  * comes next, Compact. The switch acts on this thread's override at the thread's current threshold;
- * past it the next turn's end compacts, and Compact beside it does so now. The threshold itself is
+ * past it the server checks the context when the turn ends. Compact beside it acts now. The threshold itself is
  * set in the plugin settings, or for one thread in the context card, so a number typed here cannot
  * silently become a thread override.
  */
@@ -105,8 +105,8 @@ function AutoCompactControls({ state, compact, now, expanded }: { state: ThreadS
 }
 
 /**
- * Why auto-compact has not run yet, or when it will; nothing while it is off or the context is below
- * its threshold, which the context's percent shows. It is cut before anything else in the row: it only
+ * Why auto-compact has not run yet, or what it will check next; nothing while it is off or the context
+ * is below its threshold. It is cut before anything else in the row: it only
  * takes the room the rest leaves, as shrinking would take a hair off the headline too and wrap it. Under
  * 28rem (a phone) there is no room beside the switch: the collapsed band leaves it out and the
  * expanded one gives it the next line.
