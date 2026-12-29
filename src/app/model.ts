@@ -3,7 +3,7 @@
 // band of claude-code-usage-quota-mod (see NOTICE); the colours follow the pace
 // state of `src/shared/pace.ts`.
 
-import type { HostLimits, LimitsSnapshot, LimitWindow, ProviderLimits, ThreadContext } from "../shared/contract";
+import type { HostLimits, LimitsSnapshot, LimitWindow, ProviderLimits, ThreadContext, ThreadState } from "../shared/contract";
 import { contextTone, type Tone } from "../shared/thresholds";
 import { lastingBudget, mainProjection } from "../shared/forecast";
 import { paceRank, paceStateTone, rawPaceState, worsePace, type PaceState } from "../shared/pace";
@@ -225,15 +225,15 @@ export function isWeekly(window: LimitWindow): boolean {
   return window.label === "Weekly limit" || (window.durationMs ?? 0) >= 7 * DAY_MS;
 }
 
-/** The note under a window: what its pace means before the reset, with the reset as a countdown. */
-export function windowNote(s: Strings, view: WindowView, now: number): string {
-  const reset = formatResetIn(s, view.window.resetsAt, now);
+/** The note under a window: what its pace means before the reset, with the reset as a countdown unless `withReset` is off (it stands beside the note). */
+export function windowNote(s: Strings, view: WindowView, now: number, withReset = true): string {
+  const reset = withReset ? formatResetIn(s, view.window.resetsAt, now) : null;
   // A projection as the note shows it: capped at 100 %, as the share left or used.
   const left = showsLeft(s);
   const shown = (projected: number) => Math.round(limitPercent(s, Math.min(100, projected)));
   const lasts = (projected: number) => s.lastsUsed(shown(projected), reset, left);
   const tight = (projected: number) => s.tightUsed(shown(projected), reset, left);
-  const idle = reset === null ? s.noReset : `${s.noForecast} – ${reset}`;
+  const idle = view.window.resetsAt === null ? s.noReset : `${s.noForecast}${reset === null ? "" : ` – ${reset}`}`;
   switch (view.status) {
     case "hit":
       return s.hitNote(reset);
@@ -354,6 +354,11 @@ export function bandAlert(view: BannerView, contextToneNow: Tone | null, now: nu
 }
 
 // --- Context -----------------------------------------------------------------
+
+/** Whether auto-compact acts in this thread: its own switch, else the settings'. */
+export function autoCompactOn(state: ThreadState): boolean {
+  return state.override.autoCompact === "inherit" ? state.autoCompact.enabled : state.override.autoCompact === "on";
+}
 
 export type SegmentKey = "messages" | "tools" | "other" | "used";
 

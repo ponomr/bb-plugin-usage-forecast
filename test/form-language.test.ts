@@ -7,7 +7,7 @@ import plugin from "../server";
 import { FORM } from "../src/app/i18n";
 import { CLIENT_LANGUAGE_HOLD_MS, formRelabeler, RELOAD_DELAY_MS, takesClientLanguage } from "../src/server/form-language";
 import { parseSettings } from "../src/server/threads";
-import { API_COST, AUTO_COMPACT, FLOAT_WIDGET, HEADER_SHOW, LANGUAGE, LIMIT_PUSHES, PERCENT_MODE, POLL_EVERY, type Lang } from "../src/shared/setting-enums";
+import { API_COST, AUTO_COMPACT, COMPOSER_LIMITS, FLOAT_WIDGET, HEADER_SHOW, LANGUAGE, LIMIT_PUSHES, PERCENT_MODE, POLL_EVERY, type Lang } from "../src/shared/setting-enums";
 
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
@@ -108,6 +108,7 @@ describe("FORM", () => {
       const f = FORM[lang];
       expect(Object.keys(f.percentMode.options).sort()).toEqual([...PERCENT_MODE.values].sort());
       expect(Object.keys(f.headerShow.options).sort()).toEqual([...HEADER_SHOW.values].sort());
+      expect(Object.keys(f.composerLimits.options).sort()).toEqual([...COMPOSER_LIMITS.values].sort());
       expect(Object.keys(f.floatWidget.options).sort()).toEqual([...FLOAT_WIDGET.values].sort());
       expect(Object.keys(f.apiCost.options).sort()).toEqual([...API_COST.values].sort());
       expect(Object.keys(f.limitPushes.options).sort()).toEqual([...LIMIT_PUSHES.values].sort());

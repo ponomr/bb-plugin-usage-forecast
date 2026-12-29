@@ -80,7 +80,7 @@ describe("server.ts moves the settings", () => {
     const second = await load(async (f) => {
       next = (await harness.lifecycle.reload(f)).harness;
     });
-    expect(second.names).toHaveLength(19);
+    expect(second.names).toHaveLength(20);
     expect(second.names).not.toContain("autoCompactTiming");
     expect(second.values).toMatchObject({ autoCompact: "cache", apiCost: "off" });
     await settle();
@@ -97,7 +97,7 @@ describe("server.ts moves the settings", () => {
 
   it("does nothing on a new install", async () => {
     const { bb, harness, reload } = await start({}, false);
-    expect((await load((f) => f(bb))).names).toHaveLength(19);
+    expect((await load((f) => f(bb))).names).toHaveLength(20);
     await settle();
     expect(reload).not.toHaveBeenCalled();
     await harness.lifecycle.dispose();

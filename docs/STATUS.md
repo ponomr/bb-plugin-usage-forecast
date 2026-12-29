@@ -25,6 +25,13 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Checked live
 
+- 2026-12-29, 0.4.101, in a browser on the server, the build before the release,
+  every write blocked: the limits by the message field as bars and rings at
+  1280, 390 and 320 px, light and dark, Russian and English; model names up to
+  25 characters (the tile goes, the name is not cut); the card from the tile and
+  from the phone's line, closed by Escape and by a press on the shade; the
+  Rings style in the sidebar card (253 × 275 px) and in the header card.
+  Unchecked: Safari and the native phone app.
 - 2026-12-26, 0.4.95, on the server: `claude auth status` is read through the
   host entry and `bb usage-forecast status` names the plan «Max 5×».
   Unchecked: the Mac (offline then), a Max 20× account, and the fixes of

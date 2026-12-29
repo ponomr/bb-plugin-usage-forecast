@@ -16,7 +16,7 @@ import { CompactButton, ContextPanel, ContextSummary } from "./context-row";
 import { threadCostTitle, formatClock, formatSpan, formatTokens, shortWindowLabel, statusText } from "./format";
 import { autoCompactNext } from "./auto-compact-next";
 import { useCompact, useComposerThreadId, useExpanded, useHiddenProviders, useHideProvider, useNow, useProviderName, useSetOverride, useSnapshot, useThreadState, useTokens, type CompactState, useBandShown, useStrings } from "./hooks";
-import { bannerView, bandAlert, contextView, headline, threadHost, windowView, type BannerView } from "./model";
+import { autoCompactOn, bannerView, bandAlert, contextView, headline, threadHost, windowView, type BannerView } from "./model";
 import { formatUsd } from "../shared/costs";
 import { formatTokenCount, type TokenPair } from "../shared/tokens";
 import { RecentCompacts } from "./settings-section";
@@ -79,8 +79,7 @@ function Status({ view, now }: { view: BannerView; now: number }) {
 function AutoCompactControls({ state, compact, now, expanded }: { state: ThreadState; compact: CompactState; now: number; expanded: boolean }) {
   const s = useStrings();
   const { set, pending, error } = useSetOverride(state.threadId);
-  const mode = state.override.autoCompact;
-  const enabled = mode === "inherit" ? state.autoCompact.enabled : mode === "on";
+  const enabled = autoCompactOn(state);
   const current = state.override.thresholdPercent ?? state.autoCompact.thresholdPercent;
   // The thread's own limit survives a mode change.
   const keep = state.override.limitTokens === undefined ? {} : { limitTokens: state.override.limitTokens };

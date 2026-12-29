@@ -82,15 +82,25 @@ export function tabClass(selected: boolean): string {
 /** A chip inside a card (the reset credits): the header's border and a light muted fill. */
 export const CHIP = `border border-border bg-muted/40 text-foreground ${CONTROL_HOVER}`;
 
-export const FILL_CLASS: Record<Tone, string> = {
+/** A ring's arc: FILL_CLASS's colours as the text colour its stroke takes; `context` is the band's colour for messages. */
+export const RING_CLASS: Record<Tone | "context", string> = {
+  muted: "text-muted-foreground",
+  normal: "text-[#22b856] dark:text-[#4ade80]",
+  amber: "text-[#ea8a0c] dark:text-[#fbbf24]",
+  red: "text-[#ef4444] dark:text-[#f87171]",
+  context: "text-[#0ea5e9] dark:text-[#22d3ee]",
+};
+
+export const FILL_CLASS: Record<Tone | "context", string> = {
   muted: "bg-muted-foreground/60",
   normal: "bg-[#22b856] dark:bg-[#4ade80]",
   amber: "bg-[#ea8a0c] dark:bg-[#fbbf24]",
   red: "bg-[#ef4444] dark:bg-[#f87171]",
+  context: "bg-[#0ea5e9] dark:bg-[#22d3ee]",
 };
 
 const SEGMENT_CLASS: Record<Exclude<SegmentKey, "used">, string> = {
-  messages: "bg-[#0ea5e9] dark:bg-[#22d3ee]",
+  messages: FILL_CLASS.context,
   tools: "bg-[#8b5cf6] dark:bg-[#a78bfa]",
   other: "bg-muted-foreground/60",
 };
@@ -142,7 +152,7 @@ export function Bar({
   className,
 }: {
   percent: number;
-  tone: Tone;
+  tone: Tone | "context";
   marker?: number | null;
   even?: number | null;
   className?: string;

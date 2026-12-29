@@ -136,7 +136,8 @@ styles. The limits card's style (rows or big numbers) is a switch in the card.
 | `pollEvery` | `auto` | `auto` (every 3 minutes, every 10 after 30 minutes with no turn), `1`, `3`, `10` |
 | `language` | `auto` | `auto`, `en`, `ru` (UI language; `auto` follows the browser, pushes the browser that reported last) |
 | `percentMode` | `left` | `left`, `used` (what the UI's limit rings, bars, percents, notes and pushes show; the CLI and its JSON always give the share used) |
-| `headerShow` | `bars` | `bars`, `line`, `icon`, `providers`, `off` (the limits at the top right of the page header: `bars` the 5-hour and weekly windows with a bar, percent and reset in two rows; `line` the same in one line, the bar under each window; `icon` the provider's icon and the 5-hour percent in large type, or the weekly one, named, when the week will not last to its reset and is the worse; `providers` each provider's worst window by its icon; on a phone `icon` stays as it is and every other mode but `off` is the worst window's name over its percent; a press opens the limits card. `numbers` and `forecast`, gone since 0.4.89, read as `bars`) |
+| `headerShow` | `bars` | `bars`, `line`, `icon`, `providers`, `off` (the limits at the top right of the page header: `bars` the 5-hour and weekly windows with a bar, percent and reset in two rows; `line` the same in one line, the bar under each window; `icon` the provider's icon and the 5-hour percent in large type, or the weekly one, named, for a provider without a 5-hour window; `providers` each provider's worst window by its icon; on a phone `icon` stays as it is and every other mode but `off` is the worst window's name over its percent; a press opens the limits card. `numbers` and `forecast`, gone since 0.4.89, read as `bars`) |
+| `composerLimits` | `off` | `bars`, `rings`, `off` (the 5-hour and weekly percents of the thread's own provider beside the composer's model picker, where the row has room; on a phone also a thin line over the folded composer, with the context, unless `showBand` is on; a press opens the details) |
 | `floatWidget` | `off` | `off`, `lines` (one line per provider), `big` (per provider its name over the 5-hour and weekly percents in large type, each under its label and the time to its reset); a panel at the window's right edge that folds into a round badge with two rings, dragged up or down; hidden on the plugin's settings page |
 | `showHomeTokens` | `true` | — (the Tokens widget on the home page) |
 | `apiCost` | `header` | `off` (no price download, no costs), `home` (costs in the Tokens widget and the band), `header` (also the open thread's cost in the page header) |
@@ -198,6 +199,8 @@ asks for it.
   provider credentials.
 - Errors: `bb plugin list` (schedule row) and `bb plugin logs usage-forecast`.
 - No limits in the page header: the `headerShow` setting is `off`.
+- No limits by the message field: `composerLimits` is `off` (the default), the
+  thread's provider has no limits, or the model's name leaves no room (a phone).
 - No floating widget: `floatWidget` is `off` (the default), or the plugin's own
   settings page is open.
 - No band above the composer: the `showBand` setting is off. The sidebar

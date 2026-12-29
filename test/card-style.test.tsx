@@ -5,6 +5,7 @@
 
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { CardStyle } from "../src/shared/setting-enums";
 import { SidebarCard } from "../src/app/sidebar-card";
 import { backend, callsTo, provider, render, snapshot, win } from "./app-fixtures";
 
@@ -14,7 +15,7 @@ afterEach(() => {
 });
 
 const props = { dismiss: () => {} };
-type Style = "rows" | "big";
+type Style = CardStyle;
 
 /** A save that answers when the test says so. */
 function deferredSaves() {
@@ -95,7 +96,7 @@ describe("limits card style switch", () => {
 
   it("an open card keeps its tallest height, so a shorter style does not move the host tabs", async () => {
     // jsdom lays nothing out: the card's height is whatever the current style says.
-    const heights: Record<Style, number> = { rows: 283, big: 295 };
+    const heights: Record<Style, number> = { rows: 283, big: 295, rings: 290 };
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       const h = this.dataset.testid === "limits-card" ? heights[(shown() as Style | undefined) ?? "rows"] : 0;
       return { x: 0, y: 0, width: 0, height: h, top: 0, left: 0, right: 0, bottom: h, toJSON: () => ({}) } as DOMRect;

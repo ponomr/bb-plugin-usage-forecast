@@ -107,6 +107,19 @@ describe("SidebarCard", () => {
     expect(lists("acp-x")).toEqual([["One", "Two"], ["Three"]]);
   });
 
+  it("rings: the percent inside, label and reset beside it, a model's own window with a small ring in its line", async () => {
+    const windows = [win("Current session", 30), win("Weekly limit", 0, { resetsAt: null, forecast: null }), win("Fable", 45, { model: "fable" })];
+    render(SidebarCard, props, backend({ snapshot: snapshot([provider("claude-code", windows)], { cardStyle: "rings" }) }), { settings: { percentMode: "left" } });
+    await waitFor(() => expect(card().querySelector("[data-style=rings]")).not.toBeNull());
+    const [five, week, fable] = Array.from(card().querySelectorAll("[data-window]"));
+    expect(five!.querySelector("[data-ring] text")?.textContent).toBe("70");
+    expect(five!.textContent).toMatch(/^705H(2h|1h59m)$/);
+    // Not started: a dashed ring with a dash.
+    expect(week!.querySelector("[data-ring]")?.getAttribute("data-ring")).toBe("none");
+    expect(fable!.querySelector("[data-ring]")?.getAttribute("data-ring")).toBe("55");
+    expect(fable!.textContent).toMatch(/^Fable.*55%/);
+  });
+
   it("rows by default", async () => {
     render(SidebarCard, props, backend());
     await waitFor(() => expect(card().querySelector("[data-style=rows]")).not.toBeNull());
