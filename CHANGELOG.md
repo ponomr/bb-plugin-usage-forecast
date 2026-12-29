@@ -4,6 +4,16 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.98 — 2026-12-29
+
+### Changed
+
+- On a phone the header limits name the window: «5H» or «W» over its percent,
+  in place of a dot. The box is 44 px wide instead of 52, so the thread's title
+  gains 8 px. A group's window reads by its span alone («5H», not «Gemini 5H»),
+  a model's own window by its first letter. «Icon and 5H» and wider screens
+  look as before.
+
 ## 0.4.97 — 2026-12-26
 
 ### Fixed

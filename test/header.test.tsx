@@ -296,16 +296,34 @@ describe("HeaderLimits", () => {
     expect(pill.dataset.data).toBe("stale");
   });
 
-  it("B5: on a phone shows a dot and the worst window's percent in its tone, whatever the desktop mode but icon", async () => {
+  it("B5: on a phone shows the worst window's name over its percent in its tone, whatever the desktop mode but icon", async () => {
     headerRow();
     const s = snapshot([provider("codex", [runsOut("Current session", 30, 20), weekly(61)])]);
     for (const headerShow of ["bars", "line", "providers"]) {
       const view = render(HeaderLimits, {}, backend({ snapshot: s }), { settings: { headerShow } });
       const pill = await screen.findByTestId("header-limits");
-      await waitFor(() => expect(phone(pill).textContent).toBe("●30%"));
+      await waitFor(() => expect(phone(pill).textContent).toBe("5H30%"));
       expect(phone(pill).className).toContain("sm:hidden");
       expect(desktop(pill).className).toContain("hidden");
       expect(phone(pill).querySelector("[data-phone]")?.getAttribute("data-tone")).not.toBe("muted");
+      view.unmount();
+    }
+  });
+
+  it("on a phone names the window shown: the week, or a group's or a model's window in short (UF-53)", async () => {
+    headerRow();
+    const cases = [
+      // The weekly window is the worse one here.
+      { providerId: "codex", windows: [win("Current session", 10), weekly(88)], text: "W88%" },
+      // Antigravity: the group's word does not fit a phone.
+      { providerId: "acp-antigravity", windows: [win("Gemini Models: Five Hour Limit", 40, { model: "Gemini" })], text: "5H40%" },
+      // A model's own window has no span to name it by: its first letter, without the model tag.
+      { providerId: "claude-code", windows: [win("Current session", 10), win("Fable", 90, { model: "fable-5", durationMs: 7 * DAY_MS })], text: "F90%" },
+    ];
+    for (const { providerId, windows, text } of cases) {
+      const view = render(HeaderLimits, {}, backend({ snapshot: snapshot([provider(providerId, windows)]) }), { settings: { headerShow: "providers" } });
+      const pill = await screen.findByTestId("header-limits");
+      await waitFor(() => expect(phone(pill).textContent).toBe(text));
       view.unmount();
     }
   });
@@ -448,7 +466,7 @@ describe("percent mode: left (the default)", () => {
     expect(desktop(pill).textContent).toMatch(/^5H58%(2h|1h59m)W93%(3d|2d23h)$/);
     expect(pill.querySelector<HTMLElement>("[data-gauge] [aria-hidden] > span")!.style.width).toBe("58%");
     expect(pill.querySelector("[data-gauge]")!.getAttribute("title")).toMatch(/^5H: 58% left/);
-    expect(phone(pill).textContent).toBe("●58%");
+    expect(phone(pill).textContent).toBe("5H58%");
   });
 
   it("a nearly used-up window shows little left in red", async () => {

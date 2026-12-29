@@ -303,8 +303,14 @@ the web app, bb 0.50.1):
 - At 390 px the header row leaves the plugin about 100 px next to Downshift:
   one line «5H 4h 41m 97%  W 61%» (173 px) pushed bb's own buttons out, so
   below 40rem the pill stacked the windows in two lines at 11 px (99 px). It
-  now shows a dot and the worst percent there (52 px, measured on 0.52, where
+  then showed a dot and the worst percent there (52 px, measured on 0.52, where
   the whole row is 358 px).
+- Next to Downshift's switch (60 px) a thread's title gets what the pill
+  leaves: at 390 px 106 px with the 52 px dot, 114 px with the window's name over
+  its percent (44 px); at 320 px 36 and 44. Downshift's «!» button takes 46 px
+  more. With a 24 px root font the title grows and the pill's px text does not
+  (bb 0.52.1, headless Chrome, the built app served into the test browser only,
+  2026-12-29; Safari and the phone app unchecked).
 - A stored value of a `select` setting that is no longer one of its options
   reads as the setting's default (bb 0.52.0, server code read 2026-12-23), so
   a value can be removed without a migration.

@@ -171,6 +171,11 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.98: on a phone the header names the window over its percent, chosen from
+  a mockup (UF-53). Not taken: the name beside the percent (70 px for «W» in
+  Russian), a ladder that picks between the two by the room (it has to measure
+  the header and changes while one reads), and a clock and a calendar in place
+  of the words (no narrower, and a clock beside a percent reads as time left).
 - 0.4.91: big numbers in two columns, label and reset over the percent. The
   owner disliked the small labels under the numbers and the missing reset,
   chose «label above» from four drafts and then its airier version. Not taken:
