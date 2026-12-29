@@ -30,8 +30,8 @@ right edge and the two rings in the sidebar footer.
   Thursday's reset.», «Tight: ~8% left by …», «Fable runs out Sat 2:06 AM.»,
   «5H limit runs out in 20m.», «Limit reached…»), an
   auto-compact switch that names the threshold it acts at and, while on,
-  when it acts next («after this turn», «after the next turn», «in 12m, before
-  the cache expires») or why it does not («waits until 14:20 after the last
+  what comes next («rechecks after this turn», «rechecks after the next turn»,
+  «auto-compact planned in 12m») or why it does not («waits until 14:20 after the last
   try», «this agent cannot compact»), and a Compact button. The collapsed
   row has a bar per limit window of the thread's provider (or of the worst
   provider) with time to reset, percent used and a marker where the pace ends
@@ -100,7 +100,8 @@ right edge and the two rings in the sidebar footer.
   An estimated fill (Codex between turns) is shown with `~`.
 - **Context and auto-compact.** On the Mac a section «Context & auto
   compact» in the thread context card shows the fill in tokens, its
-  breakdown, the limit, the compact button, the per-thread auto-compact mode
+  breakdown, with auto-compact on the tokens left to its threshold («24 000
+  tokens to the auto-compact threshold», or how far past it the context is), the limit, the compact button, the per-thread auto-compact mode
   (as in settings / off / on with its own threshold) and the per-thread
   limit. The band's switch turns the same per-thread mode on or off at the
   thread's threshold; the threshold itself is set in the settings or, for one

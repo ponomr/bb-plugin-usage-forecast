@@ -70,7 +70,9 @@ describe("context card section", () => {
     const context = { ...base.context!, usedTokens, limitTokens, percent: (usedTokens / limitTokens) * 100 };
     const autoCompact = { ...base.autoCompact, enabled: true, effectiveThresholdPercent: 80, effectiveThresholdTokens: threshold };
     render(Section, props, backend({ thread: threadState({ active: true, context, autoCompact }) }));
-    expect((await screen.findByTestId("context-headroom")).textContent).toBe(text);
+    const headroom = await screen.findByTestId("context-headroom");
+    expect(headroom.textContent).toBe(text);
+    expect(headroom.querySelector("[data-tone=amber]") !== null).toBe(context.percent >= 80);
     if (context.percent >= 80) expect(screen.getByText("rechecks after this turn")).toBeTruthy();
   });
 

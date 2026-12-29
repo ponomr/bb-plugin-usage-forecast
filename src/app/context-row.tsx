@@ -179,24 +179,22 @@ function autoCompactLine(s: Strings, state: ThreadState, now: number): string {
   return s.autoOn(formatPercent(a.thresholdPercent), actsAt, atTokens, forThread, paused);
 }
 
-function autoCompactHeadroom(s: Strings, state: ThreadState, enabled: boolean): string | null {
+/** The tokens left to the threshold auto-compact acts at, or how far past it the context is; null when it cannot act or nothing is measured. */
+function autoCompactHeadroom(s: Strings, state: ThreadState, enabled: boolean): { text: string; reached: boolean } | null {
   const { context, autoCompact } = state;
   const threshold = autoCompact.effectiveThresholdTokens;
   if (!enabled || !(state.compactSupported || state.summaryClear) || context === null || threshold === null) return null;
 
   const remaining = Math.round(threshold - context.usedTokens);
   // The server compares the unrounded percentage; the RPC's token threshold is rounded.
-  const below = context.percent < autoCompact.effectiveThresholdPercent;
-  const text = s.autoCompactHeadroom;
-  if (remaining === 0) {
-    if (context.estimated) return text.estimatedAt;
-    return below ? text.lessThanOne : text.reached;
-  }
+  const reached = context.percent >= autoCompact.effectiveThresholdPercent;
+  const t = s.autoCompactHeadroom;
+  if (remaining === 0) return { text: context.estimated ? t.estimatedAt : reached ? t.reached : t.lessThanOne, reached };
   const tokens = Math.abs(remaining);
   const amount = context.estimated && tokens >= 10_000
-    ? text.estimatedThousands(formatTokens(tokens / 1000))
-    : text.tokens(`${context.estimated ? "≈ " : ""}${formatTokens(tokens)}`, tokens);
-  return below ? text.left(amount) : text.over(amount);
+    ? t.estimatedThousands(formatTokens(tokens / 1000))
+    : t.tokens(`${context.estimated ? "≈ " : ""}${formatTokens(tokens)}`, tokens);
+  return { text: reached ? t.over(amount) : t.left(amount), reached };
 }
 
 /** The context on the expanded band's one line: the bar, the percent and the tokens of the limit. */
@@ -267,7 +265,9 @@ export function ContextPanel({ state, band = false }: { state: ThreadState; band
             </>
           )}
           {headroom === null ? null : (
-            <div className="font-semibold tabular-nums" data-testid="context-headroom">{headroom}</div>
+            <div className="font-semibold tabular-nums" data-testid="context-headroom">
+              {headroom.reached ? <Toned tone="amber">{headroom.text}</Toned> : headroom.text}
+            </div>
           )}
           <div className="text-muted-foreground" data-testid="context-limit">
             {s.limitLine(

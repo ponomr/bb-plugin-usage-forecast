@@ -41,7 +41,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/app/banner.tsx | Composer band | button, auto-compact-next, banner-windows, card-actions, context-row, format, header-model, hooks, model, settings-section, tokens-panel, ui, contract, plan, thresholds, tokens, react |
 | src/app/card-actions.tsx | Card controls | utils, format, hooks, ui, setting-enums, react |
 | src/app/composer-limits.tsx | Tile beside the model picker, phone line and their card | utils, banner-windows, format, header-model, header-widget, hooks, i18n, indicator, keys, model, ring, store, ui, window-figure, contract, setting-enums, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
-| src/app/context-row.tsx | Context panel | button, input, format, hooks, i18n, model, ui, contract, thresholds, @get-bb/plugin-sdk/app, react |
+| src/app/context-row.tsx | Context panel | button, input, auto-compact-next, format, hooks, i18n, model, ui, contract, thresholds, @get-bb/plugin-sdk/app, react |
 | src/app/float-widget.tsx | Floating widget | format, header-model, hooks, i18n, model, ring-icon, ui, contract, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
 | src/app/format.ts | Display formatting | i18n, contract, thresholds, windows |
 | src/app/header-model.ts | Header projection | i18n, indicator, model, contract |
