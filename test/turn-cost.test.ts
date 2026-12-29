@@ -26,8 +26,10 @@ interface TurnOptions {
   silent?: boolean;
   /** Codex's `last`: only its newest request. */
   last?: Used;
-  /** A nested turn inside. */
-  child?: boolean;
+  /** So many nested turns inside. */
+  children?: number;
+  /** bb began it by itself: no request, nothing accepted. */
+  unasked?: boolean;
   /** The counter reads the thread when the turn ends. */
   read?: boolean;
   /** Its request is not in the log. */
@@ -72,20 +74,20 @@ function setup(providerId = "claude-code", kv = createFakePluginHost({ pluginId:
       sum = [0, 0, 0];
       providerThread = "pt_2";
     },
-    begin: (model: string | null = "a") => {
+    begin: (model: string | null = "a", asked = true) => {
       n++;
       const turnId = `turn_${n}`;
       counter.onActive("thr_a");
-      threads.logRow("thr_a", "client/turn/requested", null, { requestId: `req_${n}`, execution: { model } });
+      if (asked) threads.logRow("thr_a", "client/turn/requested", null, { requestId: `req_${n}`, execution: { model } });
       threads.logRow("thr_a", "turn/started", turnId, { providerThreadId: providerThread });
       return turnId;
     },
     turn: async (used: Used, o: TurnOptions = {}) => {
-      const turnId = x.begin(o.model);
-      threads.logRow("thr_a", "turn/input/accepted", turnId, { clientRequestId: o.unlinked ? "req_lost" : `req_${n}` });
-      if (o.child) {
-        threads.logRow("thr_a", "turn/started", `${turnId}_c`, { parentToolCallId: "call_1" });
-        threads.logRow("thr_a", "turn/completed", `${turnId}_c`, { parentToolCallId: "call_1", status: "completed" });
+      const turnId = x.begin(o.model, !o.unasked);
+      if (!o.unasked) threads.logRow("thr_a", "turn/input/accepted", turnId, { clientRequestId: o.unlinked ? "req_lost" : `req_${n}` });
+      for (let c = 0; c < (o.children ?? 0); c++) {
+        threads.logRow("thr_a", "turn/started", `${turnId}_c${c}`, { parentToolCallId: `call_${c}` });
+        threads.logRow("thr_a", "turn/completed", `${turnId}_c${c}`, { parentToolCallId: `call_${c}`, status: "completed" });
       }
       o.inside?.(turnId);
       if (!o.silent) {
@@ -162,7 +164,7 @@ describe("the last turn's cost (UF-52)", () => {
     const cases: Record<string, TurnOptions> = {
       failed: { status: "failed" },
       interrupted: { status: "interrupted" },
-      nested: { child: true },
+      nested: { children: 1 },
       unlinked: { unlinked: true },
     };
     for (const [name, o] of Object.entries(cases)) {
@@ -275,6 +277,21 @@ describe("the last turn's cost (UF-52)", () => {
     const stored = await x.storage.costState();
     expect(Object.keys(stored.covered!)).toEqual(["thr_a"]);
     expect(JSON.stringify(stored)).not.toMatch(/req_|turn_|pt_/);
+  });
+
+  it("prices every turn of a run bb began by itself, and one with many nested turns, by the last request's model", async () => {
+    const x = setup();
+    await x.turn(TURN);
+    for (let i = 0; i < 11; i++) await x.turn(TURN, { unasked: true });
+    const run = (await x.cost())!;
+    expect(run.usd).toBeCloseTo(12 * TURN_USD);
+    expect(run.partial).toBeUndefined();
+    for (const children of [8, 9, 30]) {
+      const y = setup("codex");
+      await y.turn(TURN, { children });
+      expect((await y.cost())?.usd, String(children)).toBeCloseTo(TURN_USD);
+      expect((await y.cost())?.partial, String(children)).toBeUndefined();
+    }
   });
 
   it("reads a turn log longer than a page to its end; an answer that is no list only takes the proof", async () => {

@@ -341,7 +341,7 @@ export interface ThreadsSdk {
   /** `threads.events.list`: `limit` is a string, at most "100"; the next page starts after a seq. */
   events(args: {
     threadId: string;
-    types: ["thread/tokenUsage/updated"] | typeof TURN_LOG_TYPES;
+    types: ["thread/tokenUsage/updated"] | ["client/turn/requested"] | typeof TURN_LOG_TYPES;
     order: "asc" | "desc";
     limit: string;
     afterSeq?: string;

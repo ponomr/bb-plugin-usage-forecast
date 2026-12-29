@@ -46,7 +46,7 @@ import {
   type Price,
 } from "../shared/costs";
 import type { TokenDays, TokenMarks, TokenProjects, TokenProjectThreads, TokenProjectThreadsInput, Tokens, TokenThreads } from "../shared/contract";
-import { beganEmpty, modelOfReading, provenTurn, TURN_LOG_TYPES } from "../shared/turn-proof";
+import { beganEmpty, modelOfReading, provenTurn, TURN_LOG_TYPES, TURN_REQUEST } from "../shared/turn-proof";
 import { MAX_VALUE_BYTES, type Storage } from "./storage";
 import { readThreadInfo, type ThreadsSdk } from "./threads";
 import { DAY_MS } from "../shared/windows";
@@ -371,7 +371,11 @@ export class TokenCounter {
   /** The model of the reading's own turn, else of the thread's newest turn request (`execution.model`), or null. */
   private async modelOf({ threadId, reading }: Counted): Promise<string | null> {
     const page = await this.deps.threads.events({ threadId, types: TURN_LOG_TYPES, order: "desc", limit: String(MODEL_ROWS) });
-    return Array.isArray(page) ? modelOfReading(reading, page) : null;
+    if (!Array.isArray(page)) return null;
+    if (page.some((row) => (row as { type?: unknown } | null)?.type === TURN_REQUEST)) return modelOfReading(reading, page);
+    // Turns bb began by itself, or a turn's nested ones, filled the page.
+    const request = await this.deps.threads.events({ threadId, types: [TURN_REQUEST], order: "desc", limit: "1" });
+    return Array.isArray(request) ? modelOfReading(reading, [...page, ...request]) : null;
   }
 
   private async newestRow(threadId: string): Promise<unknown[]> {

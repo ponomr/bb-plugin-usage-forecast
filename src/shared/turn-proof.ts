@@ -4,6 +4,9 @@
 
 import { isCount, tokenTotals, type TokenSums } from "./tokens";
 
+/** The event that carries a turn's model. */
+export const TURN_REQUEST = "client/turn/requested";
+
 /** The event types a proof reads. */
 export const TURN_LOG_TYPES: ["client/thread/start", "client/turn/requested", "turn/input/accepted", "turn/started", "turn/completed", "provider/modelFallback"] = [
   "client/thread/start",
