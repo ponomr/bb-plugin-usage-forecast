@@ -277,6 +277,29 @@ describe("the last turn's cost (UF-52)", () => {
     expect(JSON.stringify(stored)).not.toMatch(/req_|turn_|pt_/);
   });
 
+  it("reads a turn log longer than a page to its end; an answer that is no list only takes the proof", async () => {
+    const x = setup();
+    for (let i = 0; i < 120; i++) x.threads.logRow("thr_a", "client/turn/requested", null, { requestId: `queued_${i}`, execution: { model: "a" } });
+    await x.turn(TURN);
+    expect(await x.last()).toBeCloseTo(TURN_USD);
+    const events = x.threads.events.bind(x.threads);
+    x.threads.events = async (input) => (input.order === "asc" && input.types?.includes("turn/completed") ? ({} as never) : events(input));
+    await x.turn(TURN);
+    const cost = (await x.cost())!;
+    expect(cost.usd).toBeCloseTo(2 * TURN_USD);
+    expect([cost.lastTurnUsd, cost.partial]).toEqual([undefined, undefined]);
+  });
+
+  it("a stored proof that is not two counts is dropped, the others stay", async () => {
+    const { bb } = createFakePluginHost({ pluginId: "usage-forecast" });
+    const x = setup("claude-code", bb.storage.kv);
+    await x.turn(TURN);
+    const stored = await x.storage.costState();
+    const good = stored.covered!.thr_a!;
+    await x.storage.setCostState({ ...stored, covered: { thr_a: good, short: [1] as never, long: [1, 2, 3] as never, text: ["1", 2] as never, none: null as never } });
+    expect((await new Storage(bb.storage.kv).costState()).covered).toEqual({ thr_a: good });
+  });
+
   it("a thread from before the update never shows it: its earlier turns are not proven", async () => {
     const x = setup();
     await x.turn(TURN);

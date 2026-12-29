@@ -470,6 +470,15 @@ describe("TokenCounter", () => {
     ]);
   });
 
+  it("tokenProjects: an index that has every counted thread is not read again within ten minutes", async () => {
+    const { counter, projects, advance } = setup(threeThreads());
+    await counter.backfill();
+    await counter.topProjects({ from: null });
+    advance(9 * 60_000);
+    await counter.topProjects({ from: null });
+    expect(projects.calls).toHaveLength(1);
+  });
+
   it("tokenProjectThreads: one project's threads before any cut, less hidden providers, each run by itself; titles come with the list (UF-46)", async () => {
     const threads = new FakeThreads();
     // 62 runs under the 60 leading rows of `tokenThreads`, then a bigger thread of another project.
