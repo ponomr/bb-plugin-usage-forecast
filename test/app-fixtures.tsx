@@ -72,6 +72,7 @@ export function provider(providerId: string, windows: LimitWindow[], over: Parti
     planMultiplier: null,
     checkedAt: Date.now(),
     measuredAt: Date.now(),
+    observedAt: Date.now(),
     windows,
     ...over,
   };

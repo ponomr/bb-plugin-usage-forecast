@@ -138,6 +138,8 @@ describe("PoolPoller", () => {
 
     const pool = (await readPool(storage, "after", NOW))!;
     expect(pool).toMatchObject({ position: "after", polledAt: NOW, pollError: null });
+    // bb's time of the reading; without one the read's own time does not pass for it (UF-47).
+    expect(pool.accounts.map((p) => [p.observedAt, p.measuredAt])).toEqual([[NOW - MIN, NOW - MIN], [null, NOW], [null, NOW]]);
     expect(pool.accounts.map((a) => [a.providerId, a.number, a.count])).toEqual([
       ["codex", 1, 2],
       ["codex", 2, 2],

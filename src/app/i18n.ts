@@ -418,6 +418,24 @@ export const en = {
   pushResetBody: "The window has reset.",
   /** Push body: the reset span from formatResetIn, or null when unknown. */
   pushBody: (resetIn: string | null) => (resetIn === null ? "Usage limit is close." : `The limit ${resetIn}.`),
+  // The hint for a used-up limit: other providers with quota to spare
+  quotaHint: {
+    title: "Quota to spare",
+    /** No candidate: by current data none has quota, the data is not current, or the pool names no account. */
+    none: "No provider has quota to spare",
+    stale: "No fresh data on other providers",
+    unpicked: "The pool names no account for new chats",
+    /** The pool beside the host's name and beside a provider's. */
+    pool: "pool",
+    /** When the thread's own provider is back; `span` is null when a used-up window gives no reset time. */
+    ownReset: (provider: string, span: string | null) => (span === null ? `${provider} reset time unknown` : `${provider} resets in ${span}`),
+    resetUnknown: "reset time unknown",
+    modelsUnchecked: "Whether a model is available is not checked.",
+    generalOnly: "Limits of single models are not counted.",
+    someLeftOut: "Some readings are left out.",
+    poolNewChats: "The pool's account is the one for new chats.",
+    poolOwn: "The used-up limit is the pool's: this chat may run on another account.",
+  },
 };
 
 export type Strings = typeof en & {
@@ -719,6 +737,20 @@ export const ru: Strings = {
   pushResetTitle: (provider, window) => `${provider}: лимит «${window}» снова доступен`,
   pushResetBody: "Окно лимита сбросилось.",
   pushBody: (resetIn) => (resetIn === null ? "Лимит почти исчерпан." : `Лимит: ${resetIn}.`),
+  quotaHint: {
+    title: "Запас квоты",
+    none: "Нет провайдеров с запасом",
+    stale: "Нет свежих данных о запасе",
+    unpicked: "Пул не указал аккаунт для новых чатов",
+    pool: "пул",
+    ownReset: (provider, span) => (span === null ? `сброс ${provider} неизвестен` : `сброс ${provider} через ${span}`),
+    resetUnknown: "сброс неизвестен",
+    modelsUnchecked: "Доступность моделей не проверена.",
+    generalOnly: "Лимиты отдельных моделей не учтены.",
+    someLeftOut: "Часть замеров исключена.",
+    poolNewChats: "Аккаунт пула — для новых чатов.",
+    poolOwn: "Исчерпан лимит из пула: этот чат может работать через другой аккаунт.",
+  },
 };
 
 export const STRINGS: Record<Lang, Strings> = { en, ru };

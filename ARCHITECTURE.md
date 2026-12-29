@@ -38,7 +38,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 | server.ts | Server wiring | i18n, auto-compact, cli, src/server/codex-resets.ts, extra-sources, form-language, limit-notifier, poller, src/server/pool.ts, prices, rpc, storage, threads, token-counter, turn-poll, src/shared/codex-resets.ts, contract, setting-enums, @get-bb/plugin-sdk, zod |
 | src/app/auto-compact-next.ts | Auto-compact next step | contract |
 | src/app/banner-windows.tsx | Limit rows and bars | utils, format, hooks, model, reset-credits, ui, contract, plan, thresholds |
-| src/app/banner.tsx | Composer band | button, auto-compact-next, banner-windows, card-actions, context-row, format, header-model, hooks, model, settings-section, thread-cost, ui, contract, plan, thresholds, tokens, react |
+| src/app/banner.tsx | Composer band | button, auto-compact-next, banner-windows, card-actions, context-row, format, header-model, hooks, model, quota-hint, quota-hint-model, settings-section, thread-cost, ui, contract, plan, thresholds, tokens, react |
 | src/app/card-actions.tsx | Card controls | utils, format, hooks, ui, setting-enums, react |
 | src/app/composer-limits.tsx | Tile beside the model picker, phone line and their card | utils, banner-windows, format, header-model, header-widget, hooks, i18n, indicator, keys, model, ring, store, ui, window-figure, contract, setting-enums, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
 | src/app/context-row.tsx | Context panel | button, input, auto-compact-next, format, hooks, i18n, model, ui, contract, thresholds, @get-bb/plugin-sdk/app, react |
@@ -55,11 +55,13 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/app/model.ts | Band projections | format, i18n, src/app/pool.ts, contract, forecast, hidden-providers, pace, thresholds, windows |
 | src/app/pool.ts | Pool projection | contract, headroom |
 | src/app/preview-section.tsx | Live preview | banner, composer-limits, float-widget, header-widget, hooks, ring-icon, sidebar-card, react |
+| src/app/quota-hint-model.ts | Which providers have quota to spare | accounts, contract, headroom, hidden-providers, model, src/app/pool.ts |
+| src/app/quota-hint.tsx | Used-up limit's hint in the band and the card | format, hooks, i18n, quota-hint-model, ui, contract, thresholds, @get-bb/plugin-sdk/app, react |
 | src/app/reset-credits.tsx | Credit confirmation | button, utils, format, hooks, ui, src/shared/codex-resets.ts, react |
 | src/app/ring.tsx | One percent as a ring | utils, ui, thresholds |
 | src/app/ring-icon.tsx | Footer arcs | utils, indicator-store, model, theme, ui, thresholds, react |
 | src/app/settings-section.tsx | Plugin settings | button, format, hooks, model, ui, contract, setting-enums, @get-bb/plugin-sdk/app |
-| src/app/sidebar-card.tsx | Provider cards | utils, banner, card-actions, format, hooks, i18n, indicator, model, src/app/pool.ts, reset-credits, ui, src/shared/codex-resets.ts, contract, plan, @get-bb/plugin-sdk/app, react |
+| src/app/sidebar-card.tsx | Provider cards | utils, banner, card-actions, format, hooks, i18n, indicator, model, src/app/pool.ts, quota-hint, reset-credits, ui, src/shared/codex-resets.ts, contract, plan, @get-bb/plugin-sdk/app, react |
 | src/app/store.ts | External stores | — |
 | src/app/theme.ts | Dark mode | react |
 | src/app/thread-cost.tsx | Open thread's cost and its last turn | format, hooks, ui, contract, costs |
@@ -162,6 +164,7 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
 | test/pool.test.ts | src/server/pool.ts, src/server/storage.ts, src/shared/setting-enums.ts, src/shared/windows.ts, test/helpers.ts |
 | test/prices.test.ts | src/server/prices.ts, src/server/storage.ts |
 | test/provider-colors.test.ts | src/shared/provider-colors.ts |
+| test/quota-hint.test.tsx | app.tsx, src/app/quota-hint-model.ts, src/app/sidebar-card.tsx, src/shared/contract.ts, src/shared/windows.ts, test/app-fixtures.tsx |
 | test/ring-icon.test.tsx | app.tsx, src/app/hooks.ts, src/app/indicator-store.ts, src/app/ring-icon.tsx, test/app-fixtures.tsx |
 | test/settings-move.test.ts | server.ts, src/server/form-language.ts, src/server/settings-move.ts |
 | test/settings.test.tsx | app.tsx, src/app/format.ts, src/app/i18n.ts, src/shared/setting-enums.ts, src/shared/windows.ts, test/app-fixtures.tsx |
@@ -239,7 +242,10 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
   and the card's rings (`window-figure.tsx`, `ring.tsx`), the cards' refresh and
   settings row (`card-actions.tsx`), the pool's card tab and widget source
   (`pool.ts`: `sourceHosts` swaps in each provider's freest pool account
-  when the pool is first), the token view (`tokens-model.ts` periods,
+  when the pool is first), the used-up limit's hint of providers with quota to
+  spare (`quota-hint-model.ts`: `providerHeadroom` over the thread host's current
+  numbers, by `observedAt`; `quota-hint.tsx`: its line in the band and block in
+  the card), the token view (`tokens-model.ts` periods,
   heatmap, weekly windows, tokens-per-percent and subscription payback model, `tokens-panel.tsx` the view, `home-tokens.tsx` the home
   page section with its setting), the open thread's cost with its last turn in
   the band and the header (`thread-cost.tsx`),

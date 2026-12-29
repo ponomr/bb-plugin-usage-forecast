@@ -4,6 +4,25 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.104 — 2026-12-29
+
+### Added
+
+- When the 5-hour or weekly limit of the open thread's provider is used up, the
+  band names up to two other providers with quota to spare: «Quota to spare ·
+  Codex 58% · Grok 49%». A press opens the window, the share left and the reset
+  of each (UF-47). The limits card says the same, also with the band off. It is
+  a hint only: nothing is switched, and whether a model is available is not
+  checked. Hidden providers and readings that are not current are left out, and
+  the hint says when it had no fresh data. With the Account Pooler «After
+  machines» it goes by the machine's own numbers (see «Limits» in the README).
+
+### Changed
+
+- The plugin keeps the time a source took its numbers apart from the time it
+  read them, for the Account Pooler and for other plugins' limits (Kimi,
+  Gemini…). The hint trusts only that time.
+
 ## 0.4.103 — 2026-12-29
 
 ### Added

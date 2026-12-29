@@ -19,6 +19,8 @@ import { useCompact, useComposerBusy, useComposerThreadId, useDeadlineNow, useEx
 import { autoCompactOn, bannerView, bandAlert, contextView, headline, threadHost, windowView, type BannerView } from "./model";
 import { hasLastTurn, LastTurnButton, LastTurnNote, ThreadCostFigure } from "./thread-cost";
 import { formatTokenCount, type TokenPair } from "../shared/tokens";
+import { BandQuotaHint } from "./quota-hint";
+import { quotaHint } from "./quota-hint-model";
 import { RecentCompacts } from "./settings-section";
 import { CardActions } from "./card-actions";
 import { headerProviders } from "./header-model";
@@ -419,6 +421,7 @@ function Band() {
       </div>
 
       {expanded ? null : <CollapsedRow provider={primary} state={state} now={now} />}
+      <BandQuotaHint key={threadId} hint={quotaHint(snapshot.data, state, now, hidden)} now={now} />
 
       {expanded ? (
         <div

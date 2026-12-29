@@ -28,6 +28,12 @@ const providerInput = z.object({
   /** Undocumented `{id, multiplier}`; only the multiplier is read (`planMultiplier`). */
   plan: z.unknown().optional(),
   message: z.string().nullish(),
+  /**
+   * Set by the pool and by other plugins' sources (`withObservedAt`): when the
+   * usage was taken, null when they do not tell. bb's own answer has none: it
+   * is asked to read the provider now.
+   */
+  observedAt: z.number().finite().nullish().catch(null),
   windows: z.array(windowInput).optional(),
 });
 
@@ -110,6 +116,7 @@ function notOk(
     planMultiplier: multiplier ?? before?.planMultiplier ?? null,
     checkedAt: now,
     measuredAt: before?.measuredAt ?? null,
+    observedAt: before?.observedAt ?? null,
     windows: before?.windows ?? [],
     open: before?.open ?? {},
     // A failed read says nothing about the account: keep its link (see groupAccounts).
@@ -185,6 +192,8 @@ async function ok(
     planMultiplier: planMultiplier(data.plan),
     checkedAt: now,
     measuredAt: now,
+    // A clock ahead of ours counts as now.
+    observedAt: data.observedAt === undefined ? now : data.observedAt === null ? null : Math.min(data.observedAt, now),
     windows,
     open,
     // The poller's groupAccounts drops or updates it.

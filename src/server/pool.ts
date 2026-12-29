@@ -157,6 +157,11 @@ export function poolUsage(usage: unknown): unknown {
   };
 }
 
+/** `poolUsage`'s answer with the time its publisher took it (`observedAt` of `getResource`), null when it does not tell. */
+export function withObservedAt(usage: unknown, observedAt: number | null | undefined): unknown {
+  return { ...(usage as object | null), observedAt: observedAt ?? null };
+}
+
 /**
  * Whether the pool gives this account to new chats: it accepts requests,
  * routes its provider, and the account is enabled and active. Undefined when
@@ -375,7 +380,7 @@ export class PoolPoller {
       const answer = await withTimeout(rpc(GET_METHOD, { resourceId: t.resourceId, refresh: fresh }, resourceOutput), ACCOUNT_TIMEOUT_MS);
       // bb's cached reading is measured when bb took it; a clock ahead of ours counts as now.
       const at = typeof answer.observedAt === "number" ? Math.min(answer.observedAt, now) : now;
-      const applied = await applyAnswer(storage, previous, { [t.providerId]: poolUsage(answer.usage) }, at, scope);
+      const applied = await applyAnswer(storage, previous, { [t.providerId]: withObservedAt(poolUsage(answer.usage), answer.observedAt) }, at, scope);
       latest = { polledAt: now, pollError: null, providers: applied.providers.map((p) => ({ ...p, checkedAt: now })) };
       const p = latest.providers[0];
       if (p?.status === "error") error = p.message;

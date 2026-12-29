@@ -424,3 +424,23 @@ it("records a provider error when the limits payload is invalid", async () => {
   const latest = await storage.latest();
   expect(latest.providers[0]).toMatchObject({ providerId: "codex", status: "error", windows: [] });
 });
+
+describe("when the numbers were taken (UF-47)", () => {
+  it("bb's own answer is read now; a source's time is kept apart from the read, null when it does not tell", async () => {
+    const limits = claudeLimits(10, 20) as Record<string, object>;
+    const own = Object.values(limits)[0]!;
+    let answer: unknown = { own, old: { ...own, observedAt: NOW - 40 * MIN }, ahead: { ...own, observedAt: NOW + 40 * MIN }, untold: { ...own, observedAt: null } };
+    const t = setup(() => answer);
+    const times = async () => Object.fromEntries((await t.storage.latest()).providers.map((p) => [p.providerId, [p.observedAt, p.measuredAt]]));
+    await t.poller.poll();
+    expect(await times()).toEqual({ own: [NOW, NOW], old: [NOW - 40 * MIN, NOW], ahead: [NOW, NOW], untold: [null, NOW] });
+    // It reaches the app, and a failed read keeps the time of the numbers it keeps.
+    answer = { own, old: { status: "error", message: "down" } };
+    t.clock.advance(MIN);
+    await t.poller.poll();
+    expect(await times()).toEqual({ own: [NOW + MIN, NOW + MIN], old: [NOW - 40 * MIN, NOW] });
+    const latest = await t.storage.latest();
+    const shown = snapshotSchema.parse(toSnapshot([{ hostId: "a", name: "a", primary: true, connected: true, latest }], [], NOW + MIN));
+    expect(shown.hosts[0]!.providers.map((p) => p.observedAt)).toEqual([NOW + MIN, NOW - 40 * MIN]);
+  });
+});

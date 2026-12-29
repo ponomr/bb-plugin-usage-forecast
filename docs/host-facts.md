@@ -405,7 +405,10 @@ plugin rpc list`, none installed here):
   publishers with `plugins.experimental_discoverRpc({method})` and skips
   those three and `account-pool`. `gemini-quota`'s `getResource` with
   `refresh: true` runs `agy` in a terminal, so the plugin always asks with
-  `refresh: false`; that plugin reads by itself every minute. `kimi-usage`
+  `refresh: false`; that plugin reads by itself every minute. So the poll can be
+  later than the reading: `getResource`'s `observedAt` is kept as the provider's
+  `observedAt` (null when the source gives none), `measuredAt` stays the read's
+  time (UF-47; which of the two plugins fill it is unchecked). `kimi-usage`
   names its provider «Kimi Code», `gemini-quota` «Gemini».
 
 Account Pooler (checked 2026-12-13, bb 0.52.0, `account-pool@0.1.0`
