@@ -417,7 +417,7 @@ describe("band, expanded", () => {
     expect(screen.queryByTestId("context-headroom")).toBeNull();
     fireEvent.click(summary);
     const details = await screen.findByTestId("context-details");
-    expect(details.firstElementChild?.textContent).toBe("До порога автосжатия 24 000 токенов");
+    expect(details.firstElementChild?.textContent).toBe("До порога автосжатия 24\u00a0000\u00a0токенов");
     fireEvent.click(summary);
     expect(screen.queryByTestId("context-headroom")).toBeNull();
   });

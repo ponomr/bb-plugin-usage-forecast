@@ -191,9 +191,11 @@ function autoCompactHeadroom(s: Strings, state: ThreadState, enabled: boolean): 
   const t = s.autoCompactHeadroom;
   if (remaining === 0) return { text: context.estimated ? t.estimatedAt : reached ? t.reached : t.lessThanOne, reached };
   const tokens = Math.abs(remaining);
-  const amount = context.estimated && tokens >= 10_000
+  const words = context.estimated && tokens >= 10_000
     ? t.estimatedThousands(formatTokens(tokens / 1000))
     : t.tokens(`${context.estimated ? "≈ " : ""}${formatTokens(tokens)}`, tokens);
+  // On a phone the line may wrap, but not inside the amount.
+  const amount = words.replace(/\s/g, "\u00a0");
   return { text: reached ? t.over(amount) : t.left(amount), reached };
 }
 
