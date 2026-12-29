@@ -9,6 +9,7 @@ import {
   addOldThread,
   applyEvents,
   countedFrom,
+  dayStart,
   projectSums,
   sumByBounds,
   sumSince,
@@ -23,10 +24,29 @@ import {
   type ThreadSum,
   type TokenState,
 } from "../shared/tokens";
-import { addCost, costByBounds, costOf, costSince, emptyCostState, threadCost, threadPeriodCost, withGap, withHistory, withUnpriced, type CostState, type ModelGrowth, type Price } from "../shared/costs";
+import {
+  addCost,
+  costByBounds,
+  costOf,
+  costSince,
+  coverageByBounds,
+  emptyCostState,
+  fitCost,
+  reconciled,
+  threadCost,
+  threadPeriodCost,
+  withCounted,
+  withGap,
+  withHistory,
+  withUnpriced,
+  type CostState,
+  type ModelGrowth,
+  type Price,
+} from "../shared/costs";
 import type { TokenDays, TokenMarks, TokenProjects, Tokens, TokenThreads } from "../shared/contract";
 import { MAX_VALUE_BYTES, type Storage } from "./storage";
 import { readThreadInfo, type ThreadsSdk } from "./threads";
+import { DAY_MS } from "../shared/windows";
 
 const TOKEN_TYPES: ["thread/tokenUsage/updated"] = ["thread/tokenUsage/updated"];
 const TURN_TYPES: ["client/turn/requested"] = ["client/turn/requested"];
@@ -192,6 +212,8 @@ export class TokenCounter {
    */
   private async ingestThread(threadId: string, listed: unknown): Promise<boolean> {
     const state = await this.loaded();
+    // Before the tokens grow: the ledger is held against them as it is read.
+    await this.loadedCosts().catch(() => undefined);
     const info = listed ?? (await this.deps.threads.get({ threadId }));
     const { providerId } = readThreadInfo(info);
     if (providerId === null) return false;
@@ -206,7 +228,8 @@ export class TokenCounter {
   }
 
   private async loadedCosts(): Promise<CostState> {
-    this.costs ??= withHistory(await this.deps.storage.costState());
+    const state = await this.loaded();
+    this.costs ??= reconciled(withHistory(await this.deps.storage.costState()), state, this.now());
     return this.costs;
   }
 
@@ -220,8 +243,8 @@ export class TokenCounter {
     const costs = this.deps.costs;
     if (costs === undefined) return;
     try {
-      if (!(await costs.enabled())) return await this.markGap(providerId, growth.at);
-      let next = await this.loadedCosts();
+      if (!(await costs.enabled())) return await this.markGap(providerId, growth);
+      let next = withCounted(await this.loadedCosts(), providerId, growth.all);
       const growths = [...(next.unpriced ?? [])];
       const model = await this.modelOf(threadId);
       if (model !== null) growths.push({ ...growth, model, providerId, threadId });
@@ -233,17 +256,18 @@ export class TokenCounter {
         if (price === null) waiting.push(g);
         else if (usd > 0) next = addCost(next, { providerId: g.providerId, threadId: g.threadId, at: g.at, usd }, tokens.threads, this.now(), MAX_VALUE_BYTES);
       }
-      next = withUnpriced(next, waiting, this.now());
+      next = fitCost(withUnpriced(next, waiting, this.now()), tokens.threads, this.now(), MAX_VALUE_BYTES);
       await this.deps.storage.setCostState(next);
       this.costs = next;
     } catch (cause) {
       this.deps.log.warn(`token cost skipped for ${threadId}: ${errorClass(cause)}`);
-      await this.markGap(providerId, growth.at).catch(() => undefined);
+      await this.markGap(providerId, growth).catch(() => undefined);
     }
   }
 
-  private async markGap(providerId: string, at: number): Promise<void> {
-    const next = withGap(await this.loadedCosts(), providerId, at);
+  /** Marks growth that is never priced. */
+  private async markGap(providerId: string, { at, all }: { at: number; all: number }): Promise<void> {
+    const next = withGap(withCounted(await this.loadedCosts(), providerId, all), providerId, at);
     // In memory first: a failed write is made up for by the next one.
     this.costs = next;
     await this.deps.storage.setCostState(next);
@@ -394,7 +418,10 @@ export class TokenCounter {
             if (providerId === null) return false;
             const event = (await this.newestRow(threadId)).map(tokenEventFromRow).find((e): e is TokenEvent => e !== null);
             if (event === undefined || event.at >= before) return false;
+            await this.loadedCosts().catch(() => undefined);
             await this.write(state, addOldThread(state, providerId, event, MAX_VALUE_BYTES));
+            // These totals are never priced. A day counts by its noon, as in `sumByBounds`.
+            if (this.deps.costs !== undefined && event.all > 0) await this.markGap(providerId, { at: dayStart(event.at) + DAY_MS / 2, all: event.all });
             return true;
           });
           if (added) counted++;
@@ -435,14 +462,14 @@ export class TokenCounter {
   }
 
   /** R7: the thread's lifetime totals and each provider's sums from the given starts. */
-  async view(threadId: string | null, dayStart: number, monthStart: number): Promise<Tokens> {
+  async view(threadId: string | null, today: number, monthStart: number): Promise<Tokens> {
     const state = await this.serial(() => this.loaded());
     const entry = threadId === null ? undefined : state.threads[threadId];
     const providers = Object.keys(state.hours)
       .sort()
       .map((providerId) => ({
         providerId,
-        today: sumSince(state.hours, providerId, dayStart),
+        today: sumSince(state.hours, providerId, today),
         month: sumSince(state.hours, providerId, monthStart),
       }))
       .filter((p) => p.month.all > 0 || p.month.work > 0 || p.today.all > 0);
@@ -460,7 +487,8 @@ export class TokenCounter {
     const state = await this.serial(() => this.loaded());
     const view: TokenDays = { providers: sumByBounds(state, bounds), outSince: state.outSince, since: countedFrom(state), backfillDone: state.backfill.done };
     const costs = await this.shownCosts();
-    return costs === null ? view : { ...view, costs: costByBounds(costs, bounds), costSince: costs.since };
+    if (costs === null) return view;
+    return { ...view, costs: costByBounds(costs, bounds), costSince: costs.since, costCoverage: coverageByBounds(costs, bounds), costReliableFrom: costs.reliableFrom ?? null };
   }
 
   /** The cost ledger unless `apiCost` is off, else null. */

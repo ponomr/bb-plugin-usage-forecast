@@ -65,6 +65,15 @@ describe("the Tokens widget's last answer", () => {
     await waitFor(() => expect(localStorage.getItem(LAST_KEY)).toBeNull());
   });
 
+  it("is dropped when it holds costs from before their gaps were told (0.4.99)", () => {
+    const bounds = dayBounds(Date.now());
+    const kept = { bounds, data: days(bounds.length - 1, 5_000_000), snapshot: limits, hidden: [], prices: {} };
+    writeLast({ ...kept, data: { ...kept.data, costs: [], costSince: 0, costCoverage: [], costReliableFrom: 0 } });
+    expect(readLast()?.data.costs).toEqual([]);
+    writeLast({ ...kept, data: { ...kept.data, costs: [], costSince: 0 } });
+    expect(readLast()).toBeNull();
+  });
+
   it("moves to the days of a later date: new days are empty, passed ones join `before`", () => {
     const from = [0, 1, 2, 3].map((d) => d * DAY_MS);
     const data: TokenDays = {
@@ -74,11 +83,14 @@ describe("the Tokens widget's last answer", () => {
       backfillDone: true,
       costs: [{ providerId: "codex", sums: [1, 2, 3], before: 4 }],
       costSince: 0,
+      costCoverage: [{ providerId: "codex", pending: [[-1, 1], [0, 2], [2, 4]], missed: [0, 1] }],
+      costReliableFrom: 0,
     };
     expect(rebaseDays(data, from, [...from])).toBe(data);
     const next = rebaseDays(data, from, from.map((b) => b + DAY_MS));
     expect(next.providers[0]).toEqual({ providerId: "codex", days: [[2, 20, 3], [3, 30, 4], [0, 0, 0]], before: { work: 6, all: 60, out: 8 } });
     expect(next.costs).toEqual([{ providerId: "codex", sums: [2, 3, 0], before: 5 }]);
+    expect(next.costCoverage).toEqual([{ providerId: "codex", pending: [[-1, 3], [1, 4]], missed: [-1, 0] }]);
     // Clocks an hour apart (summer time) are still the same days.
     expect(rebaseDays(data, from, from.map((b) => b + 3_600_000)).providers).toEqual(data.providers);
   });

@@ -231,8 +231,24 @@ export const en = {
   tokensNoData: "No token data yet.",
   /** While the first collection runs. */
   tokensCollecting: "Counting earlier threads…",
-  /** `from` names the day costs start when the period began earlier. */
+  /** `from` names the day a thread's cost starts when the thread began earlier. */
   tokensCost: (from: string | null) => (from === null ? "at API prices" : `at API prices from ${from}`),
+  /** Instead of `tokensCost` when some of the period's tokens are not in the sum. */
+  tokensCostPart: "part of the spending at API prices",
+  /** The same without any sum. */
+  tokensCostNone: "Incomplete estimate at API prices",
+  /** A day or a thread whose cost misses some tokens. */
+  costPart: "part of the spending",
+  /** Why a provider's cost is not whole; the numbers are tokens, the dates days. */
+  costGap: {
+    pending: (tokens: string) => `${tokens} tokens have no API price yet.`,
+    none: (tokens: string) => `None of the ${tokens} tokens have an API price yet.`,
+    missed: "The cost of some tokens was not recorded.",
+    mixed: "Some tokens have no price yet, and the cost of others was not recorded.",
+    waits: "Some tokens have no API price yet.",
+    booked: (date: string) => `Costs are counted only from ${date}.`,
+    kept: (date: string) => `Before ${date} missing costs were not marked, so the sum may be too low.`,
+  },
   tokensCostTitle: "An estimate at the models' API prices (LiteLLM's table), not a bill: a subscription is not charged per token. Cache writes count at the input price.",
   /** The open thread's cost, in the header and the band; `at` is `tokensCost`. */
   threadCostTitle: (usd: string, at: string) => `This thread: ≈ ${usd} ${at}, up to its last finished turn.`,
@@ -542,6 +558,18 @@ export const ru: Strings = {
   tokensNoData: "Данных о токенах пока нет.",
   tokensCollecting: "Считаю прошлые треды…",
   tokensCost: (from) => (from === null ? "по ценам API" : `по ценам API с ${from}`),
+  tokensCostPart: "часть расходов по ценам API",
+  tokensCostNone: "Неполная оценка по ценам API",
+  costPart: "часть расходов",
+  costGap: {
+    pending: (tokens) => `Для ${tokens} токенов пока нет цены API.`,
+    none: (tokens) => `Для всех ${tokens} токенов пока нет цены API.`,
+    missed: "Для части токенов стоимость не записана.",
+    mixed: "Для части токенов нет цены, ещё часть расходов пропущена.",
+    waits: "Для части токенов пока нет цены API.",
+    booked: (date) => `Стоимость учитывается только с ${date}.`,
+    kept: (date) => `До ${date} пропуски не отмечались, сумма может быть неполной.`,
+  },
   tokensCostTitle: "Оценка по ценам моделей в API (таблица LiteLLM), а не счёт: подписка не платит за токены. Запись в кэш считается по цене входа.",
   threadCostTitle: (usd, at) => `Этот тред: ≈ ${usd} ${at}, по последний завершённый ход.`,
   tokensPaybackRatio: (ratio) => `${ratioText(ratio, ",")}×`,

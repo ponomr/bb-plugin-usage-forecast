@@ -619,7 +619,19 @@ function parseCostState(value: unknown): CostState {
   if (v === null || typeof v !== "object") return emptyCostState();
   const threads: Record<string, number> = {};
   if (typeof v.threads === "object" && v.threads !== null) for (const [id, usd] of Object.entries(v.threads)) if (isCount(usd)) threads[id] = usd;
-  return { since: isCount(v.since) ? v.since : null, hours: parseCostEntries(v.hours), days: parseCostEntries(v.days), threads, ...(Array.isArray(v.unpriced) ? { unpriced: v.unpriced.filter(isModelGrowth) } : {}), ...(isRecord(v.gaps) ? { gaps: Object.fromEntries(Object.entries(v.gaps).filter((e): e is [string, number] => isCount(e[1]))) } : {}) };
+  const gaps = isRecord(v.gaps) ? Object.entries(v.gaps).map(([id, at]): [string, number[]] => [id, (Array.isArray(at) ? at : [at]).filter(isCount)]) : null;
+  const counted = isRecord(v.counted) ? Object.entries(v.counted).filter((e): e is [string, number] => isCount(e[1])) : null;
+  return {
+    since: isCount(v.since) ? v.since : null,
+    hours: parseCostEntries(v.hours),
+    days: parseCostEntries(v.days),
+    threads,
+    ...(Array.isArray(v.unpriced) ? { unpriced: v.unpriced.filter(isModelGrowth) } : {}),
+    // Before 0.4.99 only the last gap's time was kept.
+    ...(gaps === null ? {} : { gaps: Object.fromEntries(gaps.filter(([, at]) => at.length > 0)) }),
+    ...(isCount(v.reliableFrom) ? { reliableFrom: v.reliableFrom } : {}),
+    ...(counted === null ? {} : { counted: Object.fromEntries(counted) }),
+  };
 }
 
 function isModelGrowth(value: unknown): value is ModelGrowth {

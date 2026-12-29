@@ -406,6 +406,14 @@ const tokenDaysSchema = z.object({
   costs: z.array(z.object({ providerId: z.string(), sums: z.array(z.number()), before: z.number() })).optional(),
   /** With `apiCost` on: costs are booked from this time on; null before the first. */
   costSince: z.number().nullable().optional(),
+  /**
+   * With `apiCost` on: the providers whose `costs` miss something, by interval
+   * of `bounds` (-1 is before them): `[interval, tokens]` that wait for a
+   * price, and intervals with growth left out for good.
+   */
+  costCoverage: z.array(z.object({ providerId: z.string(), pending: z.array(z.tuple([z.number().int(), z.number()])), missed: z.array(z.number().int()) })).optional(),
+  /** With `apiCost` on: `costCoverage` tells everything missing from this time on, 0 for always; before it the costs may be too low without a mark. */
+  costReliableFrom: z.number().nullable().optional(),
 });
 export type TokenDays = z.infer<typeof tokenDaysSchema>;
 

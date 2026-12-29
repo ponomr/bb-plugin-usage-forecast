@@ -39,6 +39,7 @@ function answer({ bounds }: TokenDaysInput, over: Partial<TokenDays> = {}): Toke
     outSince: 0,
     since: bounds[0]!,
     backfillDone: true,
+    ...(over.costs === undefined ? {} : { costCoverage: [], costReliableFrom: 0 }),
     ...over,
   };
 }
@@ -117,13 +118,40 @@ describe("home Tokens widget", () => {
       const n = input.bounds.length - 1;
       return [{ providerId: "claude-code", sums: Array.from({ length: n }, (_, i) => (i === n - 1 ? 12.5 : i === n - 2 ? 2 : 0)), before: 100 }];
     };
-    const b = backend({ snapshot: limits, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: input.bounds.at(-2)! }) });
+    const b = backend({
+      snapshot: limits,
+      tokenDays: async (input) => answer(input, { costs: costs(input), costSince: input.bounds.at(-2)!, costReliableFrom: input.bounds.at(-2)! }),
+    });
     render(HostSection, {}, b);
     fireEvent.click(await screen.findByRole("radio", { name: "Today" }));
     await waitFor(() => expect(screen.getByTestId("token-cost").textContent).toBe("≈ $13 at API prices"));
-    fireEvent.click(screen.getByRole("radio", { name: "7d" }));
-    expect(screen.getByTestId("token-cost").textContent).toMatch(/^≈ \$15 at API prices from /);
+    expect(screen.queryByTestId("cost-gaps")).toBeNull();
+    // Claude Code used tokens 20 days ago, before its costs were counted; Codex did not.
+    fireEvent.click(screen.getByRole("radio", { name: "30d" }));
+    expect(screen.getByTestId("token-cost").textContent).toBe("≈ $15 part of the spending at API prices");
+    expect(screen.getByTestId("cost-gaps").textContent).toMatch(/^Claude Code · Costs are counted only from /);
     expect(screen.getByTestId("token-cost").getAttribute("title")).toContain("not a bill");
+  });
+
+  it("names what a period's cost misses, one line per reason, and shows no ratio for that provider", async () => {
+    const n = (input: TokenDaysInput) => input.bounds.length - 1;
+    const costs = (input: TokenDaysInput) => ["claude-code", "codex"].map((providerId) => ({ providerId, sums: Array.from({ length: n(input) }, (_, i) => (i === n(input) - 1 ? 40 : 0)), before: 0 }));
+    const show = async (over: (input: TokenDaysInput) => Partial<TokenDays>) => {
+      cleanup();
+      window.localStorage.clear();
+      render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: 0, ...over(input) }) }), { settings: { language: "ru" } });
+      fireEvent.click(await screen.findByRole("radio", { name: "7 дн" }));
+      return { sum: screen.getByTestId("token-cost").textContent, gaps: Array.from(screen.queryByTestId("cost-gaps")?.children ?? []).map((e) => e.textContent), ratios: screen.queryAllByTestId("token-payback").map((e) => e.textContent!.split(" $")[0]) };
+    };
+    const pending = await show((input) => ({ costCoverage: [{ providerId: "claude-code", pending: [[n(input) - 1, 1_000_000]], missed: [] }] }));
+    expect(pending).toEqual({ sum: "≈ $80 часть расходов по ценам API", gaps: ["Claude Code · Для 1 млн токенов пока нет цены API."], ratios: ["Codex"] });
+    // The same reason names both.
+    const missed = await show((input) => ({ costCoverage: ["claude-code", "codex"].map((providerId) => ({ providerId, pending: [], missed: [n(input) - 1] })) }));
+    expect(missed).toEqual({ sum: "≈ $80 часть расходов по ценам API", gaps: ["Claude Code, Codex · Для части токенов стоимость не записана."], ratios: [] });
+    // Nothing priced at all: no «$0».
+    const none = await show((input) => ({ costs: [], costSince: null, costCoverage: [{ providerId: "codex", pending: [[n(input) - 1, 1_000_000]], missed: [] }] }));
+    expect(none.sum!.trim()).toBe("Неполная оценка по ценам API");
+    expect(none.gaps).toEqual(["Codex · Для всех 1 млн токенов пока нет цены API."]);
   });
 
   it("shows each priced provider's payback against its subscription under the cost", async () => {
@@ -135,7 +163,7 @@ describe("home Tokens widget", () => {
       ];
     };
     const since = Date.now() - 2 * DAY_MS;
-    const b = backend({ snapshot: limits, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: since }) });
+    const b = backend({ snapshot: limits, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: since, since }) });
     render(HostSection, {}, b, { settings: { subscriptionPrices: "claude-code=200" } });
     fireEvent.click(await screen.findByRole("radio", { name: "7d" }));
     // Codex has no price in the setting: its Plus plan's list price fills in.
@@ -153,7 +181,7 @@ describe("home Tokens widget", () => {
       return ["claude-code", "codex"].map((providerId, k) => ({ providerId, sums: Array.from({ length: n }, (_, i) => (i === n - 1 ? 40 - k : 0)), before: 0 }));
     };
     const since = Date.now() - 2 * DAY_MS;
-    render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: since }) }), {
+    render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: since, since }) }), {
       settings: { subscriptionPrices: "claude-code=73, codex=60" },
     });
     fireEvent.click(await screen.findByRole("radio", { name: "7d" }));
@@ -169,7 +197,7 @@ describe("home Tokens widget", () => {
       return [{ providerId: "codex", sums: Array.from({ length: n }, (_, i) => (i === n - 1 ? 4 : 0)), before: 0 }];
     };
     const since = Date.now() - 2 * DAY_MS;
-    render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: since }) }));
+    render(HostSection, {}, backend({ snapshot: limits, tokenDays: async (input) => answer(input, { costs: costs(input), costSince: since, since }) }));
     fireEvent.click(await screen.findByRole("radio", { name: "7d" }));
     await waitFor(() => expect(screen.getByTestId("token-payback").textContent).toMatch(/^Codex \$4\.00 vs \$1\.3\d subscription 3\.0×$/));
     expect(screen.getByTestId("token-payback").getAttribute("title")).toContain("public monthly price");

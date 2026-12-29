@@ -52,6 +52,8 @@ export function readLast(): LastTokens | null {
     const data = usageForecastContract.tokenDays.output.parse(raw.data);
     const snapshot = usageForecastContract.snapshot.output.parse(raw.snapshot);
     const { hidden, prices } = raw;
+    // An answer from before 0.4.99 does not tell what its costs miss.
+    if (data.costs !== undefined && data.costCoverage === undefined) return null;
     if (!Array.isArray(hidden) || typeof prices !== "object" || prices === null) return null;
     return { bounds, data, snapshot, hidden, prices };
   } catch {
@@ -93,5 +95,11 @@ export function rebaseDays(data: TokenDays, from: readonly number[], to: readonl
     });
     return { ...p, sums, before };
   });
-  return { ...data, providers, ...(costs === undefined ? {} : { costs }) };
+  const moved = (i: number) => (i < 0 ? -1 : Math.max(-1, target[i] ?? -1));
+  const costCoverage = data.costCoverage?.map((c) => {
+    const pending = new Map<number, number>();
+    for (const [i, tokens] of c.pending) if (moved(i) < n) pending.set(moved(i), (pending.get(moved(i)) ?? 0) + tokens);
+    return { ...c, pending: [...pending], missed: [...new Set(c.missed.map(moved))].filter((i) => i < n) };
+  });
+  return { ...data, providers, ...(costs === undefined ? {} : { costs }), ...(costCoverage === undefined ? {} : { costCoverage }) };
 }

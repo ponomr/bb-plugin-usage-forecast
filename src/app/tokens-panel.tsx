@@ -15,6 +15,7 @@ import {
   projectPath,
   readStored,
   threadPath,
+  useApiCostOff,
   useHiddenProviders,
   useNow,
   useProviderDirectory,
@@ -42,6 +43,8 @@ import {
   perPercent,
   payback,
   type PaybackRow,
+  type CostGap,
+  type PeriodCost,
   periodCost,
   subscriptionPrices,
   periodFrom,
@@ -222,6 +225,45 @@ function Dot({ color, dark }: { color: ProviderColor | undefined; dark: boolean 
   );
 }
 
+/** Why a provider's cost is not whole, in a sentence or two. */
+function costGapText(s: Strings, g: CostGap): string {
+  if (g.pending !== null) return (g.none ? s.costGap.none : s.costGap.pending)(fmt(s, g.pending));
+  const parts = [g.from === null ? null : s.costGap[g.from.of](dayText(s, g.from.at, true)), g.waits && g.missed ? s.costGap.mixed : g.waits ? s.costGap.waits : g.missed ? s.costGap.missed : null];
+  return parts.filter((p) => p !== null).join(" ");
+}
+
+/** A line per reason with the providers it holds for: "Claude Code, Codex · Costs are counted only from 27 December." */
+function CostGaps({ s, gaps, nameOf }: { s: Strings; gaps: readonly CostGap[]; nameOf: (id: string) => string }) {
+  const byText = new Map<string, string[]>();
+  for (const g of gaps) byText.set(costGapText(s, g), [...(byText.get(costGapText(s, g)) ?? []), nameOf(g.providerId)]);
+  return (
+    <ul className="mt-1 flex flex-col gap-0.5 text-muted-foreground text-xs" data-testid="cost-gaps">
+      {[...byText].map(([text, names]) => (
+        <li key={text}>
+          <span className="font-medium">{names.join(", ")}</span> · {text}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The period's sum and what it is; with gaps it is named a part, and without any sum only that is said. */
+function CostSum({ s, cost, className }: { s: Strings; cost: PeriodCost; className: string }) {
+  const part = cost.gaps.length > 0;
+  return (
+    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5" title={s.tokensCostTitle} data-testid="token-cost" data-part={part ? "" : undefined}>
+      {cost.usd > 0 ? <strong className={cn("shrink-0 font-semibold text-foreground", className)}>≈ {formatUsd(cost.usd)}</strong> : null}{" "}
+      {part ? (
+        <Toned tone="amber" className="text-xs">
+          {cost.usd > 0 ? s.tokensCostPart : s.tokensCostNone}
+        </Toned>
+      ) : (
+        <span className="text-xs">{s.tokensCost(null)}</span>
+      )}
+    </span>
+  );
+}
+
 /** The subscription's part for the compared time: «$12», «$5»; cents stay below that, where whole dollars would not match the ratio beside them. */
 const shareUsd = (usd: number) => (usd >= 4.5 && usd < 10 ? `$${Math.round(usd)}` : formatUsd(usd));
 
@@ -236,6 +278,7 @@ function dayParts(s: Strings, day: HeatCell, nameOf: (id: string) => string): st
       : [
           fmt(s, day.all),
           day.usd === null ? null : `≈ ${formatUsd(day.usd)}`,
+          day.usd !== null && day.usdPart ? s.costPart : null,
           ...(day.out === null ? [] : [s.tokensIn(fmt(s, day.all - day.out)), s.tokensOut(fmt(s, day.out))]),
           day.top === null ? null : `${nameOf(day.top)} ${Math.round(day.topShare * 100)}%`,
         ];
@@ -670,6 +713,7 @@ export function TokensPanel() {
   const loaded = useSettingsLoaded();
   const hiddenNow = useHiddenProviders();
   const pricesNow = useSubscriptionPrices();
+  const costOff = useApiCostOff();
   // What the widget showed last stands in for each part until it arrives.
   const [last] = useState(readLast);
   const hidden = loaded || last === null ? hiddenNow : last.hidden;
@@ -701,11 +745,11 @@ export function TokensPanel() {
   if (data === undefined || model === null) {
     return query.error ? <Toned tone="amber">{errorText(query.error)}</Toned> : <span className="text-muted-foreground">{s.loading}</span>;
   }
-  // No cost before the first priced turn: nothing to show yet.
-  const priced = periodCost(data, bounds, period, hidden);
-  const cost = priced === null || priced.since === null ? null : priced;
+  // Nothing priced and nothing missing: no line. An answer kept from before the setting went off shows none either.
+  const priced = costOff ? null : periodCost(data, bounds, period, hidden);
+  const cost = priced === null || (priced.usd <= 0 && priced.gaps.length === 0) ? null : priced;
   const subs = subscriptionPrices(prices, planSource);
-  const paybacks = payback(data, bounds, period, subs.prices, now, hidden);
+  const paybacks = costOff ? [] : payback(data, bounds, period, subs.prices, now, hidden);
   const priceText = (r: PaybackRow) => {
     const plan = subs.plans[r.providerId.toLowerCase()];
     return plan === undefined ? formatUsd(r.price) : `${plan} ${formatUsd(r.price)}`;
@@ -717,7 +761,6 @@ export function TokensPanel() {
     : null;
   // The full view's table names the colours of its rows; without it the legend names them all.
   const legend = view === "full" ? model.legend.filter((id) => !model.rows.some((r) => r.providerId === id)) : model.legend;
-  const costLine = cost === null ? null : s.tokensCost(cost.partial && cost.since !== null ? dayText(s, cost.since, true) : null);
   return (
     <div className="@container flex w-full min-w-0 flex-col gap-3 text-sm" aria-busy={query.data === undefined} data-testid="tokens-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -751,17 +794,16 @@ export function TokensPanel() {
           </span>
         </div>
         {view === "folded" && cost !== null ? (
-          <span className="text-muted-foreground text-xs tabular-nums" title={s.tokensCostTitle} data-testid="token-cost">
-            <strong className="font-semibold text-foreground text-sm">≈ {formatUsd(cost.usd)}</strong> {costLine}
-          </span>
+          <div className="min-w-0 text-muted-foreground text-xs tabular-nums">
+            <CostSum s={s} cost={cost} className="text-sm" />
+            {cost.gaps.length > 0 ? <CostGaps s={s} gaps={cost.gaps} nameOf={nameOf} /> : null}
+          </div>
         ) : null}
       </div>
       {cost === null || view === "folded" ? null : (
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 tabular-nums">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5" title={s.tokensCostTitle} data-testid="token-cost">
-            <strong className="shrink-0 font-semibold text-lg">≈ {formatUsd(cost.usd)}</strong>{" "}
-            <span className="text-muted-foreground text-xs">{costLine}</span>
-          </div>
+          <CostSum s={s} cost={cost} className="text-lg" />
+          {cost.gaps.length > 0 ? <CostGaps s={s} gaps={cost.gaps} nameOf={nameOf} /> : null}
           {paybacks.length > 0 ? (
             <ul className="mt-2 divide-y divide-border border-border border-t text-xs">
               {paybacks.map((r) => (

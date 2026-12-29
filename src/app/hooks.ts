@@ -247,6 +247,12 @@ export function useSettingsLoaded(): boolean {
   return useSettings().values !== undefined;
 }
 
+/** True once the settings are loaded with `apiCost` off. */
+export function useApiCostOff(): boolean {
+  const { values } = useSettings();
+  return values !== undefined && API_COST.parse(values.apiCost) === "off";
+}
+
 /** The open thread's estimated cost at API prices; null without one, or unless `apiCost` is `header`. */
 export function useThreadCost(threadId: string | null): ThreadCost | null {
   const shown = API_COST.parse(useSettings().values?.apiCost) === "header";

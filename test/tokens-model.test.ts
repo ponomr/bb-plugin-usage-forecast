@@ -31,6 +31,7 @@ function data(over: Partial<TokenDays> = {}, n = dayBounds(NOW).length - 1): Tok
     outSince: 0,
     since: new Date(2026, 9, 1).getTime(),
     backfillDone: true,
+    ...(over.costs === undefined ? {} : { costCoverage: [], costReliableFrom: 0 }),
     ...over,
   };
 }
@@ -218,29 +219,29 @@ describe("payback", () => {
   const prices = { "claude-code": 200, codex: 20 };
   const MONTH = (365.25 / 12) * DAY_MS;
 
-  it("compares the period's cost with the subscription prorated from when costs start", () => {
+  it("compares the period's cost with the subscription prorated from the first counted token", () => {
     const since = NOW - 3 * DAY_MS;
-    const rows = payback(data({ costs, costSince: since }), bounds, "d7", prices, NOW);
+    const rows = payback(data({ costs, costSince: since, since }), bounds, "d7", prices, NOW);
     expect(rows.map((r) => r.providerId)).toEqual(["claude-code", "codex"]);
     const claude = rows[0]!;
     expect(claude.usd).toBe(70);
     expect(claude.planUsd).toBeCloseTo((200 * 3 * DAY_MS) / MONTH, 6);
     expect(claude.ratio).toBeCloseTo(70 / claude.planUsd, 6);
     // «All» adds what came before the bounds.
-    expect(payback(data({ costs, costSince: since }), bounds, "all", prices, NOW)[0]!.usd).toBe(570);
+    expect(payback(data({ costs, costSince: since, since }), bounds, "all", prices, NOW)[0]!.usd).toBe(570);
   });
 
-  it("starts at the period's start once costs began earlier", () => {
-    const rows = payback(data({ costs, costSince: NOW - 40 * DAY_MS }), bounds, "today", prices, NOW);
+  it("starts at the period's start once counting began earlier", () => {
+    const rows = payback(data({ costs, costSince: NOW - 40 * DAY_MS, since: NOW - 40 * DAY_MS }), bounds, "today", prices, NOW);
     expect(rows[0]!.planUsd).toBeCloseTo((200 * (NOW - bounds[n - 1]!)) / MONTH, 6);
   });
 
   it("leaves out providers without a price, hidden ones, and spans under an hour", () => {
-    const d = data({ costs, costSince: NOW - 2 * DAY_MS });
+    const d = data({ costs, costSince: NOW - 2 * DAY_MS, since: NOW - 2 * DAY_MS });
     expect(payback(d, bounds, "d7", { codex: 20 }, NOW).map((r) => r.providerId)).toEqual(["codex"]);
     expect(payback(d, bounds, "d7", prices, NOW, ["codex"]).map((r) => r.providerId)).toEqual(["claude-code"]);
-    expect(payback(data({ costs, costSince: NOW - 30 * 60_000 }), bounds, "d7", prices, NOW)).toEqual([]);
-    expect(payback(data({ costs, costSince: null }), bounds, "d7", prices, NOW)).toEqual([]);
+    expect(payback(data({ costs, costSince: NOW - 30 * 60_000, since: NOW - 30 * 60_000 }), bounds, "d7", prices, NOW)).toEqual([]);
+    expect(payback(data({ costs, costSince: null, since: null }), bounds, "d7", prices, NOW)).toEqual([]);
     expect(payback(data(), bounds, "d7", prices, NOW)).toEqual([]);
   });
 });

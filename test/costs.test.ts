@@ -1,7 +1,7 @@
 // Cost at API prices: LiteLLM entries, model keys, pricing a growth, the ledger and its sums.
 
 import { describe, expect, it } from "vitest";
-import { addCost, costByBounds, costOf, costSince, emptyCostState, formatUsd, modelKeys, priceOfEntry, threadCost, threadPeriodCost, withUnpriced } from "../src/shared/costs";
+import { addCost, costByBounds, costOf, costSince, coverageByBounds, emptyCostState, fitCost, formatUsd, modelKeys, priceOfEntry, reconciled, threadCost, threadPeriodCost, withCounted, withGap, withUnpriced } from "../src/shared/costs";
 import { TOKEN_RETENTION_MS } from "../src/shared/tokens";
 import { DAY_MS, HOUR_MS } from "../src/shared/windows";
 
@@ -36,8 +36,8 @@ describe("ledger", () => {
     expect(costSince(state, "codex", DAY)).toBe(3);
     expect(costSince(state, "codex", from)).toBe(2);
     expect(costSince(state, "codex", DAY - 1)).toBeNull();
-    expect(costSince({ ...state, gaps: { codex: from } }, "codex", from)).toBeNull();
-    expect(costSince({ ...state, gaps: { codex: from - 1, pi: NOW } }, "codex", from)).toBe(2);
+    expect(costSince({ ...state, gaps: { codex: [from] } }, "codex", from)).toBeNull();
+    expect(costSince({ ...state, gaps: { codex: [from - HOUR_MS], pi: [NOW] } }, "codex", from)).toBe(2);
     expect(costSince({ ...state, days: { codex: [[DAY, 4]] } }, "codex", from)).toBeNull();
     expect(costSince({ ...state, days: { codex: [[DAY - DAY_MS, 4]] } }, "codex", from)).toBe(2);
   });
@@ -142,3 +142,61 @@ describe("ledger", () => {
     expect([0.001, 0.42, 9.999, 12.4, 999, 1_234, 12_345].map(formatUsd)).toEqual(["<$0.01", "$0.42", "$10.00", "$12", "$999", "$1.2k", "$12k"]);
   });
 });
+
+describe("what the ledger knows to be missing (UF-50)", () => {
+  const growth = (hour: number, all = 10) => ({ work: all, all, out: 0, at: DAY - hour * HOUR_MS, model: "new", providerId: "codex", threadId: "thr_a" });
+
+  it("keeps the hours of gaps once each; past 200 the oldest go and the ledger is no longer reliable before the next", () => {
+    let state = { ...emptyCostState(), reliableFrom: 0 };
+    for (let i = 0; i < 201; i++) state = withGap(withGap(state, "codex", DAY + i * HOUR_MS + 1), "codex", DAY + i * HOUR_MS + 2) as typeof state;
+    expect(state.gaps!.codex).toHaveLength(200);
+    expect(state.gaps!.codex![0]).toBe(DAY + HOUR_MS);
+    expect(state.reliableFrom).toBe(DAY + HOUR_MS);
+    // An old ledger without the mark stays without it.
+    expect(withGap(emptyCostState(), "codex", DAY).reliableFrom).toBeUndefined();
+  });
+
+  it("waiting growth that leaves by age or number becomes a gap in its hour", () => {
+    const old = withUnpriced(emptyCostState(), [growth(24 * 30), growth(1)], NOW);
+    expect(old.unpriced).toHaveLength(1);
+    expect(old.gaps).toEqual({ codex: [DAY - 30 * DAY_MS] });
+    const many = withUnpriced(emptyCostState(), Array.from({ length: 302 }, (_, i) => growth(1, 10 + i)).map((g, i) => ({ ...g, threadId: `thr_${i}`, at: DAY + (i % 2) * HOUR_MS })), NOW);
+    expect(many.unpriced).toHaveLength(300);
+    expect(many.gaps).toEqual({ codex: [DAY] });
+  });
+
+  it("a ledger cut to its size keeps the marks: dropped days move reliableFrom, dropped waiting growth becomes gaps", () => {
+    const days = Array.from({ length: 300 }, (_, i): [number, number] => [DAY - (299 - i) * DAY_MS, 1.234]);
+    const cut = fitCost({ ...emptyCostState(), since: days[0]![0], days: { codex: days }, reliableFrom: 0 }, {}, NOW, 3_000);
+    expect(cut.days.codex!.length).toBeLessThan(300);
+    expect(cut.reliableFrom).toBe(cut.days.codex![0]![0]);
+    const waiting = Array.from({ length: 300 }, (_, i) => ({ ...growth(1), threadId: `thr_${i}`, at: DAY }));
+    const small = fitCost({ ...emptyCostState(), unpriced: waiting, reliableFrom: 0 }, {}, NOW, 3_000);
+    expect(sizeOf(small)).toBeLessThanOrEqual(3_000);
+    expect(small.unpriced!.length).toBeLessThan(300);
+    expect(small.gaps).toEqual({ codex: [DAY] });
+  });
+
+  it("tokens that never reached the ledger are a gap at the provider's newest hour", () => {
+    const tokens = { hours: { codex: [[DAY, 5, 10, 1], [DAY + HOUR_MS, 5, 10, 1]] }, days: { codex: [[DAY - DAY_MS, 50, 100, 1]], pi: [[DAY, 1, 7, 0]] } } as Parameters<typeof reconciled>[1];
+    const passed = withCounted(withCounted({ ...emptyCostState(), reliableFrom: 0 }, "codex", 120), "pi", 7);
+    expect(reconciled(passed, tokens, NOW)).toEqual(passed);
+    const lost = reconciled(withCounted({ ...emptyCostState(), reliableFrom: 0 }, "codex", 110), tokens, NOW);
+    expect(lost.gaps).toEqual({ codex: [DAY + HOUR_MS], pi: [DAY] });
+    expect(lost.counted).toEqual({ codex: 120, pi: 7 });
+    // Before 0.4.99 nothing was held against the tokens: reliable from the update on, or from the start without tokens.
+    expect(reconciled(emptyCostState(), tokens, NOW)).toMatchObject({ reliableFrom: NOW, counted: { codex: 120, pi: 7 } });
+    expect(reconciled(emptyCostState(), tokens, NOW).gaps).toBeUndefined();
+    expect(reconciled(emptyCostState(), { hours: {}, days: {} }, NOW).reliableFrom).toBe(0);
+  });
+
+  it("tells by interval what waits and what was left out; before the bounds is -1, after them nothing", () => {
+    const state = { unpriced: [growth(1, 5), growth(2, 6), growth(30, 7), growth(24 * 9, 8), growth(-24, 9)], gaps: { codex: [DAY - 2 * HOUR_MS, DAY - HOUR_MS], pi: [DAY - 9 * DAY_MS], late: [DAY + DAY_MS] } };
+    expect(coverageByBounds(state, [DAY - 2 * DAY_MS, DAY - DAY_MS, DAY])).toEqual([
+      { providerId: "codex", pending: [[-1, 8], [0, 7], [1, 11]], missed: [1] },
+      { providerId: "pi", pending: [], missed: [-1] },
+    ]);
+  });
+});
+
+const sizeOf = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;

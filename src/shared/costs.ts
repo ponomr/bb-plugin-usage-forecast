@@ -10,7 +10,7 @@
 // Input is priced as `work - out` (Claude Code's cache writes are in it at the
 // input price, an underestimate), cache reads as `all - work`, output as `out`.
 
-import type { ThreadEntry, TokenSums } from "./tokens";
+import type { ThreadEntry, TokenState, TokenSums } from "./tokens";
 import { addToBucket, byteLength, dayStart, hourStart, intervalOf, isCount, threadFirstDay, TOKEN_RETENTION_MS, TOKEN_VALUE_BYTES } from "./tokens";
 import { DAY_MS, HOUR_MS } from "./windows";
 
@@ -36,8 +36,20 @@ export interface CostState {
    * once it does. Absent in a ledger from before 0.4.67, which lost it.
    */
   unpriced?: ModelGrowth[];
-  /** Per provider, when growth was last left out for good (`apiCost` off, no model known): sums that hold this time are too low. */
-  gaps?: Record<string, number>;
+  /**
+   * Per provider, the UTC hours in which growth was left out for good
+   * (`apiCost` off, no model known, dropped from `unpriced`), ascending: sums
+   * that hold one are too low.
+   */
+  gaps?: Record<string, number[]>;
+  /**
+   * Whatever is missing from the sums since this time is in `unpriced` or
+   * `gaps`; 0 when the ledger began with the install's first tokens. Absent in
+   * a ledger from before 0.4.99, which dropped waiting growth without a mark.
+   */
+  reliableFrom?: number;
+  /** Per provider, the tokens that passed through the ledger, priced or not (`reconciled`). */
+  counted?: Record<string, number>;
 }
 
 /** A thread's growth in the hour of `at` and the model that prices it. */
@@ -57,18 +69,30 @@ const UNPRICED_MS = 14 * DAY_MS;
 /** At most this many unpriced entries are kept, the newest. */
 const UNPRICED_MAX = 300;
 
-/** The ledger with `list` as its unpriced growth: one entry per model, thread and hour, bounded by age and count. */
+/**
+ * The ledger with `list` as its unpriced growth: one entry per model, thread
+ * and hour, bounded by age and count. An entry that drops leaves a gap in its
+ * hour: its tokens are never priced.
+ */
 export function withUnpriced(state: CostState, list: readonly ModelGrowth[], now: number): CostState {
   const merged = new Map<string, ModelGrowth>();
+  const dropped: ModelGrowth[] = [];
   for (const g of list) {
     const at = hourStart(g.at);
-    if (at < now - UNPRICED_MS) continue;
+    if (at < now - UNPRICED_MS) {
+      dropped.push(g);
+      continue;
+    }
     const key = `${g.model}\n${g.threadId}\n${at}`;
     const same = merged.get(key);
     merged.set(key, same === undefined ? { ...g, at } : { ...same, work: same.work + g.work, all: same.all + g.all, out: same.out + g.out });
   }
-  return { ...state, unpriced: [...merged.values()].sort((a, b) => a.at - b.at).slice(-UNPRICED_MAX) };
+  const kept = [...merged.values()].sort((a, b) => a.at - b.at);
+  dropped.push(...kept.splice(0, Math.max(0, kept.length - UNPRICED_MAX)));
+  return withGaps({ ...state, unpriced: kept }, dropped);
 }
+
+const withGaps = (state: CostState, dropped: readonly ModelGrowth[]) => dropped.reduce((next, g) => withGap(next, g.providerId, g.at), state);
 
 /** A LiteLLM entry's price, or null without input and output prices. */
 export function priceOfEntry(entry: unknown): Price | null {
@@ -147,15 +171,53 @@ export function costSince(state: CostState, providerId: string, from: number): n
   const start = hourStart(from);
   if (state.since === null || state.since > from) return null;
   if (state.unpriced?.some((g) => g.providerId === providerId && g.at >= start)) return null;
-  if ((state.gaps?.[providerId] ?? 0) >= start) return null;
+  if (state.gaps?.[providerId]?.some((hour) => hour >= start)) return null;
   if (state.days[providerId]?.some(([day]) => day + DAY_MS > start)) return null;
   const usd = (state.hours[providerId] ?? []).reduce((sum, [hour, cost]) => (hour >= start ? sum + cost : sum), 0);
   return usd > 0 ? usd : null;
 }
 
-/** The ledger with growth of `providerId` at `at` marked as left out. */
+/** The gap hours kept per provider, the newest. */
+const GAPS_MAX = 200;
+
+/** The ledger with growth of `providerId` at `at` marked as left out. Past the bound the oldest hours drop and `reliableFrom` moves past them. */
 export function withGap(state: CostState, providerId: string, at: number): CostState {
-  return { ...state, gaps: { ...state.gaps, [providerId]: Math.max(state.gaps?.[providerId] ?? 0, at) } };
+  const hours = [...new Set([...(state.gaps?.[providerId] ?? []), hourStart(at)])].sort((a, b) => a - b);
+  const lost = hours.splice(0, Math.max(0, hours.length - GAPS_MAX)).at(-1);
+  const next = { ...state, gaps: { ...state.gaps, [providerId]: hours } };
+  return lost === undefined ? next : reliableAfter(next, lost + HOUR_MS);
+}
+
+/** What was left out before `at` is no longer told. A ledger without `reliableFrom` tells none of it anyway. */
+function reliableAfter(state: CostState, at: number): CostState {
+  return state.reliableFrom === undefined ? state : { ...state, reliableFrom: Math.max(state.reliableFrom, at) };
+}
+
+/** The ledger with `all` more tokens of `providerId` passed through it. */
+export function withCounted(state: CostState, providerId: string, all: number): CostState {
+  return { ...state, counted: { ...state.counted, [providerId]: (state.counted?.[providerId] ?? 0) + all } };
+}
+
+/**
+ * The ledger as read from storage, held against the token buckets. The
+ * tokens are written first, so a plugin reload between the two writes leaves
+ * more tokens there than passed through here: a gap, at the provider's newest
+ * hour, as the lost one is not known. A ledger from before 0.4.99 becomes
+ * reliable now; with no tokens yet it is reliable from the start.
+ */
+export function reconciled(state: CostState, tokens: Pick<TokenState, "hours" | "days">, now: number): CostState {
+  let next = state;
+  const counted: Record<string, number> = {};
+  const buckets = [...Object.entries(tokens.days), ...Object.entries(tokens.hours)];
+  for (const [providerId, list] of buckets) counted[providerId] = list.reduce((sum, e) => sum + e[2], counted[providerId] ?? 0);
+  if (state.counted !== undefined) {
+    for (const [providerId, all] of Object.entries(counted)) {
+      if (all <= (state.counted[providerId] ?? 0)) continue;
+      const newest = Math.max(...buckets.filter(([id]) => id === providerId).flatMap(([, list]) => list.map((e) => e[0])));
+      next = withGap(next, providerId, newest);
+    }
+  }
+  return { ...next, counted, reliableFrom: state.reliableFrom ?? (buckets.length === 0 ? 0 : now) };
 }
 
 /** Moves the hours `keep` rejects into their UTC days. */
@@ -184,10 +246,10 @@ const KEEP_HOURS_MS = 2 * DAY_MS;
  * Cuts the ledger to `maxBytes`, cheapest loss first: older hours fold into
  * days (period sums keep their totals), then the costs of the least recently
  * updated threads drop, then the oldest days drop and `since` moves past them,
- * so periods from before read as partial. Each step drops in proportion to
- * the excess.
+ * so periods from before read as partial, then the oldest waiting growth
+ * becomes gaps. Each step drops in proportion to the excess.
  */
-function fitCost(state: CostState, liveThreads: Readonly<Record<string, { updatedAt: number }>>, now: number, maxBytes: number): CostState {
+export function fitCost(state: CostState, liveThreads: Readonly<Record<string, { updatedAt: number }>>, now: number, maxBytes: number): CostState {
   let next = state;
   let size = byteLength(next);
   const fit = (shrink: (excess: number) => CostState | null) => {
@@ -221,7 +283,13 @@ function fitCost(state: CostState, liveThreads: Readonly<Record<string, { update
       const rest = list.filter((e) => e[0] > upTo);
       if (rest.length > 0) days[id] = rest;
     }
-    return { ...next, days, since: Math.max(next.since ?? 0, upTo + DAY_MS) };
+    return reliableAfter({ ...next, days, since: Math.max(next.since ?? 0, upTo + DAY_MS) }, upTo + DAY_MS);
+  });
+  fit((excess) => {
+    const waiting = next.unpriced ?? [];
+    if (waiting.length === 0) return null;
+    const cut = cutCount(excess, waiting.length);
+    return withGaps({ ...next, unpriced: waiting.slice(cut) }, waiting.slice(0, cut));
   });
   return next;
 }
@@ -251,6 +319,33 @@ export function costByBounds(state: Pick<CostState, "hours" | "days">, bounds: r
   for (const [providerId, list] of Object.entries(state.days)) for (const [day, usd] of list) add(providerId, day + DAY_MS / 2, usd);
   for (const [providerId, list] of Object.entries(state.hours)) for (const [hour, usd] of list) add(providerId, hour, usd);
   return [...result.values()].sort((a, b) => a.providerId.localeCompare(b.providerId));
+}
+
+/** What is missing from one provider's costs, by interval of the bounds; -1 is everything before them. */
+export interface CostCoverage {
+  providerId: string;
+  /** `[interval, tokens]` that wait for a price, ascending. */
+  pending: Array<[number, number]>;
+  /** Intervals with growth left out for good, ascending. */
+  missed: number[];
+}
+
+/** Per provider with something missing, where it is; a provider that is not here has all it counted since `reliableFrom` priced. */
+export function coverageByBounds(state: Pick<CostState, "unpriced" | "gaps">, bounds: readonly number[]): CostCoverage[] {
+  const n = Math.max(0, bounds.length - 1);
+  const result = new Map<string, { pending: Map<number, number>; missed: Set<number> }>();
+  const at = (providerId: string, ms: number, note: (i: number, of: { pending: Map<number, number>; missed: Set<number> }) => void) => {
+    const i = Math.max(-1, intervalOf(bounds, ms));
+    if (i >= n) return;
+    const of = result.get(providerId) ?? { pending: new Map<number, number>(), missed: new Set<number>() };
+    result.set(providerId, of);
+    note(i, of);
+  };
+  for (const g of state.unpriced ?? []) at(g.providerId, g.at, (i, { pending }) => pending.set(i, (pending.get(i) ?? 0) + g.all));
+  for (const [providerId, hours] of Object.entries(state.gaps ?? {})) for (const hour of hours) at(providerId, hour, (i, { missed }) => missed.add(i));
+  return [...result]
+    .map(([providerId, { pending, missed }]) => ({ providerId, pending: [...pending].sort((a, b) => a[0] - b[0]), missed: [...missed].sort((a, b) => a - b) }))
+    .sort((a, b) => a.providerId.localeCompare(b.providerId));
 }
 
 /** A thread's cost over a period: its booked cost in the share of its tokens that fell in the period. */
