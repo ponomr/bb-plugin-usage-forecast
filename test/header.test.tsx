@@ -124,6 +124,23 @@ describe("the thread's cost in the header", () => {
     expect(within(row).queryByTestId("header-limits")).toBeNull();
   });
 
+  it("opens a note on the last turn's part, closed by Escape and by a press outside (UF-52)", async () => {
+    const row = headerRow();
+    render(HeaderLimits, {}, backend({ tokens: async () => ({ thread: { work: 1, all: 2, cost: { usd: 4.27, since: null, lastTurnUsd: 0.3 } }, providers: [], backfillDone: true }) }));
+    const button = await within(row).findByRole("button", { name: "≈ $4.27 (+$0.30)" });
+    fireEvent.click(button);
+    const card = await screen.findByRole("dialog", { name: "Cost of the last turn" });
+    expect(card.textContent).toMatch(/^The last finished turn, ≈ \$0\.30, is already in the thread's \$4\.27\./);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("last-turn-card")).toBeNull();
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    fireEvent.pointerDown(await screen.findByTestId("last-turn-card"));
+    expect(screen.getByTestId("last-turn-card")).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByTestId("last-turn-card")).toBeNull();
+  });
+
   it("is absent without a price, with the setting off (nothing asked) and outside a thread", async () => {
     const row = headerRow();
     const free = render(HeaderLimits, {}, backend({ tokens: async () => ({ thread: { work: 1, all: 2 }, providers: [], backfillDone: true }) }));

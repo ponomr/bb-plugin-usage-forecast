@@ -45,11 +45,19 @@ export interface CostState {
   /**
    * Whatever is missing from the sums since this time is in `unpriced` or
    * `gaps`; 0 when the ledger began with the install's first tokens. Absent in
-   * a ledger from before 0.4.99, which dropped waiting growth without a mark.
+   * a ledger from before 0.4.100, which dropped waiting growth without a mark.
    */
   reliableFrom?: number;
   /** Per provider, the tokens that passed through the ledger, priced or not (`reconciled`). */
   counted?: Record<string, number>;
+  /**
+   * Per thread whose every turn so far was proven (`provenTurn`): its counted
+   * tokens and where its last proven turn completed. One unproven growth
+   * drops the thread for good, as its cost may then miss something.
+   */
+  covered?: Record<string, [sumAll: number, completed: number]>;
+  /** Threads with growth left out for good: their cost is a part. */
+  partial?: string[];
 }
 
 /** A thread's growth in the hour of `at` and the model that prices it. */
@@ -92,7 +100,7 @@ export function withUnpriced(state: CostState, list: readonly ModelGrowth[], now
   return withGaps({ ...state, unpriced: kept }, dropped);
 }
 
-const withGaps = (state: CostState, dropped: readonly ModelGrowth[]) => dropped.reduce((next, g) => withGap(next, g.providerId, g.at), state);
+const withGaps = (state: CostState, dropped: readonly ModelGrowth[]) => dropped.reduce((next, g) => withPartialThread(withGap(next, g.providerId, g.at), g.threadId), state);
 
 /** A LiteLLM entry's price, or null without input and output prices. */
 export function priceOfEntry(entry: unknown): Price | null {
@@ -193,6 +201,18 @@ function reliableAfter(state: CostState, at: number): CostState {
   return state.reliableFrom === undefined ? state : { ...state, reliableFrom: Math.max(state.reliableFrom, at) };
 }
 
+/** The ledger with a thread's cost marked as a part, and its turns no longer proven. */
+export function withPartialThread(state: CostState, threadId: string): CostState {
+  const next = withoutCovered(state, threadId);
+  return next.partial?.includes(threadId) ? next : { ...next, partial: [...(next.partial ?? []), threadId] };
+}
+
+export function withoutCovered(state: CostState, threadId: string): CostState {
+  if (state.covered === undefined || !Object.hasOwn(state.covered, threadId)) return state;
+  const { [threadId]: _, ...covered } = state.covered;
+  return { ...state, covered };
+}
+
 /** The ledger with `all` more tokens of `providerId` passed through it. */
 export function withCounted(state: CostState, providerId: string, all: number): CostState {
   return { ...state, counted: { ...state.counted, [providerId]: (state.counted?.[providerId] ?? 0) + all } };
@@ -202,7 +222,7 @@ export function withCounted(state: CostState, providerId: string, all: number): 
  * The ledger as read from storage, held against the token buckets. The
  * tokens are written first, so a plugin reload between the two writes leaves
  * more tokens there than passed through here: a gap, at the provider's newest
- * hour, as the lost one is not known. A ledger from before 0.4.99 becomes
+ * hour, as the lost one is not known. A ledger from before 0.4.100 becomes
  * reliable now; with no tokens yet it is reliable from the start.
  */
 export function reconciled(state: CostState, tokens: Pick<TokenState, "hours" | "days">, now: number): CostState {
@@ -242,6 +262,14 @@ function foldHours(
 /** Hours this recent stay hourly when the ledger is cut to size, so «today» stays exact. */
 const KEEP_HOURS_MS = 2 * DAY_MS;
 
+function keepThreads(state: CostState, keep: (threadId: string) => boolean): CostState {
+  return {
+    ...state,
+    ...(state.covered === undefined ? {} : { covered: Object.fromEntries(Object.entries(state.covered).filter(([id]) => keep(id))) }),
+    ...(state.partial === undefined ? {} : { partial: state.partial.filter(keep) }),
+  };
+}
+
 /**
  * Cuts the ledger to `maxBytes`, cheapest loss first: older hours fold into
  * days (period sums keep their totals), then the costs of the least recently
@@ -250,7 +278,9 @@ const KEEP_HOURS_MS = 2 * DAY_MS;
  * becomes gaps. Each step drops in proportion to the excess.
  */
 export function fitCost(state: CostState, liveThreads: Readonly<Record<string, { updatedAt: number }>>, now: number, maxBytes: number): CostState {
-  let next = state;
+  // What is kept per thread goes with the thread.
+  const ofLive = (s: CostState) => keepThreads(s, (id) => Object.hasOwn(liveThreads, id));
+  let next = ofLive(state);
   let size = byteLength(next);
   const fit = (shrink: (excess: number) => CostState | null) => {
     while (size > maxBytes) {
@@ -271,8 +301,10 @@ export function fitCost(state: CostState, liveThreads: Readonly<Record<string, {
     const ids = Object.keys(next.threads).sort((a, b) => (liveThreads[a]?.updatedAt ?? 0) - (liveThreads[b]?.updatedAt ?? 0));
     if (ids.length === 0) return null;
     const threads = { ...next.threads };
-    for (const id of ids.slice(0, cutCount(excess, ids.length))) delete threads[id];
-    return { ...next, threads };
+    const cut = new Set(ids.slice(0, cutCount(excess, ids.length)));
+    for (const id of cut) delete threads[id];
+    const covered = Object.entries(next.covered ?? {}).filter(([id]) => !cut.has(id));
+    return { ...next, threads, covered: Object.fromEntries(covered) };
   });
   fit((excess) => {
     const old = Object.values(next.days).flat().map((e) => e[0]).sort((a, b) => a - b);
@@ -289,7 +321,7 @@ export function fitCost(state: CostState, liveThreads: Readonly<Record<string, {
     const waiting = next.unpriced ?? [];
     if (waiting.length === 0) return null;
     const cut = cutCount(excess, waiting.length);
-    return withGaps({ ...next, unpriced: waiting.slice(cut) }, waiting.slice(0, cut));
+    return ofLive(withGaps({ ...next, unpriced: waiting.slice(cut) }, waiting.slice(0, cut)));
   });
   return next;
 }
@@ -358,15 +390,21 @@ export function threadPeriodCost(cost: number | undefined, periodAll: number, su
  * A thread's whole booked cost. `since` is set when some of its tokens came
  * before costs were counted, the first day included: its hours are not told
  * apart. None while part of its growth waits for a price: the sum would be
- * too low without saying so.
+ * too low without saying so. `partial` when some of its tokens were left out
+ * for good.
  */
-export function threadCost(state: Pick<CostState, "since" | "threads" | "unpriced">, threadId: string, entry: Pick<ThreadEntry, "sumAll" | "days" | "firstDay">): { usd: number; since: number | null } | undefined {
+export function threadCost(
+  state: Pick<CostState, "since" | "threads" | "unpriced" | "partial" | "covered">,
+  threadId: string,
+  entry: Pick<ThreadEntry, "sumAll" | "days" | "firstDay">,
+): { usd: number; since: number | null; partial?: true } | undefined {
   const usd = state.threads[threadId];
   if (usd === undefined || state.unpriced?.some((g) => g.threadId === threadId)) return undefined;
   const { since } = state;
-  if (since === null) return { usd, since: null };
   const first = threadFirstDay(entry);
-  return { usd, since: first === undefined || first < since ? since : null };
+  // A thread proven from its first turn has nothing from before.
+  const whole = since === null || state.covered?.[threadId]?.[0] === entry.sumAll || (first !== undefined && first >= since);
+  return { usd, since: whole ? null : since, ...(state.partial?.includes(threadId) ? { partial: true } : {}) };
 }
 
 /** «$0.42», «$12», «$1.2k». */

@@ -627,10 +627,12 @@ function parseCostState(value: unknown): CostState {
     days: parseCostEntries(v.days),
     threads,
     ...(Array.isArray(v.unpriced) ? { unpriced: v.unpriced.filter(isModelGrowth) } : {}),
-    // Before 0.4.99 only the last gap's time was kept.
+    // Before 0.4.100 only the last gap's time was kept.
     ...(gaps === null ? {} : { gaps: Object.fromEntries(gaps.filter(([, at]) => at.length > 0)) }),
     ...(isCount(v.reliableFrom) ? { reliableFrom: v.reliableFrom } : {}),
     ...(counted === null ? {} : { counted: Object.fromEntries(counted) }),
+    ...(isRecord(v.covered) ? { covered: Object.fromEntries(Object.entries(v.covered).filter((e): e is [string, [number, number]] => Array.isArray(e[1]) && e[1].length === 2 && e[1].every(isCount))) } : {}),
+    ...(Array.isArray(v.partial) ? { partial: v.partial.filter((id): id is string => typeof id === "string") } : {}),
   };
 }
 

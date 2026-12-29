@@ -283,6 +283,7 @@ export default async function plugin(bb: BbPluginApi) {
   bb.events.on("thread.active", ({ thread }) => {
     lastActivityAt = Date.now();
     compactor.onActive(thread.id);
+    counter.onActive(thread.id);
   });
   // A turn that moved the context number, or a compaction, invalidates the
   // thread's RPC cache so an open app re-reads at once instead of on its

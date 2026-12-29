@@ -38,18 +38,24 @@ import {
   withCounted,
   withGap,
   withHistory,
+  withoutCovered,
+  withPartialThread,
   withUnpriced,
   type CostState,
   type ModelGrowth,
   type Price,
 } from "../shared/costs";
 import type { TokenDays, TokenMarks, TokenProjects, Tokens, TokenThreads } from "../shared/contract";
+import { beganEmpty, modelOfReading, provenTurn, TURN_LOG_TYPES } from "../shared/turn-proof";
 import { MAX_VALUE_BYTES, type Storage } from "./storage";
 import { readThreadInfo, type ThreadsSdk } from "./threads";
 import { DAY_MS } from "../shared/windows";
 
 const TOKEN_TYPES: ["thread/tokenUsage/updated"] = ["thread/tokenUsage/updated"];
-const TURN_TYPES: ["client/turn/requested"] = ["client/turn/requested"];
+/** The turn events read to find the model of an unproven growth's own turn. */
+const MODEL_ROWS = 20;
+/** Pages of turn events read for one proof; a longer log leaves the turn unproven. */
+const PROOF_PAGES = 3;
 /** The host's cap for `threads.events.list`. */
 const EVENTS_PAGE = 100;
 const LIST_PAGE = 200;
@@ -90,6 +96,19 @@ interface ProjectIndex {
   at: number;
   threadProject: Map<string, string>;
   projects: Map<string, { name: string | null; personal: boolean }>;
+}
+
+/** A thread's growth on its way to the cost ledger. */
+interface Counted {
+  threadId: string;
+  providerId: string;
+  growth: NonNullable<ReturnType<typeof applyEvents>["growth"]>;
+  /** The newest token-usage row, which the growth ends with. */
+  reading: unknown;
+  /** The thread's entry before the growth; undefined for its first. */
+  before: TokenState["threads"][string] | undefined;
+  /** The thread as `threads.get` or `threads.list` gave it. */
+  info: unknown;
 }
 
 interface ThreadInfo {
@@ -170,6 +189,10 @@ export class TokenCounter {
   private lastInvalidateAt = -Infinity;
   private pendingInvalidate = false;
   private disposed = false;
+  /** What each thread's last finished turn cost, while it is proven and no newer turn began. In memory only. */
+  private readonly lastTurns = new Map<string, number>();
+  /** Turns begun per thread since the start, to tell a turn that began while the one before was being counted. */
+  private readonly begun = new Map<string, number>();
 
   constructor(private readonly deps: TokenCounterDeps) {}
 
@@ -194,10 +217,21 @@ export class TokenCounter {
     this.disposed = true;
   }
 
+  /** `thread.active` handler: the last turn's cost shows until the next one begins, however that one ends. */
+  onActive(threadId: string): void {
+    this.begun.set(threadId, (this.begun.get(threadId) ?? 0) + 1);
+    if (this.lastTurns.delete(threadId)) this.notify();
+  }
+
   /** `thread.idle` handler. Never throws. */
   async onIdle(threadId: string): Promise<void> {
+    const begun = this.begun.get(threadId);
     try {
-      const counted = await this.serial(() => this.ingestThread(threadId, null));
+      const counted = await this.serial(async () => {
+        const grew = await this.ingestThread(threadId, null);
+        if (this.begun.get(threadId) !== begun) this.lastTurns.delete(threadId);
+        return grew;
+      });
       if (counted) this.notify();
     } catch (cause) {
       this.deps.log.warn(`token count failed for ${threadId}: ${errorClass(cause)}`);
@@ -223,7 +257,10 @@ export class TokenCounter {
     if (events.length === 0) return false;
     const { state: next, counted, growth } = applyEvents(state, { threadId, providerId, createdAt: createdAtOf(info) }, events, this.now(), MAX_VALUE_BYTES);
     await this.write(state, next);
-    if (growth !== null) await this.bookCost(threadId, providerId, growth, next);
+    if (growth !== null) {
+      const newest = rows.reduce((a, b) => ((b as { seq: number }).seq > (a as { seq: number }).seq ? b : a));
+      await this.bookCost({ threadId, providerId, growth, reading: newest, before: state.threads[threadId], info }, next);
+    }
     return counted;
   }
 
@@ -234,51 +271,88 @@ export class TokenCounter {
   }
 
   /**
-   * Prices the growth by the model of the thread's latest turn, and any
-   * earlier growth whose model has a price by now; the rest waits in the
-   * ledger. Growth left out (costs off, no model, a failure) is marked, so a
-   * window that holds it shows no cost.
+   * Prices the growth by the model of its own turn, and any earlier growth
+   * whose model has a price by now; the rest waits in the ledger. Growth left
+   * out (costs off, no model, a failure) is marked, so a window, a period or
+   * a thread that holds it says so.
    */
-  private async bookCost(threadId: string, providerId: string, growth: NonNullable<ReturnType<typeof applyEvents>["growth"]>, tokens: TokenState): Promise<void> {
+  private async bookCost(counted: Counted, tokens: TokenState): Promise<void> {
     const costs = this.deps.costs;
     if (costs === undefined) return;
+    const { threadId, providerId, growth } = counted;
+    this.lastTurns.delete(threadId);
     try {
-      if (!(await costs.enabled())) return await this.markGap(providerId, growth);
-      let next = withCounted(await this.loadedCosts(), providerId, growth.all);
+      if (!(await costs.enabled())) return await this.markGap(providerId, growth, threadId);
+      const loaded = await this.loadedCosts();
+      const turn = await this.proofOf(loaded, counted);
+      let next = withCounted(turn === null ? withoutCovered(loaded, threadId) : { ...loaded, covered: { ...loaded.covered, [threadId]: [tokens.threads[threadId]?.sumAll ?? 0, turn.completed] } }, providerId, growth.all);
       const growths = [...(next.unpriced ?? [])];
-      const model = await this.modelOf(threadId);
-      if (model !== null) growths.push({ ...growth, model, providerId, threadId });
-      else next = withGap(next, providerId, growth.at);
+      const own: ModelGrowth | null = turn?.model == null ? null : { ...growth, model: turn.model, providerId, threadId };
+      const model = own?.model ?? (await this.modelOf(counted));
+      if (own !== null) growths.push(own);
+      else if (model !== null) growths.push({ ...growth, model, providerId, threadId });
+      else next = withPartialThread(withGap(next, providerId, growth.at), threadId);
       const waiting: ModelGrowth[] = [];
+      let lastTurn: number | null = null;
+      let repriced = false;
       for (const g of growths) {
         const price = await costs.priceOf(g.model);
         const usd = price === null ? 0 : costOf(g, price);
         if (price === null) waiting.push(g);
         else if (usd > 0) next = addCost(next, { providerId: g.providerId, threadId: g.threadId, at: g.at, usd }, tokens.threads, this.now(), MAX_VALUE_BYTES);
+        // A model with no price of its own for cache reads counts them at the input price: too rough for one turn.
+        if (g === own) lastTurn = price !== null && usd > 0 && !(g.all > g.work && price.cacheRead === price.input) ? usd : null;
+        else if (g.threadId === threadId && price !== null) repriced = true;
       }
       next = fitCost(withUnpriced(next, waiting, this.now()), tokens.threads, this.now(), MAX_VALUE_BYTES);
       await this.deps.storage.setCostState(next);
       this.costs = next;
+      if (lastTurn !== null && !repriced) this.lastTurns.set(threadId, lastTurn);
     } catch (cause) {
       this.deps.log.warn(`token cost skipped for ${threadId}: ${errorClass(cause)}`);
-      await this.markGap(providerId, growth).catch(() => undefined);
+      await this.markGap(providerId, growth, threadId).catch(() => undefined);
     }
   }
 
-  /** Marks growth that is never priced. */
-  private async markGap(providerId: string, { at, all }: { at: number; all: number }): Promise<void> {
-    const next = withGap(withCounted(await this.loadedCosts(), providerId, all), providerId, at);
+  /** The growth's own turn when it is proven, and so was every turn of the thread before it. */
+  private async proofOf(costs: CostState, { threadId, providerId, growth, reading, before, info }: Counted): Promise<ReturnType<typeof provenTurn>> {
+    const covered = costs.covered?.[threadId];
+    if (before === undefined ? !beganEmpty(info) : covered === undefined || covered[0] !== before.sumAll || before.out === null) return null;
+    const from = covered?.[1] ?? 0;
+    const log = await this.turnLog(threadId, from);
+    const base = before === undefined ? null : { work: before.work, all: before.all, out: before.out ?? 0 };
+    return log === null ? null : provenTurn({ providerId, reading, log, from, base, growth });
+  }
+
+  /** The thread's turn events from `from` on, that one included; null when there are too many. */
+  private async turnLog(threadId: string, from: number): Promise<unknown[] | null> {
+    const rows: unknown[] = [];
+    let after = from - 1;
+    for (let i = 0; i < PROOF_PAGES; i++) {
+      const page = await this.deps.threads.events({ threadId, types: TURN_LOG_TYPES, order: "asc", limit: String(EVENTS_PAGE), ...(after < 0 ? {} : { afterSeq: String(after) }) });
+      if (!Array.isArray(page)) return null;
+      rows.push(...page);
+      const last = (page.at(-1) as { seq?: unknown } | undefined)?.seq;
+      if (page.length < EVENTS_PAGE) return rows;
+      if (typeof last !== "number") return null;
+      after = last;
+    }
+    return null;
+  }
+
+  /** Marks growth that is never priced; `threadId` is the thread whose cost misses it. */
+  private async markGap(providerId: string, { at, all }: { at: number; all: number }, threadId: string | null = null): Promise<void> {
+    const gap = withGap(withCounted(await this.loadedCosts(), providerId, all), providerId, at);
+    const next = threadId === null ? gap : withPartialThread(gap, threadId);
     // In memory first: a failed write is made up for by the next one.
     this.costs = next;
     await this.deps.storage.setCostState(next);
   }
 
-  /** The model of the thread's newest turn request (`execution.model`), or null. */
-  private async modelOf(threadId: string): Promise<string | null> {
-    const page = await this.deps.threads.events({ threadId, types: TURN_TYPES, order: "desc", limit: "1" });
-    const row = Array.isArray(page) ? (page[0] as { data?: { execution?: { model?: unknown } } } | undefined) : undefined;
-    const model = row?.data?.execution?.model;
-    return typeof model === "string" && model !== "" ? model : null;
+  /** The model of the reading's own turn, else of the thread's newest turn request (`execution.model`), or null. */
+  private async modelOf({ threadId, reading }: Counted): Promise<string | null> {
+    const page = await this.deps.threads.events({ threadId, types: TURN_LOG_TYPES, order: "desc", limit: String(MODEL_ROWS) });
+    return Array.isArray(page) ? modelOfReading(reading, page) : null;
   }
 
   private async newestRow(threadId: string): Promise<unknown[]> {
@@ -475,8 +549,9 @@ export class TokenCounter {
       .filter((p) => p.month.all > 0 || p.month.work > 0 || p.today.all > 0);
     const costs = entry === undefined ? null : await this.shownCosts();
     const cost = entry === undefined || costs === null ? undefined : threadCost(costs, threadId!, entry);
+    const lastTurnUsd = cost === undefined || cost.partial || cost.since !== null ? undefined : this.lastTurns.get(threadId!);
     return {
-      thread: entry === undefined ? null : { work: entry.sumWork, all: entry.sumAll, ...(cost === undefined ? {} : { cost }) },
+      thread: entry === undefined ? null : { work: entry.sumWork, all: entry.sumAll, ...(cost === undefined ? {} : { cost: { ...cost, ...(lastTurnUsd === undefined ? {} : { lastTurnUsd }) } }) },
       providers,
       backfillDone: state.backfill.done,
     };

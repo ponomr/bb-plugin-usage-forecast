@@ -194,8 +194,8 @@ export const en = {
   /** Next to a shared account's provider: the other hosts signed in to it. */
   alsoOn: (hosts: string) => `also ${hosts}`,
   // Token totals (UF-12)
-  /** The band's line: "Thread: 86k · ≈ $4.20"; `cost` is null without a price. */
-  tokensThread: (tokens: string, cost: string | null) => `Thread: ${tokens}${cost === null ? "" : ` · ≈ ${cost}`}`,
+  /** The band's line: "Thread: 86k", then its cost when there is one. */
+  tokensThread: (tokens: string) => `Thread: ${tokens}`,
   /** The line's tooltip: full sums without cache reads, with them in brackets; null parts are left out. */
   tokensTitle: (thread: string | null, today: string | null, month: string | null) =>
     [
@@ -252,6 +252,11 @@ export const en = {
   tokensCostTitle: "An estimate at the models' API prices (LiteLLM's table), not a bill: a subscription is not charged per token. Cache writes count at the input price.",
   /** The open thread's cost, in the header and the band; `at` is `tokensCost`. */
   threadCostTitle: (usd: string, at: string) => `This thread: ≈ ${usd} ${at}, up to its last finished turn.`,
+  /** After it, for a thread with tokens left out for good. */
+  threadCostPart: "The cost of some of its tokens was not recorded, so the sum is a part.",
+  lastTurnLabel: "Cost of the last turn",
+  /** Under «≈ $4.27 (+$0.30)» once pressed. */
+  lastTurnNote: (turn: string, total: string) => `The last finished turn, ≈ ${turn}, is already in the thread's ${total}. An estimate at API prices; cache writes count at the input price.`,
   tokensPaybackRatio: (ratio: number) => `${ratioText(ratio, ".")}×`,
   /** After the cost: the subscription's price for the same time. */
   tokensPaybackAgainst: (planUsd: string) => `vs ${planUsd} subscription`,
@@ -531,7 +536,7 @@ export const ru: Strings = {
   paceStateName: { calm: "в норме", tight: "впритык", short: "не хватит до сброса", critical: "критично", hit: "лимит исчерпан" },
   noLimitsData: "Нет данных о лимитах",
   alsoOn: (hosts) => `также ${hosts}`,
-  tokensThread: (tokens, cost) => `Тред: ${tokens}${cost === null ? "" : ` · ≈ ${cost}`}`,
+  tokensThread: (tokens) => `Тред: ${tokens}`,
   tokensTitle: (thread, today, month) =>
     [
       "Токены без чтения кэша (с ним — в скобках).",
@@ -572,6 +577,9 @@ export const ru: Strings = {
   },
   tokensCostTitle: "Оценка по ценам моделей в API (таблица LiteLLM), а не счёт: подписка не платит за токены. Запись в кэш считается по цене входа.",
   threadCostTitle: (usd, at) => `Этот тред: ≈ ${usd} ${at}, по последний завершённый ход.`,
+  threadCostPart: "Для части его токенов стоимость не записана, поэтому сумма неполная.",
+  lastTurnLabel: "Стоимость последнего хода",
+  lastTurnNote: (turn, total) => `Последний завершённый ход ≈ ${turn} уже входит в ${total} за тред. Это оценка по ценам API, запись в кэш считается по цене входа.`,
   tokensPaybackRatio: (ratio) => `${ratioText(ratio, ",")}×`,
   tokensPaybackAgainst: (planUsd) => `против ${planUsd} подписки`,
   tokensPaybackTitle: (planUsd, days, price, fromPlan) =>

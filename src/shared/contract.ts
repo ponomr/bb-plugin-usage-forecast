@@ -360,6 +360,10 @@ const threadCostSchema = z.object({
   usd: z.number(),
   /** Set when the thread used tokens before costs were counted: the cost is from this time on. */
   since: z.number().nullable(),
+  /** Some of the thread's tokens were left out for good: `usd` is a part. */
+  partial: z.literal(true).optional(),
+  /** The part of `usd` that the last finished turn cost; only when that turn and the whole of `usd` are proven, and no newer turn began. */
+  lastTurnUsd: z.number().optional(),
 });
 export type ThreadCost = z.infer<typeof threadCostSchema>;
 

@@ -107,6 +107,8 @@ export class FakeThreads implements ThreadsSdk {
       status: this.status.get(threadId) ?? "idle",
       environmentId: this.environments.get(threadId) ?? null,
       createdAt: NOW - 24 * HOUR_MS,
+      originKind: null,
+      sourceThreadId: null,
       ...this.extras.get(threadId),
     };
   }
@@ -198,6 +200,19 @@ export class FakeThreads implements ThreadsSdk {
   /** The model of each thread's newest turn request (`client/turn/requested`). */
   turnModel = new Map<string, string>();
 
+  /** Threads with a whole log (`logRow`); it replaces `turnModel`. */
+  turnLogs = new Map<string, Array<{ seq: number; type: string; scope: { kind: string; turnId?: string }; data: Record<string, unknown> }>>();
+
+  /** Adds a row to a thread's log and gives its seq; a token reading also becomes its only usage row, as bb keeps one per thread. */
+  logRow(threadId: string, type: string, turnId: string | null, data: Record<string, unknown>, createdAt = NOW): number {
+    const log = this.turnLogs.get(threadId) ?? [];
+    const seq = (log.at(-1)?.seq ?? 1) + 1;
+    const row = { seq, type, scope: turnId === null ? { kind: "thread" } : { kind: "turn", turnId }, data };
+    this.turnLogs.set(threadId, [...log, row]);
+    if (type === "thread/tokenUsage/updated") this.tokenRows.set(threadId, [{ ...row, id: `evt_${seq}`, threadId, createdAt }]);
+    return seq;
+  }
+
   /**
    * Adds a token-usage event row to a thread; `seq` grows by one per call.
    * `last` is what the total grew by, as Claude Code's bridge reports it, or
@@ -227,7 +242,12 @@ export class FakeThreads implements ThreadsSdk {
   }
 
   async events({ threadId, types, order, limit, afterSeq }: { threadId: string; types?: readonly string[]; order: "asc" | "desc"; limit: string; afterSeq?: string }) {
-    if (types?.[0] === "client/turn/requested") {
+    if (types?.includes("client/turn/requested")) {
+      const log = this.turnLogs.get(threadId);
+      if (log !== undefined) {
+        const rows = log.filter((r) => types.includes(r.type) && r.seq > Number(afterSeq ?? 0));
+        return (order === "asc" ? rows : rows.reverse()).slice(0, Number(limit));
+      }
       const model = this.turnModel.get(threadId);
       return model === undefined ? [] : [{ seq: 1, type: "client/turn/requested", data: { execution: { model } } }];
     }
