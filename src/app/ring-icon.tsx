@@ -1,6 +1,6 @@
 // The sidebar-footer icon: two concentric rings, the 5-hour window outside,
-// the weekly one inside. Each arc is filled to the used percent in the
-// window's tone. It renders outside the plugin slot, so it
+// the weekly one inside, in seven parts, one per day. Each arc is filled to
+// the window's percent in its tone. It renders outside the plugin slot, so it
 // reads the store that `IndicatorFeeder` fills, never SDK hooks.
 
 import { useLayoutEffect, useRef, useState } from "react";
@@ -19,6 +19,24 @@ const FOOTER_RING_PX = 26;
 const VIEW = 26;
 const C = VIEW / 2;
 
+/** The weekly ring's parts, and the gap between two of them as a share of a part (about 1.5 units). */
+const WEEK_PARTS = 7;
+const PART_GAP = 0.23;
+/** The least drawn of a part, so 1 % left still shows its colour (about 1 px). */
+const MIN_FILL = 0.2;
+
+/** Dashes of a parted ring filled to `percent`, on a path `WEEK_PARTS` long. */
+function partDashes(percent: number): string {
+  const filled = (percent / 100) * WEEK_PARTS;
+  const full = Math.floor(filled);
+  const rest = percent > 0 && full === 0 ? Math.max(MIN_FILL, filled) : filled - full;
+  const day = 1 - PART_GAP;
+  return [...Array.from({ length: full }, () => `${day} ${PART_GAP}`), `${+(rest * day).toFixed(3)} ${WEEK_PARTS}`].join(" ");
+}
+
+/** Starts a parted ring half a gap after the top, so a gap is centred there. */
+const PARTS_ROTATE = -90 + (PART_GAP / 2) * (360 / WEEK_PARTS);
+
 /**
  * The tones as colours, light and dark: TONE_HEX, as the header's bars,
  * except the light normal green. A thin arc needs more contrast than a
@@ -34,7 +52,7 @@ const TONE_COLOR: Record<Tone, [light: string, dark: string] | null> = {
 };
 
 /** The faint track; dashed without data (P4), so it does not read as a calm, empty window. */
-function Track({ r, width, empty }: { r: number; width: number; empty: boolean }) {
+function Track({ r, width, empty, parts }: { r: number; width: number; empty: boolean; parts?: boolean }) {
   return (
     <circle
       cx={C}
@@ -43,12 +61,14 @@ function Track({ r, width, empty }: { r: number; width: number; empty: boolean }
       stroke="currentColor"
       strokeWidth={width}
       opacity={empty ? 0.5 : 0.2}
-      strokeDasharray={empty ? "2.5 2.5" : undefined}
+      {...(parts
+        ? { pathLength: WEEK_PARTS, strokeDasharray: partDashes(100), transform: `rotate(${PARTS_ROTATE} ${C} ${C})` }
+        : { strokeDasharray: empty ? "2.5 2.5" : undefined })}
     />
   );
 }
 
-function Arc({ r, width, w, ring }: { r: number; width: number; w: RingWindow; ring?: string }) {
+function Arc({ r, width, w, ring, parts }: { r: number; width: number; w: RingWindow; ring?: string; parts?: boolean }) {
   const percent = clampPercent(w.percent);
   const dark = useDark();
   const color = TONE_COLOR[w.tone];
@@ -63,15 +83,15 @@ function Arc({ r, width, w, ring }: { r: number; width: number; w: RingWindow; r
       r={r}
       stroke="currentColor"
       strokeWidth={width}
-      strokeLinecap={percent > 0 && percent < 100 ? "round" : "butt"}
-      pathLength={100}
-      strokeDasharray={`${percent} 100`}
-      transform={`rotate(-90 ${C} ${C})`}
+      strokeLinecap={!parts && percent > 0 && percent < 100 ? "round" : "butt"}
+      pathLength={parts ? WEEK_PARTS : 100}
+      strokeDasharray={parts ? partDashes(percent) : `${percent} 100`}
+      transform={`rotate(${parts ? PARTS_ROTATE : -90} ${C} ${C})`}
     />
   );
 }
 
-/** C1: the 5-hour window outside, the weekly one inside. */
+/** C1: the 5-hour window outside, the weekly one inside in seven parts. */
 export function Rings({
   outer,
   inner,
@@ -102,8 +122,8 @@ export function Rings({
       <title>{title}</title>
       <Track r={11.5} width={width} empty={empty} />
       {outer === null ? null : <Arc r={11.5} width={width} w={outer} ring="outer" />}
-      {empty ? null : <Track r={7.3} width={width} empty={false} />}
-      {inner === null ? null : <Arc r={7.3} width={width} w={inner} ring="inner" />}
+      {empty ? null : <Track r={7.3} width={width} empty={false} parts />}
+      {inner === null ? null : <Arc r={7.3} width={width} w={inner} ring="inner" parts />}
     </svg>
   );
 }

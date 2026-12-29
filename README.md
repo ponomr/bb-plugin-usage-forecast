@@ -146,8 +146,8 @@ right edge and the two rings in the sidebar footer.
   (list or tiles) that sets rows or big numbers at once, for every device;
   if the save fails, the card goes back and says so.
 - **Rings in the sidebar footer.** Next to bb's own footer buttons, a 26 px
-  icon: the 5-hour window outside and the weekly one inside, of the provider
-  of the worst window, each filled to its percent (left or used) and coloured
+  icon: the 5-hour window outside and the weekly one inside, in seven parts
+  (one per day of the week), of the provider of the worst window, each filled to its percent (left or used) and coloured
   by its pace state. To take it out of the footer: More → Customize footer →
   Remove Usage limits. The worst window is the one with the worst state (a
   window without a state counts as calm), then the higher
@@ -169,7 +169,7 @@ right edge and the two rings in the sidebar footer.
   edge of the window at mid-height, one line per provider with its 5-hour and
   weekly percents in their colours («Claude 5H 41% W 38%»): in a thread its own
   provider first, as in the header. A press folds it into a 44 px round badge
-  with two rings (5-hour outside, weekly inside) and a press on the badge opens
+  with two rings (5-hour outside, weekly inside in seven parts) and a press on the badge opens
   it again. Drag it up or down (or press ↑/↓ while it has focus); the place and
   the fold are kept per device. Big numbers: the same look as the limits
   card's, about 160 px wide: per provider its name over the 5-hour and weekly
