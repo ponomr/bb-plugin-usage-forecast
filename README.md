@@ -66,6 +66,16 @@ right edge and the two rings in the sidebar footer.
   setting. A reset reads as the time left («3d», «resets in 3d»); its tooltip
   gives the local time. Every limit bar has a thin line where an even
   pace would be now, next to the grey forecast tick.
+- **Quota to spare elsewhere.** When the 5-hour or weekly limit of the thread's
+  provider is used up, a line in the band names up to two other providers of the
+  same host that have quota left («Quota to spare · Codex 58% · Grok 49%»); a
+  press opens each one's tightest window, the share left and its reset. The
+  limits card has the same block, also with the band off. It only informs: it
+  switches nothing, and quota does not mean a model is available. It counts
+  readings up to 30 minutes old by the time the source took them, leaves hidden
+  providers out, and with the Account Pooler first offers only the account the
+  pool gives new chats. A used-up limit of one model family («Fable») does not
+  start it.
 - **Forecast to the reset.** From the current pace of the window, and from
   the pace of past windows of the same kind once the server has seen enough of
   them. The current pace is the main forecast: the note, the colour, the tick

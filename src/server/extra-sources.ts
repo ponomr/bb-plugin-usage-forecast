@@ -11,7 +11,8 @@
 // already has is never replaced. A resource scoped to a host goes to that
 // host, a shared one to the primary host. The usage is copied through
 // `poolUsage`, which drops `accountEmail` and `accountKey`; the source's
-// resource ids and labels are never stored or logged.
+// resource ids and labels are never stored or logged. The time the source took
+// the usage goes along (`observedAt`): the poll itself may be much later.
 //
 // Sources are always asked with `refresh: false`: they keep their own
 // readings fresh (`gemini-quota` reads every minute), and a forced refresh can
@@ -19,7 +20,7 @@
 
 import { z } from "zod";
 import { cleanMessage } from "../shared/messages";
-import { GET_METHOD, LIST_METHOD, poolUsage } from "./pool";
+import { GET_METHOD, LIST_METHOD, poolUsage, withObservedAt } from "./pool";
 import { withTimeout } from "./poller";
 
 /** bb's built-in publishers: their providers are in `usageLimits`, the pool has its own setting. */
@@ -52,7 +53,8 @@ const resourcesOutput = z.object({
   ),
 });
 
-const resourceOutput = z.object({ usage: z.unknown() });
+/** A malformed time counts as none: it must not cost the source its usage. */
+const resourceOutput = z.object({ observedAt: z.number().nullish().catch(null), usage: z.unknown() });
 
 export type SourceRpc = <T>(pluginId: string, method: string, input: { [key: string]: string | boolean }, output: z.ZodType<T>) => Promise<T>;
 
@@ -120,7 +122,7 @@ export class ExtraSources {
       const usage = poolUsage(answer.usage);
       if (usage === null) return { status: "error", message: `${r.pluginId}: unreadable usage` };
       this.warn(r.pluginId, null);
-      return usage;
+      return withObservedAt(usage, answer.observedAt);
     } catch (cause) {
       const text = cleanMessage(cause);
       this.warn(r.pluginId, text);

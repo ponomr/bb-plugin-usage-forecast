@@ -24,7 +24,7 @@ const kimiUsage = {
 };
 
 function setup(resources: Res[], publishers = ["kimi-usage", "provider-codex", "account-pool", "gemini-quota"]) {
-  const state = { discovers: 0, calls: [] as { pluginId: string; method: string; input: unknown }[], warnings: [] as string[], now: 0, listFails: new Set<string>(), discoverFails: false };
+  const state = { discovers: 0, calls: [] as { pluginId: string; method: string; input: unknown }[], warnings: [] as string[], now: 0, observedAt: 1 as unknown, listFails: new Set<string>(), discoverFails: false };
   const rpc: SourceRpc = async (pluginId, method, input, output) => {
     state.calls.push({ pluginId, method, input });
     if (method === LIST_METHOD) {
@@ -36,7 +36,7 @@ function setup(resources: Res[], publishers = ["kimi-usage", "provider-codex", "
     }
     const r = resources.find((x) => x.pluginId === pluginId && x.id === (input as { resourceId: string }).resourceId)!;
     if (r.fail !== undefined) throw new Error(r.fail);
-    return output.parse({ accountKey: null, observedAt: 1, usage: kimiUsage });
+    return output.parse({ accountKey: null, observedAt: state.observedAt, usage: kimiUsage });
   };
   const sources = new ExtraSources({
     discover: async (method) => {
@@ -67,6 +67,14 @@ describe("ExtraSources.merge", () => {
     expect(await sources.merge(base, "host_a")).toEqual(base);
     const gets = state.calls.filter((c) => c.method !== LIST_METHOD);
     expect(gets).toEqual([{ pluginId: "kimi-usage", method: "provider-usage.v1.getResource", input: { resourceId: "r1", refresh: false } }]);
+  });
+
+  it("passes on when the source took the usage, and null when it does not tell or tells nonsense (UF-47)", async () => {
+    const { sources, state } = setup([{ pluginId: "kimi-usage", id: "r1", providerId: "Kimi Code", scope: host("host_a") }]);
+    for (const [told, kept] of [[1_234, 1_234], [null, null], ["yesterday", null]]) {
+      state.observedAt = told;
+      expect(((await sources.merge(base, "host_a")) as Record<string, any>)["Kimi Code"]).toMatchObject({ status: "ok", observedAt: kept });
+    }
   });
 
   it("skips bb's own publishers and the Account Pooler", async () => {

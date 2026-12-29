@@ -26,6 +26,7 @@ import { dataTime, hostStale } from "./model";
 import { cn } from "../../lib/utils";
 import { CardActions } from "./card-actions";
 import { isPoolAccount, poolStaleAt } from "./pool";
+import { CardQuotaHint } from "./quota-hint";
 import { tabClass, Toned } from "./ui";
 import { WindowFigure, WindowFigureLine, WindowRing } from "./window-figure";
 
@@ -214,6 +215,7 @@ export function LimitsCard({ onNavigate, className, steady: keep = true }: { onN
             })}
           </div>
         ) : null}
+        <CardQuotaHint snapshot={snapshot} />
         {shown === undefined ? null : (
           <section className="flex flex-col gap-1.5" data-host={shown.hostId ?? ""}>
             {stale ? <Toned tone="amber">{s.hostStale(formatClock(s, dataTime(host!, host!.providers.filter((p) => p.windows.length > 0))!, now))}</Toned> : null}

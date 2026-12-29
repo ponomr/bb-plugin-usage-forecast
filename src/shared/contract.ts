@@ -107,6 +107,12 @@ const providerLimitsSchema = z.object({
   checkedAt: z.number(),
   /** Epoch ms of the latest `ok` answer; `windows` come from it. */
   measuredAt: z.number().nullable(),
+  /**
+   * Epoch ms when the numbers were taken at the provider. `measuredAt` can be
+   * later: it is the time of the read when a source gives no time of its own.
+   * Null when the source does not tell; absent in records from before the field.
+   */
+  observedAt: z.number().nullable().optional(),
   /** From the latest `ok` answer, kept while later polls fail. */
   windows: z.array(limitWindowSchema),
   /**
