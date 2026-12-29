@@ -4,8 +4,8 @@
 // with its label, bar, percent and reset, one row per window (`bars`) or all
 // in one line (`line`); the provider's icon and one large percent (`icon`);
 // or each provider's worst window by its bb icon (`providers`). Narrower than
-// 40rem (a phone) the pill is a dot and the worst percent, with `icon` the
-// same as on a desktop. A press opens the limits card below it. bb has no
+// 40rem (a phone) the pill is the worst window's name over its percent, with
+// `icon` the same as on a desktop. A press opens the limits card below it. bb has no
 // header slot, so an app overlay moves its own element into the visible page
 // header row, before the header's actions, as the Downshift plugin does; a
 // page without a header row (home) gets the fixed dock that plugins share
@@ -18,7 +18,7 @@ import type { LimitWindow, ProviderLimits, ThreadCost } from "../shared/contract
 import { formatUsd } from "../shared/costs";
 import type { HeaderShow } from "../shared/setting-enums";
 import { formatPercent } from "../shared/thresholds";
-import { threadCostTitle, formatResetIn, formatSpan, limitPercent, limitPercentText, shortWindowLabel, windowLabel, type NameOf } from "./format";
+import { threadCostTitle, formatResetIn, formatSpan, limitPercent, limitPercentText, phoneWindowLabel, shortWindowLabel, windowLabel, type NameOf } from "./format";
 import { headerProviders, headerView, leadWindow, worstWindowOf } from "./header-model";
 import { keptNote, staleNote } from "./indicator";
 import { useHeaderShow, useHiddenProviders, useNow, useProviderName, useSnapshot, useStrings, useThreadCost, useThreadState } from "./hooks";
@@ -229,17 +229,14 @@ function ProviderItem({ g, artOf }: { g: ProviderGauge; artOf: ProviderArt }) {
   );
 }
 
-/** B5, below 40rem: a dot in the worst window's tone and its percent. */
-function PhoneDot({ view, percent }: { view: WindowView | null; percent: number | null }) {
-  if (view === null || percent === null) return <span className="text-muted-foreground">—</span>;
+/** B5, below 40rem: the worst window's name over its percent, the percent in its tone. Narrower than a line of both, so the thread's title keeps its room. */
+function PhoneWindow({ window: w, now }: { window: LimitWindow; now: number }) {
+  const s = useStrings();
+  const g = gauge(s, w, now);
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap" data-phone="" data-tone={view.tone}>
-      <Ink tone={view.tone} className="text-[10px] leading-none">
-        ●
-      </Ink>
-      <Ink tone={view.tone} className="font-semibold tabular-nums">
-        {formatPercent(percent)}
-      </Ink>
+    <span className="flex flex-col items-center gap-0.5 font-semibold whitespace-nowrap tabular-nums" data-phone="" data-tone={g.view.tone}>
+      <span className="text-[11px] leading-none text-muted-foreground">{phoneWindowLabel(s, w.label)}</span>
+      <Ink tone={g.view.tone}>{formatPercent(g.percent)}</Ink>
     </span>
   );
 }
@@ -312,9 +309,10 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
     style === "providers" ? headerProviders(s, snapshot, own, now, hidden).flatMap((p) => providerGauge(s, p, now, nameOf) ?? []) : [];
   const empty = style === "providers" ? providers.length === 0 : gauges.length === 0;
 
-  // The phone's dot: the worst of what the desktop pill shows.
+  // The phone's window: the worst of what the desktop pill shows.
   const worst = worstWindowOf(style === "providers" ? providers.map((g) => g.view.window) : windows, now);
-  const worstView = worst === null ? null : windowView(worst, now);
+  // Two lines on a phone: 44 px wide with its border, and taller when the text is enlarged. `icon` and the dash keep the pill's own size.
+  const phoneSize = style !== "icon" && worst !== null ? "max-sm:h-auto max-sm:min-h-8 max-sm:min-w-[44px] max-sm:px-[5px] max-sm:py-0.5" : "";
 
   const lead = style === "icon" && view !== null ? leadWindow(view.session, view.weekly, now) : null;
   const icon =
@@ -337,7 +335,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
       <button
         ref={button}
         type="button"
-        className={`inline-flex h-8 cursor-pointer items-center justify-center gap-3 rounded-md px-2 text-[13px] leading-none sm:px-3 ${PHONE_EDGE_32} ${SURFACE} ${SURFACE_HOVER} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
+        className={`inline-flex h-8 cursor-pointer items-center justify-center gap-3 rounded-md px-2 text-[13px] leading-none sm:px-3 ${phoneSize} ${PHONE_EDGE_32} ${SURFACE} ${SURFACE_HOVER} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
         aria-label={label}
         title={label}
         aria-expanded={open}
@@ -347,9 +345,9 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
         data-data={empty ? "none" : staleAt === null && kept === "" ? "current" : "stale"}
         onClick={() => setOpen(!open)}
       >
-        {/* Narrower than 40rem (a phone) the header has no room for the windows: B5, a dot and the worst percent; `icon` fits. */}
+        {/* Narrower than 40rem (a phone) the header has no room for the windows: B5, the worst one's name over its percent; `icon` fits. */}
         <span className="sm:hidden" data-testid="header-limits-phone">
-          {icon ?? <PhoneDot view={empty ? null : worstView} percent={worst === null ? null : limitPercent(s, clampPercent(worst.usedPercent))} />}
+          {icon ?? (worst === null ? <span className="text-muted-foreground">—</span> : <PhoneWindow window={worst} now={now} />)}
         </span>
         <span
           className={empty ? DESKTOP_ROW : style === "bars" ? DESKTOP_GRID : style === "line" ? DESKTOP_LINE : DESKTOP_ROW}

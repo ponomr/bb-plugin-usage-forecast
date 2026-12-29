@@ -184,6 +184,12 @@ export function shortWindowLabel(s: Strings, label: string, model: string | null
   return spanName(s, label, model) ?? withModel((Array.from(label)[0] ?? "").toUpperCase(), label, model);
 }
 
+/** The phone header's name of a window, with no room for a group or a model tag: "Gemini 5H" → "5H", "Fable" → "F". */
+export function phoneWindowLabel(s: Strings, label: string): string {
+  const span = Object.hasOwn(s.shortWindow, label) ? label : spanOf(label);
+  return span === null ? (Array.from(label)[0] ?? "").toUpperCase() : s.shortWindow[span]!;
+}
+
 /** True while limit indicators show the share left (the `percentMode` setting). */
 export function showsLeft(s: Strings): boolean {
   return s.percentMode === "left";
