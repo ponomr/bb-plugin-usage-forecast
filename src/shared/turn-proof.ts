@@ -8,13 +8,14 @@ import { isCount, tokenTotals, type TokenSums } from "./tokens";
 export const TURN_REQUEST = "client/turn/requested";
 
 /** The event types a proof reads. */
-export const TURN_LOG_TYPES: ["client/thread/start", "client/turn/requested", "turn/input/accepted", "turn/started", "turn/completed", "provider/modelFallback"] = [
+export const TURN_LOG_TYPES: ["client/thread/start", "client/turn/requested", "turn/input/accepted", "turn/started", "turn/completed", "provider/modelFallback", "thread/compacted"] = [
   "client/thread/start",
   "client/turn/requested",
   "turn/input/accepted",
   "turn/started",
   "turn/completed",
   "provider/modelFallback",
+  "thread/compacted",
 ];
 
 interface LogRow {
@@ -101,6 +102,8 @@ export function provenTurn({ providerId, reading, log, from, base, growth }: Tur
   const [started, ...others] = of("turn/started");
   if (started === undefined || others.length > 0 || started.turnId !== turnId || started.seq > usage.seq) return null;
   if (typeof started.data.parentToolCallId === "string" || of("turn/completed").length !== 1 || of("provider/modelFallback").length > 0) return null;
+  // The request that writes the summary is in no reading: from here on the thread's sum misses it.
+  if (of("thread/compacted").length > 0) return null;
   if (from === 0) {
     // The log reaches back to the thread's start, so nothing came before this turn.
     if (of("client/thread/start").length !== 1) return null;

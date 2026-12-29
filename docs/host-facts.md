@@ -239,7 +239,13 @@ ids and counts only; `src/shared/turn-proof.ts` rests on them):
   `turn/completed` has `data.status`; anything but `completed` was interrupted
   or failed.
 - Claude Code reports usage once, at the end of a turn: `last` is the whole
-  turn. A turn of compaction or clearing reports a total of 0.
+  turn.
+- A compaction's own request is in no reading of Claude Code. In 38 of 40 turns
+  without a compaction `last` had exactly the input tokens of the turn's
+  messages in Claude Code's transcript; so it did in 5 of 11 turns with a
+  compaction inside, of about 300,000 tokens each. In the other 6 it was
+  higher, not told why. The counter starts again after a turn of compaction
+  alone: the next reading had `total` equal to `last` in 39 of 39 threads.
 - Codex reports every request of a turn, and `last` is only the newest one: the
   turn is what `total` grew by. `total` starts from 0 at `client/thread/start`
   and belongs to `providerThreadId`, which changed in 4 of 611 threads.

@@ -637,7 +637,10 @@ e-mail addresses in error texts are masked.
   After the plugin restarts it returns with the thread's next turn. One turn
   that cannot be proven (interrupted, failed, started without a message of
   yours, with a Codex subagent inside, two turns read at once) ends it for that
-  thread for good: the total goes on without the addition. A Claude Code
+  thread for good: the total goes on without the addition. So does a compaction
+  of the context, by hand, by auto-compact or by Claude Code in the middle of a
+  turn: bb does not report the request that writes the summary, so the total no
+  longer holds everything the thread spent. A Claude Code
   subagent's tokens are priced at the turn's model, in the total as well.
 
 ## Built-in provider usage

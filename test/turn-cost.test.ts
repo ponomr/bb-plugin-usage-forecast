@@ -294,6 +294,23 @@ describe("the last turn's cost (UF-52)", () => {
     }
   });
 
+  it("is not shown once the context was compacted, in a turn or between two: that request is in no reading", async () => {
+    const inside = setup();
+    await inside.turn(TURN);
+    await inside.turn(TURN, { inside: (turnId) => inside.threads.logRow("thr_a", "thread/compacted", turnId, {}) });
+    expect(await inside.last()).toBeUndefined();
+    const between = setup();
+    await between.turn(TURN);
+    await between.turn([0, 0, 0], { inside: (turnId) => between.threads.logRow("thr_a", "thread/compacted", turnId, {}) });
+    between.reset();
+    for (const x of [inside, between]) {
+      const usd = (await x.cost())!.usd;
+      await x.turn([1_000, 0, 1_000]);
+      expect(await x.last()).toBeUndefined();
+      expect((await x.cost())!.usd).toBeCloseTo(usd + 0.03);
+    }
+  });
+
   it("reads a turn log longer than a page to its end; an answer that is no list only takes the proof", async () => {
     const x = setup();
     for (let i = 0; i < 120; i++) x.threads.logRow("thr_a", "client/turn/requested", null, { requestId: `queued_${i}`, execution: { model: "a" } });
