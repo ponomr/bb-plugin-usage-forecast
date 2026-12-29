@@ -18,9 +18,10 @@
 // The same poll reads the pool's `status.get` (bb 0.52+): which accounts the
 // pool gives new chats (`picked`), and the pool's own last readings of each
 // account's windows (`observed`), shown only while the account has no
-// windows of its own, never forecast and never written to its history. Its
-// failure leaves `picked` unknown and keeps the previous readings; the
-// limits poll goes on.
+// windows of its own, never forecast and never written to its history. It also
+// tells where a new chat of each provider starts (`newChatRoutes`). Its
+// failure leaves `picked` and the routes unknown and keeps the previous
+// readings; the limits poll goes on.
 //
 // After a poll that listed the accounts, `afterPoll` gets each account's fresh
 // limits for the push notifications (`limit-notifier.ts`).
@@ -28,7 +29,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { AccountPool } from "../shared/setting-enums";
-import { PROVIDER_STATUSES, type LimitWindow, type PoolAccount, type PoolLimits } from "../shared/contract";
+import { POOL_PROVIDERS, PROVIDER_STATUSES, type LimitWindow, type NewChatRoute, type PoolAccount, type PoolLimits } from "../shared/contract";
 import { DAY_MS } from "../shared/windows";
 import { STALE_AFTER_MS } from "../shared/headroom";
 import type { NotifyAccount } from "./limit-notifier";
@@ -86,6 +87,8 @@ const usageInput = z.object({
 const quotaReading = z.object({
   utilization: z.number().finite().nullable(),
   resetAt: z.number().nullable(),
+  /** The provider's own word, `rejected` when it refuses. */
+  status: z.string().nullish().catch(null),
   observedAt: z.number(),
 });
 
@@ -103,12 +106,22 @@ const statusOutput = z.object({
       provider: z.string(),
       enabled: z.boolean(),
       active: z.boolean().optional(),
+      status: z.string().optional().catch(undefined),
       limitWindows: z.array(quotaReading.extend({ windowMinutes: z.number().nullable() })).catch([]),
       familyWeekly: z.record(z.string(), quotaReading.nullable()).catch({}),
     }),
   ),
+  /** The pool of the bb server this one was started from; null without one. */
+  parent: z
+    .object({ mode: z.string(), availability: z.record(z.string(), z.boolean()) })
+    .nullish()
+    .catch(undefined),
 });
-type PoolStatusAccount = z.infer<typeof statusOutput>["accounts"][number];
+type PoolStatus = z.infer<typeof statusOutput>;
+type PoolStatusAccount = PoolStatus["accounts"][number];
+
+/** The pool's default `switchThreshold`; `status.get` does not tell a changed one. */
+const SWITCH_THRESHOLD = 0.98;
 
 /** At most this many observed windows are kept per account. */
 const MAX_OBSERVED_WINDOWS = 8;
@@ -120,6 +133,8 @@ export interface PoolPollerDeps {
   rpc: PoolRpc;
   storage: Storage;
   setting: () => Promise<AccountPool>;
+  /** Whether bb's Account Pooler is disabled or not installed; asked only after its list failed. */
+  poolerOff: () => Promise<boolean>;
   intervalMinutes: () => Promise<number>;
   invalidate: () => void;
   /** Called after a poll that listed the accounts; its failure does not fail the poll. */
@@ -170,6 +185,46 @@ export function withObservedAt(usage: unknown, observedAt: number | null | undef
 export function poolPicked(status: { accepting: boolean; routing: Record<string, boolean> }, a: PoolStatusAccount): boolean | undefined {
   if (a.active === undefined) return undefined;
   return status.accepting && a.enabled && a.active && status.routing[a.provider] === true;
+}
+
+/**
+ * Where a new chat of each provider the pool can serve starts, by the pool's
+ * own rules (bb 0.52, `docs/host-facts.md`): in the pool as soon as its routing
+ * is on and one of its accounts is enabled, else on the machine's sign-in; the
+ * same on every machine. `listed` are the accounts whose limits are read here:
+ * API keys are not among them.
+ *
+ * The pool gives a new chat an active account while it is below the switch
+ * threshold, else another one below it, else any the provider does not refuse.
+ * The chat's model family counts there but is not known here: with a family of
+ * the active account past the threshold it is any of the usable ones.
+ */
+export function newChatRoutes(status: PoolStatus, listed: ReadonlySet<string>, now: number): Record<string, NewChatRoute> {
+  const past = (r: z.infer<typeof quotaReading> | null) =>
+    r !== null && (r.resetAt === null || r.resetAt > now) && (r.status?.toLowerCase() === "rejected" || (r.utilization ?? 0) >= SWITCH_THRESHOLD);
+  const familyPast = (a: PoolStatusAccount) => Object.values(a.familyWeekly).some(past);
+  const route = (kind: keyof typeof POOL_PROVIDERS): NewChatRoute => {
+    const { routing, parent } = status;
+    if (routing[kind] === false) return "host";
+    if (routing[kind] === undefined || parent === undefined) return "unknown";
+    // The parent's accounts serve the chats; the ones here are not used.
+    if (parent?.mode === "proxy") return parent.availability[kind] === false ? "host" : "unknown";
+    const enabled = status.accounts.filter((a) => a.provider === kind && a.enabled);
+    if (enabled.length === 0) return "host";
+    if (!status.accepting) return "unknown";
+    // The pool's word, not the percents: a restricted account can still show free windows.
+    if (enabled.every((a) => a.status === "exhausted")) return "none";
+    const usable = enabled.filter((a) => a.status !== "exhausted" && a.status !== "error");
+    const below = usable.filter((a) => !a.limitWindows.some(past));
+    const preferred = below.length > 0 ? below : usable;
+    // Before its first chat the pool has no active account.
+    const active = preferred.filter((a) => a.active === true);
+    const first = active.length > 0 ? active : preferred;
+    const starts = first.some(familyPast) ? usable : first;
+    const ids = starts.map((a) => poolAccountId(a.id));
+    return ids.length > 0 && ids.every((id) => listed.has(id)) && starts.every((a) => a.status === "ready") ? ids : "unknown";
+  };
+  return { [POOL_PROVIDERS.claude]: route("claude"), [POOL_PROVIDERS.codex]: route("codex") };
 }
 
 /**
@@ -290,7 +345,10 @@ export class PoolPoller {
         listed = (await withTimeout(rpc(LIST_METHOD, {}, resourcesOutput), ACCOUNT_TIMEOUT_MS)).resources;
       } catch (cause) {
         error = `Account Pooler: ${cleanMessage(cause)}`;
-        await storage.setPoolIndex({ polledAt: now, pollError: error, accounts: previous?.accounts ?? [] });
+        // Without the pooler every new chat starts on the machine's sign-in.
+        const off = await this.deps.poolerOff().catch(() => false);
+        const newChats = off ? { newChats: Object.fromEntries(Object.values(POOL_PROVIDERS).map((id) => [id, "host" as const])) } : {};
+        await storage.setPoolIndex({ polledAt: now, pollError: error, accounts: previous?.accounts ?? [], ...newChats });
         return;
       }
       const targets = new Map<string, { resourceId: string; providerId: string; accountId: string }>();
@@ -301,12 +359,12 @@ export class PoolPoller {
       const list = [...targets.values()];
       const [results, status] = await Promise.all([
         Promise.all(list.map((t) => this.fetch(t, fresh, now))),
-        list.length > 0 ? this.status() : null,
+        this.status(),
       ]);
       const before = new Map((previous?.accounts ?? []).map((a) => [a.accountId, a]));
       const accounts: PoolEntry[] = list.map(({ accountId, providerId }) => {
         const entry: PoolEntry = { accountId, providerId };
-        const known = status?.get(accountId);
+        const known = status?.accounts.get(accountId);
         if (known?.picked !== undefined) entry.picked = known.picked;
         // A failed status read keeps the readings it had: they carry their own time.
         const observed = status === null ? before.get(accountId)?.observed : known?.observed;
@@ -316,7 +374,8 @@ export class PoolPoller {
       // One account's failure stays on its own row; the poll fails only when every account failed.
       const failed = results.flatMap((r) => (r.error === null ? [] : [r.error]));
       error = list.length > 0 && failed.length === list.length ? failed[0]! : null;
-      await storage.setPoolIndex({ polledAt: now, pollError: error, accounts });
+      const newChats = status === null ? {} : { newChats: newChatRoutes(status.answer, new Set(targets.keys()), now) };
+      await storage.setPoolIndex({ polledAt: now, pollError: error, accounts, ...newChats });
       const kept = new Set(accounts.map((a) => a.accountId));
       for (const gone of previous?.accounts ?? []) {
         if (!kept.has(gone.accountId)) await storage.removeHost(poolScope(gone.accountId));
@@ -344,14 +403,14 @@ export class PoolPoller {
   }
 
   /**
-   * Per account id (hashed), the pool's choice and its last readings; null
-   * when `status.get` failed. Never throws.
+   * The pool's answer and, per account id (hashed), its choice and its last
+   * readings; null when `status.get` failed. Never throws.
    */
-  private async status(): Promise<Map<string, { picked: boolean | undefined; observed: ObservedWindows | null }> | null> {
+  private async status(): Promise<{ answer: PoolStatus; accounts: Map<string, { picked: boolean | undefined; observed: ObservedWindows | null }> } | null> {
     try {
-      const status = await withTimeout(this.deps.rpc(STATUS_METHOD, null, statusOutput), ACCOUNT_TIMEOUT_MS);
+      const answer = await withTimeout(this.deps.rpc(STATUS_METHOD, null, statusOutput), ACCOUNT_TIMEOUT_MS);
       this.statusWarned = null;
-      return new Map(status.accounts.map((a) => [poolAccountId(a.id), { picked: poolPicked(status, a), observed: observedWindows(a) }]));
+      return { answer, accounts: new Map(answer.accounts.map((a) => [poolAccountId(a.id), { picked: poolPicked(answer, a), observed: observedWindows(a) }])) };
     } catch (cause) {
       const text = cleanMessage(cause);
       if (text !== this.statusWarned) this.deps.log?.warn(`account pool status: ${text}`);
@@ -451,5 +510,5 @@ export async function readPool(storage: Storage, setting: AccountPool, now: numb
       ),
     });
   }
-  return { position: setting, polledAt: index.polledAt, pollError: index.pollError, accounts };
+  return { position: setting, polledAt: index.polledAt, pollError: index.pollError, accounts, ...(index.newChats === undefined ? {} : { newChats: index.newChats }) };
 }

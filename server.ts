@@ -243,6 +243,7 @@ export default async function plugin(bb: BbPluginApi) {
       bb.sdk.plugins.callRpc({ pluginId: ACCOUNT_POOL_PLUGIN_ID, method, input, outputSchema }),
     storage,
     setting: async () => (await settings()).accountPool,
+    poolerOff: async () => !(await bb.sdk.plugins.list()).plugins.some((p) => p.id === ACCOUNT_POOL_PLUGIN_ID && p.enabled),
     intervalMinutes,
     invalidate: invalidateLimits,
     afterPoll: (accounts, now) => notifier.checkPool(accounts, now),

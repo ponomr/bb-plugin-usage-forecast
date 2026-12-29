@@ -441,5 +441,33 @@ builtin, with `bb plugin rpc list|inspect|call account-pool`):
   «spread» selection), not a per-thread binding; the plugin marks an
   account picked when `accepting && enabled && active && routing[provider]`.
   Its readings feed an account that has no windows of its own.
+- Where a new chat starts (read in the bb 0.52.1 build and its `account-pool`
+  skill 2026-12-29, the same fields in 0.52.0; not called live, UF-56). The
+  plugin's own «First tab» / «After machines» has no part in it:
+  - in the pool when `routing[provider]` is on (the default) and at least one
+    of the provider's accounts is enabled, the same on every host; else on the
+    host's own sign-in. `bb pool bypass` takes a single thread out;
+  - with a `parent` (`{mode, availability: {claude, codex}}`, the pool of the bb
+    server this one was started from) in `proxy` mode, on the parent's accounts
+    where `availability[provider]` is true, else on the host's sign-in; in
+    `isolate` mode on this server's own accounts;
+  - `accepting: false` answers 503;
+  - `active` under «stay» (the default) is the current account, and none before
+    the pool's first request; under «first» and «expiring first» the next one;
+    under «spread» every account chats are spread over;
+  - an account's `status` is `disabled`, `ready`, `held`, `exhausted` or
+    `error`. API-key accounts are in `status.get` only, `listResources` has the
+    OAuth ones;
+  - a new chat goes to an account below `switchThreshold` (0.98 by default, not
+    in `status.get`) in every window, the active one first; with none below it,
+    to one the provider does not refuse; then to a refused one with extra usage,
+    which stays `ready`. The window of the chat's model family counts
+    (`familyWeekly`), while `active` and `status` leave families out;
+  - `exhausted` means the provider refuses the account: a window at `rejected`,
+    or at 100 % without a status, or a usage restriction, whose percents can
+    still look free. With every enabled account so, the pool answers 429;
+  - a disabled `account-pool` (its default) answers RPC with 503
+    `plugin_not_running`, and new chats use the host's sign-in. `plugins.list()`
+    has it with `enabled: false` (seen live 2026-12-29).
 - The widgets show per provider the picked account, else the one with the
   most headroom.

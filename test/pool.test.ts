@@ -60,15 +60,22 @@ class FakePool {
   };
 }
 
+/** One per poll. */
+const listCalls = (fake: FakePool) => fake.calls.filter((c) => c.method === "provider-usage.v1.listResources");
+
 function setup(setting: AccountPool = "first") {
   const fake = new FakePool();
   const storage = makeStorage();
   const clock = new Clock();
-  const state = { setting, invalidations: 0, warnings: [] as string[], polled: [] as NotifyAccount[][], pushFails: false };
+  const state = { setting, invalidations: 0, warnings: [] as string[], polled: [] as NotifyAccount[][], pushFails: false, poolerOff: false as boolean | null };
   const poller = new PoolPoller({
     rpc: fake.rpc,
     storage,
     setting: async () => state.setting,
+    poolerOff: async () => {
+      if (state.poolerOff === null) throw new Error("no plugin list");
+      return state.poolerOff;
+    },
     intervalMinutes: async () => 2,
     invalidate: () => {
       state.invalidations += 1;
@@ -207,21 +214,21 @@ describe("PoolPoller", () => {
     const { fake, poller, clock } = setup();
     fake.listFails = "Plugin account-pool is not installed";
     await poller.tick();
-    expect(fake.calls).toHaveLength(1);
+    expect(listCalls(fake)).toHaveLength(1);
     clock.advance(2 * MIN);
     await poller.tick();
     // After one failure the next try waits 5 minutes.
-    expect(fake.calls).toHaveLength(1);
+    expect(listCalls(fake)).toHaveLength(1);
     clock.advance(3 * MIN);
     fake.listFails = null;
     await poller.tick();
-    expect(fake.calls).toHaveLength(2);
+    expect(listCalls(fake)).toHaveLength(2);
     clock.advance(MIN);
     await poller.tick();
-    expect(fake.calls).toHaveLength(2);
+    expect(listCalls(fake)).toHaveLength(2);
     clock.advance(2 * MIN);
     await poller.tick();
-    expect(fake.calls).toHaveLength(3);
+    expect(listCalls(fake)).toHaveLength(3);
   });
 
   it("reports a pool that cannot be listed and keeps the accounts read before", async () => {
@@ -394,6 +401,123 @@ describe("PoolPoller and the pool's status", () => {
     await poller.poll();
     pool = (await readPool(storage, "first", NOW))!;
     expect(pool.accounts[0]!.picked).toBeUndefined();
+  });
+
+  describe("where a new chat starts (UF-56)", () => {
+    /** The routes after one poll of a pool with these `status.get` accounts; `listed` have limits to read. */
+    async function routes(accounts: unknown[], over: Record<string, unknown> = {}, listed = ["res_1", "res_2"]) {
+      const { fake, poller, storage } = setup("after");
+      fake.resources = listed.map((id) => ({ id, providerId: "codex", usage: usage(10, 20) }));
+      fake.status = { accepting: true, routing: { claude: true, codex: true }, accounts, parent: null, ...over };
+      await poller.poll();
+      const pool = (await readPool(storage, "after", NOW))!;
+      for (const secret of [EMAIL, "res_1", "res_2"]) expect(await dump(storage, [])).not.toContain(secret);
+      return pool.newChats;
+    }
+    const [one, two] = [poolAccountId("res_1"), poolAccountId("res_2")];
+    const codex = (id: string, over: Record<string, unknown> = {}) => statusAccount(id, "codex", over);
+    const parent = (mode: string, serves: boolean) => ({ baseUrl: "http://parent", mode, availability: { claude: false, codex: serves } });
+
+    it("on the machine's sign-in while the routing is off or no account is enabled", async () => {
+      expect(await routes([codex("res_1", { active: true })], { routing: { claude: true, codex: false } })).toEqual({ "claude-code": "host", codex: "host" });
+      expect(await routes([codex("res_1", { enabled: false, status: "disabled" })])).toMatchObject({ codex: "host" });
+    });
+
+    it("on the accounts the pool calls active", async () => {
+      expect(await routes([codex("res_1"), codex("res_2", { active: true })])).toMatchObject({ codex: [two] });
+      expect(await routes([codex("res_1", { active: true }), codex("res_2", { active: true })])).toMatchObject({ codex: [one, two] });
+      expect(await routes([codex("res_1", { active: true }), codex("res_2", { status: "held" })])).toMatchObject({ codex: [one] });
+    });
+
+    it("on any usable account before the pool's first chat, or once the active one is refused or used up", async () => {
+      expect(await routes([codex("res_1"), codex("res_2")])).toMatchObject({ codex: [one, two] });
+      expect(await routes([codex("res_1"), codex("res_2", { enabled: false })])).toMatchObject({ codex: [one] });
+      for (const status of ["error", "exhausted"]) {
+        expect(await routes([codex("res_1", { active: true, status }), codex("res_2")])).toMatchObject({ codex: [two] });
+      }
+    });
+
+    it("on any usable account while the active one has a used-up model family", async () => {
+      const family = (fable: unknown) => routes([codex("res_1", { active: true, familyWeekly: { fable, opus: null } }), codex("res_2")]);
+      for (const used of [reading(0.98, NOW + HOUR_MS), reading(1, null), { ...reading(null, NOW + HOUR_MS), status: "rejected" }]) {
+        expect(await family(used)).toMatchObject({ codex: [one, two] });
+      }
+      for (const free of [reading(0.97, NOW + HOUR_MS), reading(1, NOW), reading(null, null)]) expect(await family(free)).toMatchObject({ codex: [one] });
+    });
+
+    it("on another account once the active one is past the switch threshold, while one is below it", async () => {
+      // Extra usage keeps a used-up account `ready`.
+      const at = (utilization: number, resetAt = NOW + HOUR_MS) => ({ limitWindows: [{ slot: "primary", windowMinutes: 300, ...reading(utilization, resetAt) }] });
+      const both = (a: Record<string, unknown>, b: Record<string, unknown>) => routes([codex("res_1", { active: true, ...a }), codex("res_2", b)]);
+      expect(await both(at(1), at(0.2))).toMatchObject({ codex: [two] });
+      expect(await both(at(0.98), at(0.2))).toMatchObject({ codex: [two] });
+      expect(await both(at(0.97), at(0.2))).toMatchObject({ codex: [one] });
+      expect(await both(at(1, NOW), at(0.2))).toMatchObject({ codex: [one] });
+      expect(await both(at(0.99), at(0.98))).toMatchObject({ codex: [one] });
+      // The chat's family may be used up on the one below: then it can be either.
+      expect(await both(at(1), { ...at(0.2), familyWeekly: { fable: reading(1, null) } })).toMatchObject({ codex: [one, two] });
+    });
+
+    it("on none with quota when every enabled account is used up", async () => {
+      const used = { status: "exhausted" };
+      expect(await routes([codex("res_1", { ...used, active: true })])).toMatchObject({ codex: "none" });
+      expect(await routes([codex("res_1", used), codex("res_2", used)])).toMatchObject({ codex: "none" });
+      expect(await routes([codex("res_1", used), codex("res_2", { enabled: false })])).toMatchObject({ codex: "none" });
+      expect(await routes([codex("res_1", used), codex("res_2", { status: "error" })])).toMatchObject({ codex: "unknown" });
+    });
+
+    it("unknown when the account is held or in no known state, or the pool stops accepting", async () => {
+      for (const status of ["held", undefined, "odd"]) {
+        expect(await routes([codex("res_1", { active: true, status }), codex("res_2")])).toMatchObject({ codex: "unknown" });
+      }
+      for (const status of ["held", "error"]) expect(await routes([codex("res_1", { status })])).toMatchObject({ codex: "unknown" });
+      expect(await routes([codex("res_1", { active: true })], { accepting: false })).toMatchObject({ codex: "unknown" });
+      expect(await routes([codex("res_1", { active: true })], { routing: { claude: true } })).toMatchObject({ codex: "unknown" });
+    });
+
+    it("unknown on an API key, whose limits nobody reads", async () => {
+      const key = (over = {}) => codex("res_key", { kind: "api-key", ...over });
+      expect(await routes([key({ active: true }), codex("res_1")])).toMatchObject({ codex: "unknown" });
+      expect(await routes([key(), codex("res_1")])).toMatchObject({ codex: "unknown" });
+      expect(await routes([key()], {}, [])).toMatchObject({ codex: "unknown" });
+      expect(await routes([key(), codex("res_1", { active: true })])).toMatchObject({ codex: [one] });
+    });
+
+    it("on the machine's sign-in when the list fails because bb's pooler is off, and only then", async () => {
+      const { fake, poller, storage, state } = setup("after");
+      fake.listFails = "not running";
+      for (const [off, said] of [[true, { "claude-code": "host", codex: "host" }], [false, undefined], [null, undefined]] as const) {
+        state.poolerOff = off;
+        await poller.poll();
+        expect(await readPool(storage, "after", NOW)).toMatchObject({ pollError: "Account Pooler: not running" });
+        expect((await readPool(storage, "after", NOW))!.newChats).toEqual(said);
+      }
+    });
+
+    it("a parent server's pool serves in place of this one's accounts", async () => {
+      const own = [codex("res_1", { active: true })];
+      expect(await routes(own, { parent: parent("proxy", true) })).toEqual({ "claude-code": "host", codex: "unknown" });
+      expect(await routes(own, { parent: parent("proxy", false) })).toMatchObject({ codex: "host" });
+      expect(await routes(own, { parent: parent("isolate", true) })).toMatchObject({ codex: [one] });
+      for (const odd of [undefined, "odd"]) expect(await routes(own, { parent: odd })).toMatchObject({ codex: "unknown" });
+    });
+
+    it("is not said after a failed status read or list, and a stored one in another shape is dropped", async () => {
+      const { fake, poller, storage } = setup("after");
+      const said = async () => (await readPool(storage, "after", NOW))!.newChats;
+      fake.resources = [{ id: "res_1", providerId: "codex", usage: usage(10, 20) }];
+      const answer = { accepting: true, routing: { claude: true, codex: true }, accounts: [codex("res_1", { active: true })], parent: null };
+      for (const fail of [() => (fake.status = null), () => (fake.listFails = "down")]) {
+        fake.status = answer;
+        await poller.poll();
+        expect(await said()).toMatchObject({ codex: [one] });
+        fail();
+        await poller.poll();
+        expect(await said()).toBeUndefined();
+      }
+      await storage.setPoolIndex({ polledAt: NOW, pollError: null, accounts: [], newChats: { codex: "elsewhere" } as never });
+      expect(await said()).toBeUndefined();
+    });
   });
 
   it("shows the pool's last readings while an account has no windows of its own", async () => {
