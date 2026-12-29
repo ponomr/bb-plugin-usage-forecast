@@ -4,6 +4,14 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.99 — 2026-12-29
+
+### Changed
+
+- The weekly ring, in the sidebar footer and in the floating widget's folded
+  badge, is drawn in seven parts, one per day of the week, so the two rings
+  are told apart at a glance. The 5-hour ring stays a solid arc.
+
 ## 0.4.98 — 2026-12-29
 
 ### Changed
