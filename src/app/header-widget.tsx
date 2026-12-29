@@ -15,7 +15,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { experimental_ProviderIcon as ProviderIcon, experimental_usePluginId, experimental_useProviders, useBbContext } from "@get-bb/plugin-sdk/app";
 import type { LimitWindow, ProviderLimits, ThreadCost } from "../shared/contract";
-import { formatUsd } from "../shared/costs";
 import type { HeaderShow } from "../shared/setting-enums";
 import { formatPercent } from "../shared/thresholds";
 import { threadCostTitle, formatResetIn, formatSpan, limitPercent, limitPercentText, phoneWindowLabel, shortWindowLabel, windowLabel, type NameOf } from "./format";
@@ -26,12 +25,15 @@ import type { Strings } from "./i18n";
 import { loopTab } from "./keys";
 import { windowView, type WindowView } from "./model";
 import { LimitsCard } from "./sidebar-card";
+import { hasLastTurn, LastTurnButton, LastTurnNote, ThreadCostFigure } from "./thread-cost";
 import { clampPercent, Bar, CompactReset, Ink, PHONE_EDGE_32, SURFACE, SURFACE_HOVER } from "./ui";
 
 const HEADER_ROW = "[data-testid=app-page-header-content-row]";
 const DOCK = "data-bb-header-addons";
 /** The card's width, 22rem. */
 const CARD_WIDTH = 352;
+/** The last turn's note: 18rem. */
+const NOTE_WIDTH = 288;
 
 /** The desktop pill's layouts: a plain row, `bars`' grid (both windows share its columns) and `line`'s equal columns, so the two bars compare. */
 const DESKTOP_ROW = "hidden items-center gap-3 sm:inline-flex";
@@ -261,29 +263,31 @@ function ThreadCostText({ cost }: { cost: ThreadCost }) {
   const s = useStrings();
   return (
     <span className="mr-2 hidden whitespace-nowrap text-[13px] text-muted-foreground tabular-nums leading-none lg:inline" title={threadCostTitle(s, cost)} data-testid="header-thread-cost">
-      ≈ {formatUsd(cost.usd)}
+      {hasLastTurn(cost) ? <LastTurnPopup cost={cost} /> : <ThreadCostFigure cost={cost} />}
     </span>
   );
 }
 
-export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
+function LastTurnPopup({ cost }: { cost: ThreadCost & { lastTurnUsd: number } }) {
   const s = useStrings();
-  const { threadId } = useBbContext();
-  const now = useNow();
-  const hidden = useHiddenProviders();
-  const snapshot = useSnapshot().data;
-  const thread = useThreadState(threadId).data;
-  const artOf = useProviderArt();
-  const nameOf = useProviderName();
+  const popup = usePopup();
+  return (
+    <>
+      <LastTurnButton cost={cost} open={popup.open} onClick={() => popup.setOpen(!popup.open)} buttonRef={popup.button} />
+      {popup.open ? (
+        <Popover anchor={popup.button.current} cardRef={popup.card} label={s.lastTurnLabel} width={NOTE_WIDTH} testId="last-turn-card" className="w-[min(18rem,calc(100vw-16px))] p-3">
+          <LastTurnNote cost={cost} />
+        </Popover>
+      ) : null}
+    </>
+  );
+}
+
+/** A button's popup: a press outside both, or Escape, closes it. */
+function usePopup() {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
-
-  // The thread's own state only once it is the open thread's.
-  const own = thread?.threadId === threadId ? thread : undefined;
-  const view = headerView(s, snapshot, own, now, hidden);
-
-  useEffect(() => setOpen(false), [threadId]);
   useEffect(() => {
     if (!open) return;
     const close = (e: PointerEvent) => {
@@ -302,6 +306,25 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
       document.removeEventListener("keydown", escape);
     };
   }, [open]);
+  return { open, setOpen, button, card };
+}
+
+export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
+  const s = useStrings();
+  const { threadId } = useBbContext();
+  const now = useNow();
+  const hidden = useHiddenProviders();
+  const snapshot = useSnapshot().data;
+  const thread = useThreadState(threadId).data;
+  const artOf = useProviderArt();
+  const nameOf = useProviderName();
+  const { open, setOpen, button, card } = usePopup();
+
+  // The thread's own state only once it is the open thread's.
+  const own = thread?.threadId === threadId ? thread : undefined;
+  const view = headerView(s, snapshot, own, now, hidden);
+
+  useEffect(() => setOpen(false), [threadId, setOpen]);
 
   const windows = view === null ? [] : [view.session, view.weekly].filter((w): w is LimitWindow => w !== null);
   const gauges = windows.map((w) => gauge(s, w, now));
@@ -362,14 +385,28 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
               : gauges.map((g) => (style === "bars" ? <HeaderBarRow key={g.key} g={g} /> : <HeaderLineGauge key={g.key} g={g} />))}
         </span>
       </button>
-      {open ? <Popover anchor={button.current} cardRef={card} onClose={() => setOpen(false)} /> : null}
+      {open ? (
+        <Popover anchor={button.current} cardRef={card} label={s.indicatorLabel} width={CARD_WIDTH} testId="header-limits-card" className="w-[min(22rem,calc(100vw-16px))]">
+          <LimitsCard onNavigate={() => setOpen(false)} className="max-h-[min(24rem,70dvh)] overflow-y-auto overscroll-contain" />
+        </Popover>
+      ) : null}
     </>
   );
 }
 
-/** The limits card, fixed below the pill and kept inside the viewport. It takes the focus when it opens: on the chosen host tab, else on itself. */
-function Popover({ anchor, cardRef, onClose }: { anchor: HTMLElement | null; cardRef: React.RefObject<HTMLDivElement | null>; onClose: () => void }) {
-  const s = useStrings();
+interface PopoverProps {
+  anchor: HTMLElement | null;
+  cardRef: React.RefObject<HTMLDivElement | null>;
+  label: string;
+  /** Its width in px, the same as in `className`. */
+  width: number;
+  testId: string;
+  className: string;
+  children: React.ReactNode;
+}
+
+/** A card fixed below its button and kept inside the viewport. It takes the focus when it opens: on the chosen host tab, else on itself. */
+function Popover({ anchor, cardRef, label, width: wanted, testId, className, children }: PopoverProps) {
   const pluginId = experimental_usePluginId();
   const [place, setPlace] = useState<{ top: number; right: number } | null>(null);
   useLayoutEffect(() => {
@@ -377,14 +414,14 @@ function Popover({ anchor, cardRef, onClose }: { anchor: HTMLElement | null; car
       if (anchor === null) return;
       const r = anchor.getBoundingClientRect();
       const vw = window.innerWidth;
-      // Under the pill's right edge, moved left of it only as far as the card fits: 22rem, at most the viewport less 8px a side.
-      const width = Math.min(CARD_WIDTH, vw - 16);
+      // Under the button's right edge, moved left of it only as far as the card fits: its width, at most the viewport less 8px a side.
+      const width = Math.min(wanted, vw - 16);
       setPlace({ top: Math.round(r.bottom + 6), right: Math.max(8, Math.min(Math.round(vw - r.right), vw - width - 8)) });
     };
     update();
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
-  }, [anchor]);
+  }, [anchor, wanted]);
   const placed = place !== null;
   useEffect(() => {
     if (!placed) return;
@@ -400,12 +437,12 @@ function Popover({ anchor, cardRef, onClose }: { anchor: HTMLElement | null; car
       role="dialog"
       tabIndex={-1}
       onKeyDown={loopTab}
-      aria-label={s.indicatorLabel}
-      data-testid="header-limits-card"
-      className={`fixed z-[100] w-[min(22rem,calc(100vw-16px))] overflow-hidden rounded-lg shadow-lg outline-none ${SURFACE}`}
+      aria-label={label}
+      data-testid={testId}
+      className={`fixed z-[100] overflow-hidden rounded-lg shadow-lg outline-none ${SURFACE} ${className}`}
       style={{ top: place.top, right: place.right }}
     >
-      <LimitsCard onNavigate={onClose} className="max-h-[min(24rem,70dvh)] overflow-y-auto overscroll-contain" />
+      {children}
     </div>,
     document.body,
   );

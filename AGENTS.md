@@ -28,7 +28,7 @@ auto-compact without open clients.
 
 Tests are in `test/`, one file per module: `src/shared/<x>.ts` → `<x>.test.ts`
 (forecast, pace, headroom, tokens…), `src/server/` → `auto-compact`, `limit-notifier`,
-`codex-resets`, `cli*`, `hosts-cli-push`; app → `banner*`, `header`, `float-widget`,
+`codex-resets`, `cli*`, `hosts-cli-push`, `cost-coverage`, `turn-cost`; app → `banner*`, `header`, `float-widget`,
 `context-row`, `*-style`. Terms: window (a limit period), pace (usage vs time to
 reset), headroom (CLI verdict), compact / auto-compact, account group (hosts sharing
 an account). Detail: `ARCHITECTURE.md` and `docs/`.
