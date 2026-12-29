@@ -488,16 +488,16 @@ describe("thread days and top threads", () => {
     const projectOf = (id: string) => ({ a: "p1", b: "p1", c: "p2", d: "p1" })[id] ?? null;
     const rows = [row("a", "claude-code", 100), row("b", "codex", 30, true), row("c", "claude-code", 200), row("d", "claude-code", 50), row("x", "codex", 5)];
     expect(projectSums(rows, projectOf)).toEqual([
-      { projectId: "p2", providers: [{ providerId: "claude-code", all: 200, estimated: false }], threads: 1 },
+      { projectId: "p2", providers: [{ providerId: "claude-code", all: 200, estimated: false, threads: 1 }], threads: 1 },
       {
         projectId: "p1",
         providers: [
-          { providerId: "claude-code", all: 150, estimated: false },
-          { providerId: "codex", all: 30, estimated: true },
+          { providerId: "claude-code", all: 150, estimated: false, threads: 2 },
+          { providerId: "codex", all: 30, estimated: true, threads: 1 },
         ],
         threads: 3,
       },
-      { projectId: null, providers: [{ providerId: "codex", all: 5, estimated: false }], threads: 1 },
+      { projectId: null, providers: [{ providerId: "codex", all: 5, estimated: false, threads: 1 }], threads: 1 },
     ]);
     expect(projectSums([], projectOf)).toEqual([]);
   });

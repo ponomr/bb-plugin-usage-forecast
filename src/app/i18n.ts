@@ -297,12 +297,23 @@ export const en = {
   /** bb's personal project: the threads outside any project. */
   tokensNoProject: "No project",
   /** Threads bb no longer lists. */
-  tokensUnlistedThreads: "Deleted threads",
+  tokensUnlistedThreads: "Threads not in BB's list",
   /** A project bb no longer lists. */
-  tokensUnlistedProject: "Deleted project",
+  tokensUnlistedProject: "Unavailable project",
   /** A project's thread count, short ("22 thr.") and in full for its tooltip. */
   tokensProjectThreads: (n: number) => `${n} thr.`,
   tokensProjectThreadsTitle: (n: number) => `${n} ${n === 1 ? "thread" : "threads"}`,
+  /** The button after it that opens the project's threads under the row. */
+  tokensProjectOpen: (open: boolean, project: string) => `${open ? "Hide" : "Show"} threads: ${project}`,
+  tokensProjectLoading: "Loading the threads…",
+  tokensProjectThreadsError: "Could not read the project's threads.",
+  /** Under the first five: how many more and their tokens. */
+  tokensProjectMore: (open: boolean, more: number, tokens: string) => (open ? "Show five" : `${more} more · ${tokens}`),
+  /** When even the open list is cut. */
+  tokensProjectCut: (shown: number, count: number) => `The first ${shown} of ${count}.`,
+  /** A thread bb no longer lists, and one that an automation started. */
+  tokensUnlistedThread: "Unavailable thread",
+  tokensAutomated: "Automation",
   /** The projects view when bb's thread or project list could not be read. */
   tokensProjectsError: "Could not read the projects.",
   /** The top-threads list's button: open shows all ten, `more` is how many it adds. */
@@ -605,10 +616,17 @@ export const ru: Strings = {
   tokensWindowFrom: (date) => `В окнах лимитов треды считаются по часам с ${date}; более ранних токенов окна нет (≈).`,
   tokensRunsTitle: (runs) => `${runs} ${ruPlural(runs, "запуск", "запуска", "запусков")} одной автоматизации`,
   tokensNoProject: "Без проекта",
-  tokensUnlistedThreads: "Удалённые треды",
-  tokensUnlistedProject: "Удалённый проект",
+  tokensUnlistedThreads: "Треды вне списка BB",
+  tokensUnlistedProject: "Проект недоступен",
   tokensProjectThreads: (n) => `${n} тр.`,
   tokensProjectThreadsTitle: (n) => `${n} ${ruPlural(n, "тред", "треда", "тредов")}`,
+  tokensProjectOpen: (open, project) => `${open ? "Скрыть" : "Показать"} треды: ${project}`,
+  tokensProjectLoading: "Загружаю треды…",
+  tokensProjectThreadsError: "Не удалось прочитать треды проекта.",
+  tokensProjectMore: (open, more, tokens) => (open ? "Показать пять" : `Ещё ${more} · ${tokens}`),
+  tokensProjectCut: (shown, count) => `Первые ${shown} из ${count}.`,
+  tokensUnlistedThread: "Тред недоступен",
+  tokensAutomated: "Автозапуск",
   tokensProjectsError: "Не удалось прочитать проекты.",
   tokensThreadsToggle: (open, more) => (open ? "Скрыть" : `Ещё ${more}`),
   tokensViewLabel: "Вид",

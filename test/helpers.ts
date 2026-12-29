@@ -238,6 +238,9 @@ export class FakeThreads implements ThreadsSdk {
       providerId: this.providers.get(id) ?? null,
       createdAt: NOW - 24 * HOUR_MS,
       projectId: this.projectOf.get(id),
+      originKind: null,
+      sourceThreadId: null,
+      ...this.extras.get(id),
     }));
   }
 

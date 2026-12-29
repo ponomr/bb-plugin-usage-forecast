@@ -292,7 +292,7 @@ describe("home Tokens widget, weekly limit and top threads", () => {
     // 4M is the total for all time.
     expect(rows[0]!.textContent).toBe("Fix the band2M50%");
     expect(rows[1]!.textContent).toBe("Untitled thread≈1M25%");
-    expect(callsTo(b, "tokenThreads").at(-1)!.input).toEqual({ from: null, limit: 20 });
+    expect(callsTo(b, "tokenThreads").at(-1)!.input).toEqual({ from: null, limit: 20, hidden: ["omp"] });
     const link = within(list).getByRole("link", { name: "Fix the band" });
     expect(link.getAttribute("href")).toBe("/threads/thr_big");
     fireEvent.click(link);
@@ -375,20 +375,20 @@ describe("home Tokens widget, weekly limit and top threads", () => {
   it("switches to projects: summed tokens less hidden providers, share, thread count, labels for no project and deleted ones", async () => {
     const projects: TokenProjects = {
       projects: [
-        { projectId: "proj_personal", name: "Personal", personal: true, providers: [{ providerId: "claude-code", all: 2_000_000, estimated: false }], threads: 105 },
+        { projectId: "proj_personal", name: "Personal", personal: true, providers: [{ providerId: "claude-code", all: 2_000_000, estimated: false, threads: 105 }], threads: 105 },
         {
           projectId: "proj_hub",
           name: "ai-hub",
           personal: false,
           providers: [
-            { providerId: "omp", all: 5_000_000, estimated: false },
-            { providerId: "claude-code", all: 1_000_000, estimated: true },
+            { providerId: "omp", all: 5_000_000, estimated: false, threads: 6 },
+            { providerId: "claude-code", all: 1_000_000, estimated: true, threads: 1 },
           ],
-          threads: 1,
+          threads: 7,
         },
-        { projectId: null, name: null, personal: false, providers: [{ providerId: "codex", all: 400_000, estimated: false }], threads: 3 },
-        { projectId: "proj_gone", name: null, personal: false, providers: [{ providerId: "codex", all: 300_000, estimated: false }], threads: 2 },
-        { projectId: "proj_omp", name: "omp only", personal: false, providers: [{ providerId: "omp", all: 9_000_000, estimated: false }], threads: 4 },
+        { projectId: null, name: null, personal: false, providers: [{ providerId: "codex", all: 400_000, estimated: false, threads: 3 }], threads: 3 },
+        { projectId: "proj_gone", name: null, personal: false, providers: [{ providerId: "codex", all: 300_000, estimated: false, threads: 2 }], threads: 2 },
+        { projectId: "proj_omp", name: "omp only", personal: false, providers: [{ providerId: "omp", all: 9_000_000, estimated: false, threads: 4 }], threads: 4 },
       ],
       daysSince: 0,
     };
@@ -402,10 +402,10 @@ describe("home Tokens widget, weekly limit and top threads", () => {
     fireEvent.click(within(list).getByRole("radio", { name: "Projects" }));
     await waitFor(() => expect(list.querySelectorAll("[data-project]")).toHaveLength(4));
     expect(window.localStorage.getItem(TOP_VIEW_KEY)).toBe("projects");
-    expect(callsTo(b, "tokenProjects").at(-1)!.input).toEqual({ from: null });
+    expect(callsTo(b, "tokenProjects").at(-1)!.input).toEqual({ from: null, hidden: ["omp"] });
     const rows = Array.from(list.querySelectorAll("[data-project]"));
     // 4M is the total for all time; the hidden provider's tokens drop out, so «omp only» goes.
-    expect(rows.map((r) => r.textContent)).toEqual(["No project2M50%105 thr.", "ai-hub≈1M25%1 thr.", "Deleted threads400k10%3 thr.", "Deleted project300k8%2 thr."]);
+    expect(rows.map((r) => r.textContent)).toEqual(["No project2M50%105 thr.▸", "ai-hub≈1M25%1 thr.▸", "Threads not in BB's list400k10%3 thr.▸", "Unavailable project300k8%2 thr.▸"]);
     const link = within(list).getByRole("link", { name: "ai-hub" });
     expect(link.getAttribute("href")).toBe("/projects/proj_hub");
     expect(within(list).queryByRole("link", { name: "No project" })).toBeNull();
@@ -414,6 +414,73 @@ describe("home Tokens widget, weekly limit and top threads", () => {
     fireEvent.click(within(list).getByRole("radio", { name: "Threads" }));
     expect(list.querySelectorAll("[data-thread]")).toHaveLength(2);
     expect(window.localStorage.getItem(TOP_VIEW_KEY)).toBe("threads");
+  });
+
+  it("opens one project's threads under its row, five at first, for the same period and providers (UF-46)", async () => {
+    const own = Array.from({ length: 8 }, (_, i) => ({ threadId: `thr_${i}`, providerId: "codex", title: i === 1 ? null : `T${i}`, all: 100_000 - i * 10_000, estimated: false, automated: i === 0, listed: i !== 1 }));
+    const b = backend({
+      snapshot: limits,
+      tokenDays: async (input) => answer(input),
+      // Nothing among the top threads of the week: the projects stand on their own answer.
+      tokenThreads: async ({ from }) => (from === null ? threads : { threads: [], daysSince: 0 }),
+      tokenProjects: async () => ({
+        projects: [
+          { projectId: "proj_hub", name: "ai-hub", personal: false, providers: [{ providerId: "codex", all: 520_000, estimated: false, threads: 8 }], threads: 8 },
+          { projectId: null, name: null, personal: false, providers: [{ providerId: "codex", all: 100_000, estimated: false, threads: 1 }], threads: 1 },
+        ],
+        daysSince: 0,
+      }),
+      tokenProjectThreads: async ({ projectId, limit }) => (projectId === null ? { threads: [], count: 0, all: 0 } : { threads: own.slice(0, limit), count: 8, all: 520_000 }),
+    });
+    const view = render(HostSection, {}, b, { settings: { language: "ru", hiddenProviders: "omp" } });
+    fireEvent.click(await screen.findByRole("radio", { name: "Всё время" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Проекты" }));
+    const toggle = await screen.findByRole("button", { name: "Показать треды: ai-hub" });
+    expect(callsTo(b, "tokenProjectThreads")).toHaveLength(0);
+    fireEvent.click(toggle);
+    const list = await screen.findByTestId("project-threads");
+    await waitFor(() => expect(list.querySelectorAll("[data-thread]")).toHaveLength(5));
+    expect(callsTo(b, "tokenProjectThreads").at(-1)!.input).toEqual({ from: null, hidden: ["omp"], projectId: "proj_hub", limit: 5 });
+    expect(Array.from(list.querySelectorAll("[data-thread]")).slice(0, 2).map((r) => r.textContent)).toEqual(["T0Автозапуск100 тыс.3%", "Тред недоступен90 тыс.2%"]);
+    // A thread outside bb's list has no page to lead to.
+    expect(within(list).queryByRole("link", { name: "Тред недоступен" })).toBeNull();
+    fireEvent.click(within(list).getByRole("link", { name: "T2" }));
+    expect(view.inspection.navigateCalls).toEqual([{ method: "toThread", threadId: "thr_2" }]);
+
+    const more = within(list).getByTestId("project-threads-toggle");
+    expect(more.textContent).toContain("Ещё 3 · 120 тыс.");
+    fireEvent.click(more);
+    await waitFor(() => expect(list.querySelectorAll("[data-thread]")).toHaveLength(8));
+    expect(callsTo(b, "tokenProjectThreads").at(-1)!.input).toMatchObject({ limit: 200 });
+
+    // Another period keeps the project open and starts from five again.
+    fireEvent.click(screen.getByRole("radio", { name: "7 дн" }));
+    await waitFor(() => expect(screen.getByTestId("project-threads").querySelectorAll("[data-thread]")).toHaveLength(5));
+    expect(typeof (callsTo(b, "tokenProjectThreads").at(-1)!.input as { from: unknown }).from).toBe("number");
+
+    // One project at a time.
+    fireEvent.click(screen.getByRole("button", { name: "Показать треды: Треды вне списка BB" }));
+    await waitFor(() => expect(callsTo(b, "tokenProjectThreads").at(-1)!.input).toMatchObject({ projectId: null }));
+    expect(screen.getAllByTestId("project-threads")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Показать треды: ai-hub" }).getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(screen.getByRole("radio", { name: "Треды" }));
+  });
+
+  it("an open project says so when its threads could not be read", async () => {
+    const b = backend({
+      snapshot: limits,
+      tokenDays: async (input) => answer(input),
+      tokenThreads: async () => threads,
+      tokenProjects: async () => ({ projects: [{ projectId: "p", name: "P", personal: false, providers: [{ providerId: "codex", all: 5, estimated: false, threads: 1 }], threads: 1 }], daysSince: 0 }),
+      tokenProjectThreads: async () => {
+        throw new Error("secret");
+      },
+    });
+    render(HostSection, {}, b);
+    fireEvent.click(await screen.findByRole("radio", { name: "Projects" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show threads: P" }));
+    await waitFor(() => expect(screen.getByTestId("project-threads").textContent).toBe("Could not read the project's threads."));
+    fireEvent.click(screen.getByRole("radio", { name: "Threads" }));
   });
 
   it("the projects view says so when bb's lists could not be read", async () => {

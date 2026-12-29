@@ -3,11 +3,11 @@
 // and a table per agent, for the home page widget. Data: RPC
 // `tokenDays` (src/server/token-counter.ts); model: tokens-model.ts.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { cn } from "../../lib/utils";
 import { providerColors, type ProviderColor } from "../shared/provider-colors";
-import type { TokenProjects, TokenThreads } from "../shared/contract";
+import { PROJECT_THREADS_MAX, type TokenProjects, type TokenProjectThreads, type TokenThreads } from "../shared/contract";
 import { formatTokenCount } from "../shared/tokens";
 import { providerName } from "./format";
 import {
@@ -25,6 +25,8 @@ import {
   useSubscriptionPrices,
   useTokenDays,
   useTokenMarks,
+  type TokensAsked,
+  useProjectThreads,
   useTokenProjects,
   useTokenThreads,
   writeStored,
@@ -61,7 +63,7 @@ import type { LimitsSnapshot } from "../shared/contract";
 import { DAY_MS, HOUR_MS } from "../shared/windows";
 import { formatUsd } from "../shared/costs";
 import { MONTH_MS } from "../shared/subscription-prices";
-import { CONTROL_HEIGHT, CONTROL_HOVER, tabClass, Toned } from "./ui";
+import { CONTROL_HEIGHT, CONTROL_HOVER, ICON_BUTTON, tabClass, Toned } from "./ui";
 
 /** The period the user picked last, for every token view on the page. */
 const periodStore = createStore<TokenPeriod>(DEFAULT_TOKEN_PERIOD);
@@ -538,38 +540,53 @@ function TopList({
   const starts = scope === "period" ? [] : currentWindows(snapshot, hidden, now, SCOPE_MS[scope]);
   const windows = scope === "period" ? undefined : Object.fromEntries(starts.map((w) => [w.providerId, w.start]));
   // A new period or scope asks again; the last answer stays shown meanwhile, so the switch does not vanish.
-  const asked = useTokenThreads(from, TOP_THREADS_ASKED, windows).data;
-  const lastThreads = useRef(asked);
-  if (asked !== undefined) lastThreads.current = asked;
-  const threads = asked ?? lastThreads.current;
-  const projects = useTokenProjects(from, view === "projects", windows);
+  const asked: TokensAsked = { from, ...(windows === undefined ? {} : { windows }), ...(hidden.length === 0 ? {} : { hidden: [...hidden] }) };
+  const threads = useLast(useTokenThreads(asked, TOP_THREADS_ASKED).data);
+  const projects = useTokenProjects(asked, view === "projects");
+  const lastProjects = useLast(projects.data);
   const [open, setOpen] = useState(false);
-  if (threads === undefined) return null;
+  const [openedProject, setOpenedProject] = useState<string | null | undefined>(undefined);
+  // Each view stands on its own answer: a project may hold only threads below the top ones.
+  const answer = view === "threads" ? threads : (projects.data ?? lastProjects ?? threads);
+  if (answer === undefined) return null;
   // A window scope with no provider reporting that window lists nothing.
   const noWindow = scope !== "period" && starts.length === 0;
-  const threadRows = noWindow ? [] : threads.threads.filter((t) => !hidden.includes(t.providerId)).slice(0, TOP_THREADS_OPEN);
+  const threadRows = noWindow ? [] : (threads?.threads ?? []).filter((t) => !hidden.includes(t.providerId)).slice(0, TOP_THREADS_OPEN);
+  const projectRows = noWindow ? [] : visibleProjects(projects.data, hidden);
+  const rowCount = view === "threads" ? threadRows.length : projectRows.length;
+  // Until the projects are read, or when they could not be, their view is not known to be empty.
+  const empty = rowCount === 0 && (view === "threads" || projects.data !== undefined || noWindow);
   // No counted thread in the period: nothing to list in either view. A window
   // scope keeps its switch, so the user can go back.
-  if (threadRows.length === 0 && scope === "period") return null;
+  if (empty && scope === "period") return null;
   // Shares are of the period's total; a window has no such total here.
   const total = scope === "period" ? periodTotal : 0;
   const earliest = starts.length === 0 ? null : Math.min(...starts.map((w) => w.start));
   const partial =
     scope === "period"
-      ? from !== null && threads.daysSince !== null && threads.daysSince > from
-      : earliest !== null && threads.hoursSince != null && threads.hoursSince > earliest;
+      ? from !== null && answer.daysSince !== null && answer.daysSince > from
+      : earliest !== null && answer.hoursSince != null && answer.hoursSince > earliest;
   const body =
-    threadRows.length === 0 ? (
+    empty ? (
       <span className="text-muted-foreground">{noWindow ? s.tokensNoWindow : s.tokensWindowEmpty}</span>
     ) : view === "threads" ? (
-      <ThreadRows s={s} rows={threadRows} open={open} total={total} colors={colors} dark={dark} />
+      <ThreadRows s={s} rows={open ? threadRows : threadRows.slice(0, TOP_THREADS)} total={total} colors={colors} dark={dark} />
     ) : projects.error !== null ? (
       <Toned tone="red">{s.tokensProjectsError}</Toned>
     ) : projects.data === undefined ? null : (
-      <ProjectRows s={s} data={projects.data} hidden={hidden} open={open} total={total} />
+      <ProjectRows
+        s={s}
+        rows={open ? projectRows : projectRows.slice(0, TOP_THREADS)}
+        total={total}
+        asked={asked}
+        askedKey={`${scope}:${period}`}
+        opened={openedProject}
+        setOpened={setOpenedProject}
+        colors={colors}
+        dark={dark}
+      />
     );
-  const count = view === "threads" ? threadRows.length : visibleProjects(projects.data, hidden).length;
-  const more = Math.min(count, TOP_THREADS_OPEN) - TOP_THREADS;
+  const more = rowCount - TOP_THREADS;
   return (
     <div className="flex flex-col gap-1 border-border border-t pt-2" data-testid="top-threads" data-view={view}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -593,38 +610,48 @@ function TopList({
       ) : null}
       {partial ? (
         <span className="text-muted-foreground text-xs">
-          {scope === "period" ? s.tokensThreadsFrom(dayText(s, threads.daysSince!, true)) : s.tokensWindowFrom(dayText(s, threads.hoursSince!, true))}
+          {scope === "period" ? s.tokensThreadsFrom(dayText(s, answer.daysSince!, true)) : s.tokensWindowFrom(dayText(s, answer.hoursSince!, true))}
         </span>
       ) : null}
     </div>
   );
 }
 
-type ThreadRow = TokenThreads["threads"][number];
+/** The last value that was there: a new period or scope asks again, and the switch does not vanish meanwhile. */
+function useLast<T>(value: T | undefined): T | undefined {
+  const last = useRef(value);
+  if (value !== undefined) last.current = value;
+  return value ?? last.current;
+}
 
-/** The threads, each a link to the thread with its share of the period. */
+type ThreadRow = Omit<TokenThreads["threads"][number], "updatedAt"> & Partial<Pick<TokenProjectThreads["threads"][number], "automated" | "listed">>;
+
+/** The threads, each a link to the thread (unless bb no longer lists it) with its share of the period. */
 function ThreadRows({
   s,
   rows,
-  open,
   total,
   colors,
   dark,
 }: {
   s: Strings;
   rows: readonly ThreadRow[];
-  open: boolean;
   total: number;
   colors: Map<string, ProviderColor>;
   dark: boolean;
 }) {
   const navigate = useBbNavigate();
-  return (open ? rows : rows.slice(0, TOP_THREADS)).map((t) => (
+  return rows.map((t) => (
     <div key={t.threadId} className="flex items-center gap-1.5 tabular-nums" data-thread={t.threadId}>
       <Dot color={colors.get(t.providerId)} dark={dark} />
-      <a href={threadPath(t.threadId)} className="min-w-0 flex-1 truncate hover:underline" onClick={routerClick(() => navigate.toThread(t.threadId))}>
-        {t.title ?? s.tokensUntitled}
-      </a>
+      {t.listed === false ? (
+        <span className="min-w-0 flex-1 truncate text-muted-foreground">{t.title ?? s.tokensUnlistedThread}</span>
+      ) : (
+        <a href={threadPath(t.threadId)} className="min-w-0 flex-1 truncate hover:underline" onClick={routerClick(() => navigate.toThread(t.threadId))}>
+          {t.title ?? s.tokensUntitled}
+        </a>
+      )}
+      {t.automated ? <span className="shrink-0 text-muted-foreground text-xs">{s.tokensAutomated}</span> : null}
       {t.runs !== undefined ? (
         <span className="shrink-0 text-muted-foreground" title={s.tokensRunsTitle(t.runs)}>
           ×{t.runs}
@@ -665,7 +692,7 @@ function visibleProjects(data: TokenProjects | undefined, hidden: readonly strin
         personal: p.personal,
         all: shown.reduce((sum, x) => sum + x.all, 0),
         estimated: shown.some((x) => x.estimated),
-        threads: p.threads,
+        threads: shown.reduce((sum, x) => sum + x.threads, 0),
       };
     })
     .filter((p) => p.all > 0)
@@ -673,38 +700,132 @@ function visibleProjects(data: TokenProjects | undefined, hidden: readonly strin
     .slice(0, TOP_THREADS_OPEN);
 }
 
-/** The projects, each with a bar against the first, its tokens, share of the period and thread count. */
-function ProjectRows({ s, data, hidden, open, total }: { s: Strings; data: TokenProjects; hidden: readonly string[]; open: boolean; total: number }) {
+/** Shown of an open project before its button. */
+const PROJECT_THREADS = 5;
+
+/**
+ * The projects, each with a bar against the first, its tokens, share of the
+ * period and thread count. The name leads to the project; the button at the
+ * end opens its threads under the row, one project at a time.
+ */
+function ProjectRows({
+  s,
+  rows,
+  total,
+  asked,
+  askedKey,
+  opened,
+  setOpened,
+  colors,
+  dark,
+}: {
+  s: Strings;
+  rows: readonly ProjectRow[];
+  total: number;
+  asked: TokensAsked;
+  /** The period or window in `asked`: another one starts the open list anew. */
+  askedKey: string;
+  /** The open project; null is one too, the threads bb no longer lists. */
+  opened: string | null | undefined;
+  setOpened: (projectId: string | null | undefined) => void;
+  colors: Map<string, ProviderColor>;
+  dark: boolean;
+}) {
   const navigate = useBbNavigate();
-  const all = visibleProjects(data, hidden);
-  if (all.length === 0) return <span className="text-muted-foreground">{s.tokensNoData}</span>;
-  const max = all[0]!.all;
-  return (open ? all : all.slice(0, TOP_THREADS)).map((p) => {
+  const id = useId();
+  const max = rows[0]?.all ?? 0;
+  return rows.map((p) => {
     const named = p.projectId !== null && !p.personal && p.name !== null;
     const label = p.projectId === null ? s.tokensUnlistedThreads : p.personal ? s.tokensNoProject : (p.name ?? s.tokensUnlistedProject);
+    const open = opened === p.projectId;
+    const listId = `${id}-${p.projectId ?? ""}`;
     return (
-      <div key={p.projectId ?? ""} className="flex items-center gap-1.5 tabular-nums" data-project={p.projectId ?? ""}>
-        {named ? (
-          <a href={projectPath(p.projectId!)} className="w-60 min-w-0 max-w-[45%] shrink truncate hover:underline" onClick={routerClick(() => navigate.toProject(p.projectId!))}>
-            {label}
-          </a>
-        ) : (
-          <span className="w-60 min-w-0 max-w-[45%] shrink truncate text-muted-foreground">{label}</span>
-        )}
-        <span aria-hidden className="flex h-[7px] min-w-8 flex-1 overflow-hidden rounded-full bg-foreground/10">
-          <span className="h-full rounded-full bg-muted-foreground/60" style={{ width: `${max > 0 ? (p.all / max) * 100 : 0}%` }} />
-        </span>
-        <span className="shrink-0" title={p.estimated ? s.tokensEstimated : undefined}>
-          {p.estimated ? "≈" : ""}
-          {fmt(s, p.all)}
-        </span>
-        <span className="w-12 shrink-0 text-right text-muted-foreground">{shareText(p.all, total)}</span>
-        <span className="min-w-14 shrink-0 whitespace-nowrap text-right text-muted-foreground max-sm:hidden" title={s.tokensProjectThreadsTitle(p.threads)}>
-          {s.tokensProjectThreads(p.threads)}
-        </span>
-      </div>
+      <Fragment key={p.projectId ?? ""}>
+        <div className="flex items-center gap-1.5 tabular-nums" data-project={p.projectId ?? ""}>
+          {named ? (
+            <a href={projectPath(p.projectId!)} className="w-60 min-w-0 max-w-[45%] shrink truncate hover:underline" onClick={routerClick(() => navigate.toProject(p.projectId!))}>
+              {label}
+            </a>
+          ) : (
+            <span className="w-60 min-w-0 max-w-[45%] shrink truncate text-muted-foreground">{label}</span>
+          )}
+          <span aria-hidden className="flex h-[7px] min-w-6 flex-1 overflow-hidden rounded-full bg-foreground/10">
+            <span className="h-full rounded-full bg-muted-foreground/60" style={{ width: `${max > 0 ? (p.all / max) * 100 : 0}%` }} />
+          </span>
+          <span className="shrink-0" title={p.estimated ? s.tokensEstimated : undefined}>
+            {p.estimated ? "≈" : ""}
+            {fmt(s, p.all)}
+          </span>
+          <span className="w-12 shrink-0 text-right text-muted-foreground">{shareText(p.all, total)}</span>
+          <span className="min-w-14 shrink-0 whitespace-nowrap text-right text-muted-foreground max-sm:hidden" title={s.tokensProjectThreadsTitle(p.threads)}>
+            {s.tokensProjectThreads(p.threads)}
+          </span>
+          <button
+            type="button"
+            className={cn("inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring", ICON_BUTTON, CONTROL_HOVER)}
+            aria-expanded={open}
+            aria-controls={open ? listId : undefined}
+            aria-label={s.tokensProjectOpen(open, label)}
+            title={s.tokensProjectOpen(open, label)}
+            data-testid="project-toggle"
+            onClick={() => setOpened(open ? undefined : p.projectId)}
+          >
+            <span aria-hidden>{open ? "▾" : "▸"}</span>
+          </button>
+        </div>
+        {open ? (
+          <div id={listId} className="mb-1 ml-1 flex flex-col gap-1 border-border border-l pl-3" data-testid="project-threads">
+            <ProjectThreads key={askedKey} s={s} projectId={p.projectId} asked={asked} total={total} colors={colors} dark={dark} />
+          </div>
+        ) : null}
+      </Fragment>
     );
   });
+}
+
+/** One project's threads, five at first; the button opens the rest in place. */
+function ProjectThreads({
+  s,
+  projectId,
+  asked,
+  total,
+  colors,
+  dark,
+}: {
+  s: Strings;
+  projectId: string | null;
+  asked: TokensAsked;
+  total: number;
+  colors: Map<string, ProviderColor>;
+  dark: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const query = useProjectThreads(asked, projectId, open ? PROJECT_THREADS_MAX : PROJECT_THREADS);
+  const data = useLast(query.data);
+  if (data === undefined) {
+    return query.error === null ? <span className="text-muted-foreground">{s.tokensProjectLoading}</span> : <Toned tone="red">{s.tokensProjectThreadsError}</Toned>;
+  }
+  const rows = open ? data.threads : data.threads.slice(0, PROJECT_THREADS);
+  const rest = data.all - data.threads.slice(0, PROJECT_THREADS).reduce((sum, t) => sum + t.all, 0);
+  // While the longer list loads, the five stay.
+  const whole = query.data !== undefined && open;
+  return (
+    <>
+      <ThreadRows s={s} rows={rows} total={total} colors={colors} dark={dark} />
+      {whole && rows.length < data.count ? <span className="text-muted-foreground text-xs">{s.tokensProjectCut(rows.length, data.count)}</span> : null}
+      {data.count > PROJECT_THREADS ? (
+        <div>
+          <ToggleButton
+            open={open}
+            label={s.tokensProjectMore(open, data.count - PROJECT_THREADS, fmt(s, rest))}
+            testId="project-threads-toggle"
+            onClick={() => setOpen(!open)}
+            className="-ml-1.5"
+          />
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 export function TokensPanel() {

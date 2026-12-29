@@ -359,8 +359,9 @@ export default async function plugin(bb: BbPluginApi) {
     },
     tokens: ({ threadId, dayStart, monthStart }) => counter.view(threadId ?? null, dayStart, monthStart),
     tokenDays: ({ bounds }) => counter.days(bounds),
-    tokenThreads: ({ from, limit, windows }) => counter.topThreads(from, limit, windows),
-    tokenProjects: ({ from, windows }) => counter.topProjects(from, windows),
+    tokenThreads: (input) => counter.topThreads(input),
+    tokenProjects: (input) => counter.topProjects(input),
+    tokenProjectThreads: (input) => counter.projectThreads(input),
     tokenMarks: ({ marks }) => counter.marks(marks),
     codexReset: ({ hostId }) => service.codexReset(hostId),
   });

@@ -433,12 +433,16 @@ const tokenWindowsSchema = z
   .record(z.string().min(1).max(128), periodStartSchema)
   .refine((w) => Object.keys(w).length <= TOKEN_WINDOWS_MAX, { message: `at most ${TOKEN_WINDOWS_MAX} providers` });
 
+/** Providers to leave out before the answer is cut to its length. */
+const hiddenProviderIdsSchema = z.array(z.string().min(1).max(128)).max(TOKEN_WINDOWS_MAX);
+
 const tokenThreadsInputSchema = z
   .object({
     /** Epoch ms of the period's start (a local midnight); null for everything the counter saw. */
     from: periodStartSchema.nullable(),
     limit: z.number().int().min(1).max(20),
     windows: tokenWindowsSchema.optional(),
+    hidden: hiddenProviderIdsSchema.optional(),
   })
   .strict();
 
@@ -477,14 +481,47 @@ const tokenProjectsSchema = z.object({
       projectId: z.string().nullable(),
       name: z.string().nullable(),
       personal: z.boolean(),
-      providers: z.array(z.object({ providerId: z.string(), all: z.number(), estimated: z.boolean() })),
+      providers: z.array(z.object({ providerId: z.string(), all: z.number(), estimated: z.boolean(), threads: z.number() })),
       threads: z.number(),
     }),
   ),
   daysSince: z.number().nullable(),
+  /** With `windows`: threads' per-hour sums are complete from this time on. */
+  hoursSince: z.number().nullable().optional(),
 });
 
 export type TokenProjects = z.infer<typeof tokenProjectsSchema>;
+
+/** The most threads of one project an answer carries. */
+export const PROJECT_THREADS_MAX = 200;
+
+const tokenProjectThreadsInputSchema = tokenThreadsInputSchema
+  .extend({
+    /** null for the threads bb no longer lists. */
+    projectId: z.string().min(1).max(128).nullable(),
+    limit: z.number().int().min(1).max(PROJECT_THREADS_MAX),
+  })
+  .strict();
+export type TokenProjectThreadsInput = z.infer<typeof tokenProjectThreadsInputSchema>;
+
+const tokenProjectThreadsSchema = z.object({
+  /** Most tokens first, each automation run by itself. `listed` is false for a thread bb no longer lists: it has no page. */
+  threads: z.array(
+    z.object({
+      threadId: z.string(),
+      providerId: z.string(),
+      title: z.string().nullable(),
+      all: z.number(),
+      estimated: z.boolean(),
+      automated: z.boolean(),
+      listed: z.boolean(),
+    }),
+  ),
+  /** All of the project's threads in the period, before `limit`: how many, and their tokens. */
+  count: z.number(),
+  all: z.number(),
+});
+export type TokenProjectThreads = z.infer<typeof tokenProjectThreadsSchema>;
 
 /** At most this many marks: the app sends one per provider's weekly window. */
 export const TOKEN_MARKS_MAX = 64;
@@ -581,8 +618,14 @@ export const usageForecastContract = defineRpcContract({
   },
   /** The period's tokens by project, for the home widget's top list. */
   tokenProjects: {
-    input: z.object({ from: periodStartSchema.nullable(), windows: tokenWindowsSchema.optional() }).strict(),
+    input: tokenThreadsInputSchema.omit({ limit: true }),
     output: tokenProjectsSchema,
+    tags: () => [TOKENS_TAG],
+  },
+  /** The threads behind one row of `tokenProjects`, for the same period, windows and hidden providers. */
+  tokenProjectThreads: {
+    input: tokenProjectThreadsInputSchema,
+    output: tokenProjectThreadsSchema,
     tags: () => [TOKENS_TAG],
   },
   /** Tokens since given times, hour-exact: the home widget's tokens per percent of a weekly window. */

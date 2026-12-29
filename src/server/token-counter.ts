@@ -45,7 +45,7 @@ import {
   type ModelGrowth,
   type Price,
 } from "../shared/costs";
-import type { TokenDays, TokenMarks, TokenProjects, Tokens, TokenThreads } from "../shared/contract";
+import type { TokenDays, TokenMarks, TokenProjects, TokenProjectThreads, TokenProjectThreadsInput, Tokens, TokenThreads } from "../shared/contract";
 import { beganEmpty, modelOfReading, provenTurn, TURN_LOG_TYPES } from "../shared/turn-proof";
 import { MAX_VALUE_BYTES, type Storage } from "./storage";
 import { readThreadInfo, type ThreadsSdk } from "./threads";
@@ -91,10 +91,10 @@ const PROJECT_INDEX_MISS_MS = 60_000;
 /** The most projects one answer carries. */
 const TOKEN_PROJECTS_MAX = 100;
 
-/** Each listed thread's project and each project's name; `at` is when it was read. */
+/** Each listed thread with its project (null without one) and each project's name; `at` is when it was read. */
 interface ProjectIndex {
   at: number;
-  threadProject: Map<string, string>;
+  threads: Map<string, ThreadInfo & { projectId: string | null }>;
   projects: Map<string, { name: string | null; personal: boolean }>;
 }
 
@@ -115,6 +115,25 @@ interface ThreadInfo {
   title: string | null;
   /** `originPluginId` of the thread: `automations` for a scheduled run. */
   origin: string | null;
+}
+
+/** A thread's title, or bb's fallback for one, and its origin, as `threads.get` and `threads.list` give them. */
+function infoOf(thread: unknown): ThreadInfo {
+  const t = thread as { title?: unknown; titleFallback?: unknown; originPluginId?: unknown } | null;
+  const text = [t?.title, t?.titleFallback].find((x): x is string => typeof x === "string" && x.trim() !== "");
+  return { title: text === undefined ? null : text.trim(), origin: typeof t?.originPluginId === "string" ? t.originPluginId : null };
+}
+
+/** What the most-tokens RPCs sum: a period from `from`, or each provider's window; without the hidden providers. */
+interface SumsAsked {
+  from: number | null;
+  windows?: Readonly<Record<string, number>>;
+  hidden?: readonly string[];
+}
+
+function askedSums(state: TokenState, { from, windows, hidden = [] }: SumsAsked): ThreadSum[] {
+  const sums = windows === undefined ? threadSums(state, from) : threadWindowSums(state, windows);
+  return sums.filter((r) => !hidden.includes(r.providerId));
 }
 
 /** The plugin id bb's automations start their runs with. */
@@ -573,9 +592,9 @@ export class TokenCounter {
   }
 
   /** RPC `tokenThreads`: the threads with the most tokens since `from` (null: ever), with their titles. */
-  async topThreads(from: number | null, limit: number, windows?: Readonly<Record<string, number>>): Promise<TokenThreads> {
+  async topThreads({ from, limit, windows, hidden }: SumsAsked & { limit: number }): Promise<TokenThreads> {
     const state = await this.serial(() => this.loaded());
-    const sums = windows === undefined ? threadSums(state, from) : threadWindowSums(state, windows);
+    const sums = askedSums(state, { from, windows, hidden });
     // Runs of one automation become one row; only the leading rows are read,
     // so a run outside them stays out of its row's sum.
     const costs = await this.shownCosts();
@@ -594,24 +613,40 @@ export class TokenCounter {
    * RPC `tokenProjects`: the period's thread sums (as `topThreads`) summed by
    * project. Threads bb no longer lists go under a null project.
    */
-  async topProjects(from: number | null, windows?: Readonly<Record<string, number>>): Promise<TokenProjects> {
+  async topProjects(asked: SumsAsked): Promise<TokenProjects> {
     const state = await this.serial(() => this.loaded());
-    const rows = windows === undefined ? threadSums(state, from) : threadWindowSums(state, windows);
+    const rows = askedSums(state, asked);
     const index = await this.projectsOf(rows.map((r) => r.threadId));
-    const projects = projectSums(rows, (threadId) => index.threadProject.get(threadId) ?? null)
+    const projects = projectSums(rows, (threadId) => index.threads.get(threadId)?.projectId ?? null)
       .slice(0, TOKEN_PROJECTS_MAX)
       .map((p) => {
         const info = p.projectId === null ? undefined : index.projects.get(p.projectId);
         return { ...p, name: info?.name ?? null, personal: info?.personal ?? false };
       });
-    return { projects, daysSince: state.threadDaysSince };
+    return { projects, daysSince: state.threadDaysSince, ...(asked.windows === undefined ? {} : { hoursSince: state.threadHoursSince }) };
+  }
+
+  /** RPC `tokenProjectThreads`: the threads behind one row of `topProjects`. Titles come with the project index, so a long list reads no thread. */
+  async projectThreads({ projectId, limit, ...asked }: TokenProjectThreadsInput): Promise<TokenProjectThreads> {
+    const state = await this.serial(() => this.loaded());
+    const sums = askedSums(state, asked);
+    const { threads } = await this.projectsOf(sums.map((r) => r.threadId));
+    const own = byTokens(sums).filter((r) => (threads.get(r.threadId)?.projectId ?? null) === projectId);
+    return {
+      threads: own.slice(0, limit).map(({ threadId, providerId, all, estimated }) => {
+        const info = threads.get(threadId);
+        return { threadId, providerId, all, estimated, title: info?.title ?? null, automated: info?.origin === AUTOMATIONS_PLUGIN_ID, listed: info !== undefined };
+      }),
+      count: own.length,
+      all: own.reduce((sum, r) => sum + r.all, 0),
+    };
   }
 
   /** The project index, read again when stale or, at most once a minute, when a counted thread is missing from it. */
   private async projectsOf(threadIds: readonly string[]): Promise<ProjectIndex> {
     const index = this.projectIndex;
     const age = index === null ? Infinity : this.now() - index.at;
-    const missing = index !== null && threadIds.some((id) => !index.threadProject.has(id));
+    const missing = index !== null && threadIds.some((id) => !index.threads.has(id));
     if (index !== null && age < PROJECT_INDEX_MS && !(missing && age >= PROJECT_INDEX_MISS_MS)) return index;
     this.projectIndexing ??= this.readProjectIndex().finally(() => {
       this.projectIndexing = null;
@@ -622,10 +657,10 @@ export class TokenCounter {
   private async readProjectIndex(): Promise<ProjectIndex> {
     const at = this.now();
     const [threads, list] = await Promise.all([this.listAll(), this.deps.projects.list({ includePersonal: true })]);
-    const threadProject = new Map<string, string>();
+    const listed: ProjectIndex["threads"] = new Map();
     for (const thread of threads) {
-      const t = thread as { id?: unknown; projectId?: unknown };
-      if (typeof t.id === "string" && typeof t.projectId === "string" && t.projectId !== "") threadProject.set(t.id, t.projectId);
+      const { id, projectId } = thread as { id: string; projectId?: unknown };
+      listed.set(id, { ...infoOf(thread), projectId: typeof projectId === "string" && projectId !== "" ? projectId : null });
     }
     const projects = new Map<string, { name: string | null; personal: boolean }>();
     for (const project of Array.isArray(list) ? list : []) {
@@ -634,7 +669,7 @@ export class TokenCounter {
       const name = typeof p.name === "string" && p.name.trim() !== "" ? p.name.trim() : null;
       projects.set(p.id, { name, personal: p.kind === "personal" });
     }
-    this.projectIndex = { at, threadProject, projects };
+    this.projectIndex = { at, threads: listed, projects };
     return this.projectIndex;
   }
 
@@ -659,9 +694,7 @@ export class TokenCounter {
     if (cached !== undefined) return cached;
     let info: ThreadInfo;
     try {
-      const t = (await this.deps.threads.get({ threadId })) as { title?: unknown; titleFallback?: unknown; originPluginId?: unknown } | null;
-      const text = [t?.title, t?.titleFallback].find((x): x is string => typeof x === "string" && x.trim() !== "");
-      info = { title: text === undefined ? null : text.trim(), origin: typeof t?.originPluginId === "string" ? t.originPluginId : null };
+      info = infoOf(await this.deps.threads.get({ threadId }));
     } catch (cause) {
       this.deps.log.warn(`token thread title skipped ${threadId}: ${errorClass(cause)}`);
       return { title: null, origin: null };

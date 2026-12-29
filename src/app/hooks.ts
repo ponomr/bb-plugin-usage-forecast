@@ -200,21 +200,34 @@ export function useTokenDays() {
   return { query, bounds };
 }
 
-/** The threads with the most tokens since `from` (null: ever), for the home widget. */
-export function useTokenThreads(from: number | null, limit: number, windows?: Record<string, number>) {
-  const input = windows === undefined ? { from, limit } : { from, limit, windows };
+/** What the top lists count: a period from `from` (null: ever) or each provider's window, without the hidden providers. */
+export interface TokensAsked {
+  from: number | null;
+  windows?: Record<string, number>;
+  hidden?: string[];
+}
+
+/** The threads with the most tokens, for the home widget. */
+export function useTokenThreads(asked: TokensAsked, limit: number) {
+  const input = { ...asked, limit };
   const query = experimental_useRpcQuery({ contract: usageForecastContract, method: "tokenThreads", input });
   useInterval(() => void query.refetch(), TOKENS_REFETCH_MS);
   return query;
 }
 
 /** The period's tokens by project, for the home widget; asked only while `enabled`. */
-export function useTokenProjects(from: number | null, enabled: boolean, windows?: Record<string, number>) {
-  const input = windows === undefined ? { from } : { from, windows };
-  const query = experimental_useRpcQuery({ contract: usageForecastContract, method: "tokenProjects", input, enabled });
+export function useTokenProjects(asked: TokensAsked, enabled: boolean) {
+  const query = experimental_useRpcQuery({ contract: usageForecastContract, method: "tokenProjects", input: asked, enabled });
   useInterval(() => {
     if (enabled) void query.refetch();
   }, TOKENS_REFETCH_MS);
+  return query;
+}
+
+/** The most tokens' threads of one project (null: those bb no longer lists), over what its row counts. */
+export function useProjectThreads(asked: TokensAsked, projectId: string | null, limit: number) {
+  const query = experimental_useRpcQuery({ contract: usageForecastContract, method: "tokenProjectThreads", input: { ...asked, projectId, limit } });
+  useInterval(() => void query.refetch(), TOKENS_REFETCH_MS);
   return query;
 }
 

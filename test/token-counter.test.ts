@@ -299,13 +299,13 @@ describe("TokenCounter", () => {
     await counter.backfill();
     const reads: string[] = [];
     threads.onGet = (id) => reads.push(id);
-    const view = await counter.topThreads(null, 5);
+    const view = await counter.topThreads({ from: null, limit: 5 });
     expect(view.threads.map((t) => [t.threadId, t.providerId, t.title, t.all])).toEqual([
       ["thr_a", "claude-code", "Fix the band", 30_000],
       ["thr_b", "codex", "Codex chat", 5_000],
     ]);
     expect(view.daysSince).toBe(0);
-    await counter.topThreads(DAY_START, 1);
+    await counter.topThreads({ from: DAY_START, limit: 1 });
     expect(reads).toEqual(["thr_a", "thr_b"]);
 
     const failing = setup(threeThreads());
@@ -313,7 +313,7 @@ describe("TokenCounter", () => {
     failing.threads.onGet = () => {
       throw new Error("gone: secret title");
     };
-    expect((await failing.counter.topThreads(null, 1)).threads[0]!.title).toBeNull();
+    expect((await failing.counter.topThreads({ from: null, limit: 1 })).threads[0]!.title).toBeNull();
     expect(failing.logs).toContain("warn token thread title skipped thr_a: Error");
     expect(logs.join("\n")).not.toContain("secret");
   });
@@ -355,7 +355,7 @@ describe("TokenCounter", () => {
     // The day costs began holds growth from before them: the thread's cost says from when it counts.
     expect((await counter.view("thr_a", DAY_START, DAY_START)).thread!.cost).toEqual({ usd: expect.closeTo(usd), since: NOW });
     expect((await counter.view("thr_b", DAY_START, DAY_START)).thread).not.toHaveProperty("cost");
-    const top = await counter.topThreads(null, 5);
+    const top = await counter.topThreads({ from: null, limit: 5 });
     expect(top.threads.map((t) => [t.threadId, t.cost === undefined ? undefined : Math.round(t.cost * 1e6)])).toEqual([
       ["thr_a", Math.round(usd * 1e6)],
       ["thr_b", undefined],
@@ -364,7 +364,7 @@ describe("TokenCounter", () => {
     enabled = false;
     expect((await counter.view("thr_a", DAY_START, DAY_START)).thread).not.toHaveProperty("cost");
     expect((await counter.days([DAY_START, DAY_START + 24 * HOUR_MS])).costs).toBeUndefined();
-    expect((await counter.topThreads(null, 5)).threads[0]!.cost).toBeUndefined();
+    expect((await counter.topThreads({ from: null, limit: 5 })).threads[0]!.cost).toBeUndefined();
   });
 
   describe("a model without a price yet", () => {
@@ -404,14 +404,14 @@ describe("TokenCounter", () => {
   it("tokenThreads with windows: each provider's thread hours from its window start, the hours' start in the answer", async () => {
     const { counter } = setup(threeThreads());
     await counter.backfill();
-    const all = await counter.topThreads(null, 5, { "claude-code": 0, codex: 0 });
+    const all = await counter.topThreads({ from: null, limit: 5, windows: { "claude-code": 0, codex: 0 } });
     expect(all.threads.map((t) => [t.threadId, t.all])).toEqual([
       ["thr_a", 30_000],
       ["thr_b", 5_000],
     ]);
     expect(all.hoursSince).toBe(0);
-    expect((await counter.topThreads(null, 5, { codex: 0 })).threads.map((t) => t.threadId)).toEqual(["thr_b"]);
-    expect((await counter.topThreads(null, 5, { "claude-code": NOW + HOUR_MS })).threads).toEqual([]);
+    expect((await counter.topThreads({ from: null, limit: 5, windows: { codex: 0 } })).threads.map((t) => t.threadId)).toEqual(["thr_b"]);
+    expect((await counter.topThreads({ from: null, limit: 5, windows: { "claude-code": NOW + HOUR_MS } })).threads).toEqual([]);
   });
 
   it("groupAutomationRuns: runs of one automation (same provider and title) merge into one row with the newest id and the run count", () => {
@@ -440,10 +440,10 @@ describe("TokenCounter", () => {
     const { counter, projects, advance } = setup(threads);
     await counter.backfill();
     threads.listCalls.length = 0;
-    const view = await counter.topProjects(null);
+    const view = await counter.topProjects({ from: null });
     expect(view.projects).toEqual([
-      { projectId: "proj_hub", name: "ai-hub", personal: false, providers: [{ providerId: "claude-code", all: 30_000, estimated: false }], threads: 1 },
-      { projectId: "proj_personal", name: "Personal", personal: true, providers: [{ providerId: "codex", all: 5_000, estimated: false }], threads: 1 },
+      { projectId: "proj_hub", name: "ai-hub", personal: false, providers: [{ providerId: "claude-code", all: 30_000, estimated: false, threads: 1 }], threads: 1 },
+      { projectId: "proj_personal", name: "Personal", personal: true, providers: [{ providerId: "codex", all: 5_000, estimated: false, threads: 1 }], threads: 1 },
     ]);
     expect(projects.calls).toEqual([{ includePersonal: true }]);
     expect(threads.listCalls[0]).toMatchObject({ includeHidden: true });
@@ -453,21 +453,66 @@ describe("TokenCounter", () => {
     threads.projectOf.set("thr_d", "proj_hub");
     await counter.onIdle("thr_d");
     advance(30_000);
-    expect((await counter.topProjects(null)).projects.at(-1)).toMatchObject({ projectId: null, threads: 1 });
+    expect((await counter.topProjects({ from: null })).projects.at(-1)).toMatchObject({ projectId: null, threads: 1 });
     expect(projects.calls).toHaveLength(1);
     advance(31_000);
-    expect((await counter.topProjects(null)).projects[0]).toMatchObject({ projectId: "proj_hub", threads: 2 });
+    expect((await counter.topProjects({ from: null })).projects[0]).toMatchObject({ projectId: "proj_hub", threads: 2 });
     expect(projects.calls).toHaveLength(2);
 
     // After ten minutes it is read again anyway: bb no longer lists thr_b.
     threads.listed = ["thr_a", "thr_d"];
     advance(10 * 60_000);
-    const later = await counter.topProjects(null);
+    const later = await counter.topProjects({ from: null });
     expect(projects.calls).toHaveLength(3);
     expect(later.projects.map((p) => [p.projectId, p.name, p.threads])).toEqual([
       ["proj_hub", "ai-hub", 2],
       [null, null, 1],
     ]);
+  });
+
+  it("tokenProjectThreads: one project's threads before any cut, less hidden providers, each run by itself; titles come with the list (UF-46)", async () => {
+    const threads = new FakeThreads();
+    // 62 runs under the 60 leading rows of `tokenThreads`, then a bigger thread of another project.
+    for (let i = 0; i < 62; i++) {
+      threads.thread(`run_${i}`, "claude-code", null).tokenEvent(`run_${i}`, NOW, { totalTokens: 9_000 });
+      threads.projectOf.set(`run_${i}`, "proj_hub");
+      threads.extras.set(`run_${i}`, { title: "Daily report", originPluginId: "automations" });
+    }
+    for (let i = 0; i < 80; i++) threads.thread(`big_${i}`, "claude-code", null).tokenEvent(`big_${i}`, NOW, { totalTokens: 50_000 });
+    threads.thread("cx", "codex", null).tokenEvent("cx", NOW, { totalTokens: 100_000 });
+    threads.projectOf.set("cx", "proj_hub");
+    threads.extras.set("cx", { title: null, titleFallback: "Export" });
+    const { counter } = setup(threads);
+    await counter.backfill();
+    let gets = 0;
+    threads.onGet = () => gets++;
+    const all = await counter.projectThreads({ projectId: "proj_hub", from: null, limit: 5 });
+    expect(all).toMatchObject({ count: 63, all: 658_000 });
+    expect(all.threads.slice(0, 2)).toEqual([
+      { threadId: "cx", providerId: "codex", title: "Export", all: 100_000, estimated: false, automated: false, listed: true },
+      { threadId: "run_0", providerId: "claude-code", title: "Daily report", all: 9_000, estimated: false, automated: true, listed: true },
+    ]);
+    expect(all.threads).toHaveLength(5);
+    const shown = await counter.projectThreads({ projectId: "proj_hub", from: null, limit: 200, hidden: ["codex"] });
+    expect(shown).toMatchObject({ count: 62, all: 558_000 });
+    expect(shown.threads).toHaveLength(62);
+    // The row and its threads agree, also in a window and with a provider hidden.
+    const row = (await counter.topProjects({ from: null, hidden: ["codex"] })).projects.find((p) => p.projectId === "proj_hub")!;
+    expect(row).toMatchObject({ threads: 62, providers: [{ providerId: "claude-code", all: 558_000, threads: 62 }] });
+    const windows = { codex: NOW - HOUR_MS };
+    expect(await counter.projectThreads({ projectId: "proj_hub", from: null, limit: 5, windows })).toMatchObject({ count: 1, all: 100_000 });
+    expect(await counter.topProjects({ from: null, windows })).toMatchObject({ projects: [{ projectId: "proj_hub", threads: 1 }], hoursSince: 0 });
+    expect((await counter.projectThreads({ projectId: "proj_hub", from: NOW + DAY_MS, limit: 5 })).threads).toEqual([]);
+    expect(gets).toBe(0);
+  });
+
+  it("tokenProjectThreads: threads bb no longer lists are under null, without a title", async () => {
+    const threads = threeThreads();
+    const { counter } = setup(threads);
+    await counter.backfill();
+    threads.listed = ["thr_b"];
+    const gone = await counter.projectThreads({ projectId: null, from: null, limit: 5 });
+    expect(gone.threads.filter((t) => !t.listed).map((t) => [t.threadId, t.title])).toEqual([["thr_a", null]]);
   });
 
   it("tokenProjects: a project bb does not list keeps its id with no name; a malformed answer lists none", async () => {
@@ -476,7 +521,7 @@ describe("TokenCounter", () => {
     const { counter, projects } = setup(threads);
     projects.set({ not: "a list" });
     await counter.backfill();
-    const view = await counter.topProjects(null);
+    const view = await counter.topProjects({ from: null });
     expect(view.projects.map((p) => [p.projectId, p.name, p.personal])).toEqual([
       ["proj_gone", null, false],
       [null, null, false],
