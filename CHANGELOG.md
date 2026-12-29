@@ -13,7 +13,7 @@ listed here.
   it is. It appears only when the thread's turn events prove that one finished
   turn of one model made the whole growth and that every earlier turn of the
   thread is in the total; otherwise the total stands alone, as before. Threads
-  started before this version show no addition. See «Limits» in the README.
+  started before this version, or whose context was compacted, show no addition. See «Limits» in the README.
 - «Top spenders → Projects»: a project's row opens its threads in place, five
   at first, then up to 200, with their tokens and share. Each links to its
   thread; an automation's run is marked.

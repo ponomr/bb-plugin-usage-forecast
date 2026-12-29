@@ -150,6 +150,7 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
 | test/limit-notifier.test.ts | src/server/limit-notifier.ts, src/server/storage.ts, src/server/threads.ts, src/shared/windows.ts, test/helpers.ts |
 | test/limits.test.ts | src/server/threads.ts, src/shared/contract.ts, test/helpers.ts |
 | test/model.test.ts | src/app/format.ts, src/app/i18n.ts, src/app/model.ts, src/shared/contract.ts, src/shared/forecast.ts, src/shared/setting-enums.ts, src/shared/windows.ts |
+| test/overview.test.ts | — |
 | test/pace.test.ts | src/shared/forecast.ts, src/shared/pace.ts, src/shared/windows.ts |
 | test/palette.test.ts | src/app/ui.tsx |
 | test/plan-prices.test.ts | src/shared/plan-prices.ts |
