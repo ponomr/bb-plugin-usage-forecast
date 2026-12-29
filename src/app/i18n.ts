@@ -198,8 +198,8 @@ export const en = {
   /** Next to a shared account's provider: the other hosts signed in to it. */
   alsoOn: (hosts: string) => `also ${hosts}`,
   // Token totals (UF-12)
-  /** The band's line: "Thread: 86k · ≈ $4.20"; `cost` is null without a price. */
-  tokensThread: (tokens: string, cost: string | null) => `Thread: ${tokens}${cost === null ? "" : ` · ≈ ${cost}`}`,
+  /** The band's line: "Thread: 86k", then its cost when there is one. */
+  tokensThread: (tokens: string) => `Thread: ${tokens}`,
   /** The line's tooltip: full sums without cache reads, with them in brackets; null parts are left out. */
   tokensTitle: (thread: string | null, today: string | null, month: string | null) =>
     [
@@ -235,11 +235,32 @@ export const en = {
   tokensNoData: "No token data yet.",
   /** While the first collection runs. */
   tokensCollecting: "Counting earlier threads…",
-  /** `from` names the day costs start when the period began earlier. */
+  /** `from` names the day a thread's cost starts when the thread began earlier. */
   tokensCost: (from: string | null) => (from === null ? "at API prices" : `at API prices from ${from}`),
+  /** Instead of `tokensCost` when some of the period's tokens are not in the sum. */
+  tokensCostPart: "part of the spending at API prices",
+  /** The same without any sum. */
+  tokensCostNone: "Incomplete estimate at API prices",
+  /** A day or a thread whose cost misses some tokens. */
+  costPart: "part of the spending",
+  /** Why a provider's cost is not whole; the numbers are tokens, the dates days. */
+  costGap: {
+    pending: (tokens: string) => `${tokens} tokens have no API price yet.`,
+    none: (tokens: string) => `None of the ${tokens} tokens have an API price yet.`,
+    missed: "The cost of some tokens was not recorded.",
+    mixed: "Some tokens have no price yet, and the cost of others was not recorded.",
+    waits: "Some tokens have no API price yet.",
+    booked: (date: string) => `Costs are counted only from ${date}.`,
+    kept: (date: string) => `Before ${date} missing costs were not marked, so the sum may be too low.`,
+  },
   tokensCostTitle: "An estimate at the models' API prices (LiteLLM's table), not a bill: a subscription is not charged per token. Cache writes count at the input price.",
   /** The open thread's cost, in the header and the band; `at` is `tokensCost`. */
   threadCostTitle: (usd: string, at: string) => `This thread: ≈ ${usd} ${at}, up to its last finished turn.`,
+  /** After it, for a thread with tokens left out for good. */
+  threadCostPart: "The cost of some of its tokens was not recorded, so the sum is a part.",
+  lastTurnLabel: "Cost of the last turn",
+  /** Under «≈ $4.27 (+$0.30)» once pressed. */
+  lastTurnNote: (turn: string, total: string) => `The last finished turn, ≈ ${turn}, is already in the thread's ${total}. An estimate at API prices; cache writes count at the input price.`,
   tokensPaybackRatio: (ratio: number) => `${ratioText(ratio, ".")}×`,
   /** After the cost: the subscription's price for the same time. */
   tokensPaybackAgainst: (planUsd: string) => `vs ${planUsd} subscription`,
@@ -280,12 +301,23 @@ export const en = {
   /** bb's personal project: the threads outside any project. */
   tokensNoProject: "No project",
   /** Threads bb no longer lists. */
-  tokensUnlistedThreads: "Deleted threads",
+  tokensUnlistedThreads: "Threads not in BB's list",
   /** A project bb no longer lists. */
-  tokensUnlistedProject: "Deleted project",
+  tokensUnlistedProject: "Unavailable project",
   /** A project's thread count, short ("22 thr.") and in full for its tooltip. */
   tokensProjectThreads: (n: number) => `${n} thr.`,
   tokensProjectThreadsTitle: (n: number) => `${n} ${n === 1 ? "thread" : "threads"}`,
+  /** The button after it that opens the project's threads under the row. */
+  tokensProjectOpen: (open: boolean, project: string) => `${open ? "Hide" : "Show"} threads: ${project}`,
+  tokensProjectLoading: "Loading the threads…",
+  tokensProjectThreadsError: "Could not read the project's threads.",
+  /** Under the first five: how many more and their tokens. */
+  tokensProjectMore: (open: boolean, more: number, tokens: string) => (open ? "Show five" : `${more} more · ${tokens}`),
+  /** When even the open list is cut. */
+  tokensProjectCut: (shown: number, count: number) => `The first ${shown} of ${count}.`,
+  /** A thread bb no longer lists, and one that an automation started. */
+  tokensUnlistedThread: "Unavailable thread",
+  tokensAutomated: "Automation",
   /** The projects view when bb's thread or project list could not be read. */
   tokensProjectsError: "Could not read the projects.",
   /** The top-threads list's button: open shows all ten, `more` is how many it adds. */
@@ -523,7 +555,7 @@ export const ru: Strings = {
   paceStateName: { calm: "в норме", tight: "впритык", short: "не хватит до сброса", critical: "критично", hit: "лимит исчерпан" },
   noLimitsData: "Нет данных о лимитах",
   alsoOn: (hosts) => `также ${hosts}`,
-  tokensThread: (tokens, cost) => `Тред: ${tokens}${cost === null ? "" : ` · ≈ ${cost}`}`,
+  tokensThread: (tokens) => `Тред: ${tokens}`,
   tokensTitle: (thread, today, month) =>
     [
       "Токены без чтения кэша (с ним — в скобках).",
@@ -550,8 +582,23 @@ export const ru: Strings = {
   tokensNoData: "Данных о токенах пока нет.",
   tokensCollecting: "Считаю прошлые треды…",
   tokensCost: (from) => (from === null ? "по ценам API" : `по ценам API с ${from}`),
+  tokensCostPart: "часть расходов по ценам API",
+  tokensCostNone: "Неполная оценка по ценам API",
+  costPart: "часть расходов",
+  costGap: {
+    pending: (tokens) => `Для ${tokens} токенов пока нет цены API.`,
+    none: (tokens) => `Для всех ${tokens} токенов пока нет цены API.`,
+    missed: "Для части токенов стоимость не записана.",
+    mixed: "Для части токенов нет цены, ещё часть расходов пропущена.",
+    waits: "Для части токенов пока нет цены API.",
+    booked: (date) => `Стоимость учитывается только с ${date}.`,
+    kept: (date) => `До ${date} пропуски не отмечались, сумма может быть неполной.`,
+  },
   tokensCostTitle: "Оценка по ценам моделей в API (таблица LiteLLM), а не счёт: подписка не платит за токены. Запись в кэш считается по цене входа.",
   threadCostTitle: (usd, at) => `Этот тред: ≈ ${usd} ${at}, по последний завершённый ход.`,
+  threadCostPart: "Для части его токенов стоимость не записана, поэтому сумма неполная.",
+  lastTurnLabel: "Стоимость последнего хода",
+  lastTurnNote: (turn, total) => `Последний завершённый ход ≈ ${turn} уже входит в ${total} за тред. Это оценка по ценам API, запись в кэш считается по цене входа.`,
   tokensPaybackRatio: (ratio) => `${ratioText(ratio, ",")}×`,
   tokensPaybackAgainst: (planUsd) => `против ${planUsd} подписки`,
   tokensPaybackTitle: (planUsd, days, price, fromPlan) =>
@@ -577,10 +624,17 @@ export const ru: Strings = {
   tokensWindowFrom: (date) => `В окнах лимитов треды считаются по часам с ${date}; более ранних токенов окна нет (≈).`,
   tokensRunsTitle: (runs) => `${runs} ${ruPlural(runs, "запуск", "запуска", "запусков")} одной автоматизации`,
   tokensNoProject: "Без проекта",
-  tokensUnlistedThreads: "Удалённые треды",
-  tokensUnlistedProject: "Удалённый проект",
+  tokensUnlistedThreads: "Треды вне списка BB",
+  tokensUnlistedProject: "Проект недоступен",
   tokensProjectThreads: (n) => `${n} тр.`,
   tokensProjectThreadsTitle: (n) => `${n} ${ruPlural(n, "тред", "треда", "тредов")}`,
+  tokensProjectOpen: (open, project) => `${open ? "Скрыть" : "Показать"} треды: ${project}`,
+  tokensProjectLoading: "Загружаю треды…",
+  tokensProjectThreadsError: "Не удалось прочитать треды проекта.",
+  tokensProjectMore: (open, more, tokens) => (open ? "Показать пять" : `Ещё ${more} · ${tokens}`),
+  tokensProjectCut: (shown, count) => `Первые ${shown} из ${count}.`,
+  tokensUnlistedThread: "Тред недоступен",
+  tokensAutomated: "Автозапуск",
   tokensProjectsError: "Не удалось прочитать проекты.",
   tokensThreadsToggle: (open, more) => (open ? "Скрыть" : `Ещё ${more}`),
   tokensViewLabel: "Вид",
