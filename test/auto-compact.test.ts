@@ -359,6 +359,18 @@ describe("auto-compact before the prompt cache expires", () => {
     expect(t.compactor.plannedAt(T)).toBeNull();
   });
 
+  it("does not restore a plan when a new turn starts during the TTL read", async () => {
+    const t = cacheSetup();
+    const events = t.threads.events.bind(t.threads);
+    t.threads.events = (args) => {
+      t.compactor.onActive(T);
+      return events(args);
+    };
+    await t.compactor.onIdle(T);
+    expect(t.compactor.plannedAt(T)).toBeNull();
+    expect(t.threads.compactCalls).toEqual([]);
+  });
+
   it("drops the plan when the user starts a new turn", async () => {
     const t = cacheSetup();
     await t.compactor.onIdle(T);

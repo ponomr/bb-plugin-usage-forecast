@@ -178,6 +178,10 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.103: variant A of the mockups in UF-51 (the tokens left to the
+  auto-compact threshold as a line of its own under the fill, not inside the
+  auto-compact line) and UF-49 (the cache estimate in one line, without the
+  note that explains where it comes from).
 - 0.4.102: variant A of the mockups in UF-50 (the reason under an incomplete
   sum, no ratio), UF-52 («(+$0.30)» after the thread's cost, explained on a
   press) and UF-46 (a project's threads open under its row).

@@ -2,6 +2,7 @@
 // with counting RPC handlers.
 
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
+import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import type { ComponentType } from "react";
 import {
   normalizeOverride,
@@ -191,6 +192,10 @@ export function render<P extends object>(
     threadId?: string | null;
     /** The composer's layout, `expanded` by default. */
     layout?: "compact" | "expanded";
+    /** The composer is sending a message. */
+    isSubmitting?: boolean;
+    /** The status of thread `T` in bb's own thread list; not listed by default. */
+    status?: string;
     settings?: Record<string, string | number | boolean>;
     providers?: NonNullable<Parameters<typeof renderSlot>[2]>["providers"];
   } = {},
@@ -204,8 +209,13 @@ export function render<P extends object>(
   return renderSlot({ component }, props, {
     experimental_rpcContract: usageForecastContract,
     pluginId: "usage-forecast",
-    composer: { scope: { kind: "thread", threadId: T }, ...(options.layout === undefined ? {} : { layout: options.layout }) },
+    composer: {
+      scope: { kind: "thread", threadId: T },
+      isSubmitting: options.isSubmitting ?? false,
+      ...(options.layout === undefined ? {} : { layout: options.layout }),
+    },
     threadContextKind: "card",
+    ...(options.status === undefined ? {} : { sidebarThreads: { threads: [{ id: T, status: options.status } as unknown as PluginSidebarThread] } }),
     context: { threadId: options.threadId === undefined ? T : options.threadId },
     ...(options.providers === undefined ? {} : { providers: options.providers }),
     // The tests below were written for the share used; the share left (the default) has its own tests.

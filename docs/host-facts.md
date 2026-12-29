@@ -227,6 +227,11 @@ Token usage (checked 2026-11-16 with a throwaway plugin over 105 threads):
   (all 267 Claude Code events in the server's bb.db, 2026-12-19); Codex's
   has none (the same on 0.52). `autoCompact: cache` plans the compact
   from it.
+- In the bb 0.52.1 build (read 2026-12-29), Claude Code's
+  `toPromptCacheTtlMs` checks the one-hour cache creation count before the
+  five-minute count. The adapter can carry the last TTL into a later usage
+  result. BB's `withCompactionOffer` adds it to the usage row's `createdAt`.
+  This gives an estimate, no guarantee of a fresh write or a cache hit.
 
 Turn events and token readings (read in the server's bb.db 2026-12-29: types,
 ids and counts only; `src/shared/turn-proof.ts` rests on them):

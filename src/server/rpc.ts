@@ -52,9 +52,16 @@ export function createService(deps: ServiceDeps): Service {
   return {
     snapshot,
     async thread(threadId) {
+      const generation = deps.compactor.turnGeneration(threadId);
       const state = await readThreadState(deps, threadId);
+      if (generation !== deps.compactor.turnGeneration(threadId)) {
+        // A turn started during the read: the estimate is from the turn before it. An `undefined` value would fail the RPC.
+        const { cacheExpiresAt: _, ...rest } = state;
+        return rest;
+      }
       const plannedAt = deps.compactor.plannedAt(threadId);
-      return plannedAt === null ? state : { ...state, autoCompact: { ...state.autoCompact, plannedAt } };
+      if (state.active || !state.autoCompact.enabled || plannedAt === null || plannedAt <= now()) return state;
+      return { ...state, autoCompact: { ...state.autoCompact, plannedAt } };
     },
     async refresh() {
       await Promise.all([deps.poller.poll(), deps.pool?.poll(true)]);

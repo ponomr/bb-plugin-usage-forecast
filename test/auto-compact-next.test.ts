@@ -22,6 +22,7 @@ describe("autoCompactNext", () => {
     planned.autoCompact.plannedAt = NOW + 60_000;
     expect(autoCompactNext(planned, true, NOW)).toEqual({ kind: "planned", at: NOW + 60_000 });
     expect(autoCompactNext(on({ cooldownUntil: NOW + 5 }), true, NOW)).toEqual({ kind: "cooldown", until: NOW + 5 });
+    expect(autoCompactNext({ ...planned, active: true }, true, NOW)?.kind).not.toBe("planned");
     const stale = on({ cooldownUntil: NOW - 1 });
     stale.autoCompact.plannedAt = NOW - 1;
     expect(autoCompactNext(stale, true, NOW)?.kind).toBe("nextTurn");
@@ -33,5 +34,11 @@ describe("autoCompactNext", () => {
     expect(autoCompactNext({ ...base, autoCompact: { ...base.autoCompact, effectiveThresholdPercent: 70 } }, true, NOW)).toEqual({ kind: "below", percent: 60 });
     expect(autoCompactNext(on({ active: true }), true, NOW)).toEqual({ kind: "afterTurn" });
     expect(autoCompactNext(on({ active: false }), true, NOW)).toEqual({ kind: "nextTurn" });
+  });
+
+  it("ignores the previous plan once the next turn starts", () => {
+    const state = on({ active: true });
+    state.autoCompact.plannedAt = NOW + 60_000;
+    expect(autoCompactNext(state, true, NOW)).toEqual({ kind: "afterTurn" });
   });
 });

@@ -285,6 +285,7 @@ export default async function plugin(bb: BbPluginApi) {
     lastActivityAt = Date.now();
     compactor.onActive(thread.id);
     counter.onActive(thread.id);
+    bb.rpc.experimental_invalidate([threadTag(thread.id)]);
   });
   // A turn that moved the context number, or a compaction, invalidates the
   // thread's RPC cache so an open app re-reads at once instead of on its
@@ -324,6 +325,7 @@ export default async function plugin(bb: BbPluginApi) {
   // Not awaited: a check reads the thread several times and must not hold up
   // other listeners. `onIdle` never throws.
   bb.events.on("thread.idle", ({ thread }) => {
+    bb.rpc.experimental_invalidate([threadTag(thread.id)]);
     void compactor.onIdle(thread.id);
   });
   // A separate listener, so a failing count never touches auto-compact.

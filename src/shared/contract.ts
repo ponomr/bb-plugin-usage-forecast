@@ -290,6 +290,8 @@ const threadStateSchema = z.object({
   hostId: z.string().nullable(),
   /** True while the agent is answering. */
   active: z.boolean(),
+  /** Estimated Claude prompt cache expiry (epoch ms), independent of auto compact. */
+  cacheExpiresAt: z.number().optional(),
   /** Null when the host has no measurement yet. */
   context: threadContextSchema.nullable(),
   override: overrideSchema,

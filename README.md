@@ -30,8 +30,8 @@ right edge and the two rings in the sidebar footer.
   Thursday's reset.», «Tight: ~8% left by …», «Fable runs out Sat 2:06 AM.»,
   «5H limit runs out in 20m.», «Limit reached…»), an
   auto-compact switch that names the threshold it acts at and, while on,
-  when it acts next («after this turn», «after the next turn», «in 12m, before
-  the cache expires») or why it does not («waits until 14:20 after the last
+  what comes next («rechecks after this turn», «rechecks after the next turn»,
+  «auto-compact planned in 12m») or why it does not («waits until 14:20 after the last
   try», «this agent cannot compact»), and a Compact button. The collapsed
   row has a bar per limit window of the thread's provider (or of the worst
   provider) with time to reset, percent used and a marker where the pace ends
@@ -110,7 +110,8 @@ right edge and the two rings in the sidebar footer.
   An estimated fill (Codex between turns) is shown with `~`.
 - **Context and auto-compact.** On the Mac a section «Context & auto
   compact» in the thread context card shows the fill in tokens, its
-  breakdown, the limit, the compact button, the per-thread auto-compact mode
+  breakdown, with auto-compact on the tokens left to its threshold («24 000
+  tokens to the auto-compact threshold», or how far past it the context is), the limit, the compact button, the per-thread auto-compact mode
   (as in settings / off / on with its own threshold) and the per-thread
   limit. The band's switch turns the same per-thread mode on or off at the
   thread's threshold; the threshold itself is set in the settings or, for one
@@ -470,15 +471,22 @@ when the plugin loads, so they follow the setting in their own way:
 
 The CLI output and the skill stay English: they are written for agents.
 
+While a Claude Code thread is idle, the open context details show roughly how
+long its prompt cache lives («Claude cache · ≈ 10 min left»), with auto-compact
+off too. The time is an estimate: bb reports the lifetime with the last turn's
+token usage, and the cache may have been written earlier. Sending a message
+hides it until the turn ends; without a reported lifetime there is no line. A
+planned compact has its own line above it.
+
 Auto-compact rules:
 
 - It runs only between turns, on `thread.idle`.
 - «Auto-compact: Before cache» plans the compact for 3 minutes before
   the thread's prompt cache expires instead of running it on idle. The cache
   lifetime comes from the thread's last token usage event: Claude Code
-  reports one hour. A new turn drops the plan; a plan that fires after the
-  expiry (the machine slept) skips the compact, which would re-read the whole
-  context uncached. Codex reports no cache lifetime and compacts on idle as
+  can report five minutes or one hour. A new turn drops the plan; a plan that
+  fires after the expiry (the machine slept) skips the compact, which would
+  re-read the whole context uncached. Codex reports no cache lifetime and compacts on idle as
   before. Plans live in the server's memory: a plugin reload drops them, and
   the thread's next idle plans again.
 - With the limit at the provider's own compaction point, every threshold

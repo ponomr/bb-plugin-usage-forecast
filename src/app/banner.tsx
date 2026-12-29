@@ -15,7 +15,7 @@ import { formatPercent } from "../shared/thresholds";
 import { CompactButton, ContextPanel, ContextSummary } from "./context-row";
 import { threadCostTitle, formatClock, formatSpan, formatTokens, shortWindowLabel, statusText } from "./format";
 import { autoCompactNext } from "./auto-compact-next";
-import { useCompact, useComposerThreadId, useExpanded, useHiddenProviders, useHideProvider, useNow, useProviderName, useSetOverride, useSnapshot, useThreadState, useTokens, type CompactState, useBandShown, useStrings } from "./hooks";
+import { useCompact, useComposerBusy, useComposerThreadId, useDeadlineNow, useExpanded, useHiddenProviders, useHideProvider, useNow, useProviderName, useSetOverride, useSnapshot, useContextState, useTokens, type CompactState, useBandShown, useStrings } from "./hooks";
 import { autoCompactOn, bannerView, bandAlert, contextView, headline, threadHost, windowView, type BannerView } from "./model";
 import { hasLastTurn, LastTurnButton, LastTurnNote, ThreadCostFigure } from "./thread-cost";
 import { formatTokenCount, type TokenPair } from "../shared/tokens";
@@ -74,7 +74,7 @@ function Status({ view, now }: { view: BannerView; now: number }) {
 /**
  * The band header's controls, as direct items of its flex row: the switch with the threshold, what
  * comes next, Compact. The switch acts on this thread's override at the thread's current threshold;
- * past it the next turn's end compacts, and Compact beside it does so now. The threshold itself is
+ * past it the server checks the context when the turn ends. Compact beside it acts now. The threshold itself is
  * set in the plugin settings, or for one thread in the context card, so a number typed here cannot
  * silently become a thread override.
  */
@@ -107,8 +107,8 @@ function AutoCompactControls({ state, compact, now, expanded }: { state: ThreadS
 }
 
 /**
- * Why auto-compact has not run yet, or when it will; nothing while it is off or the context is below
- * its threshold, which the context's percent shows. It is cut before anything else in the row: it only
+ * Why auto-compact has not run yet, or what it will check next; nothing while it is off or the context
+ * is below its threshold. It is cut before anything else in the row: it only
  * takes the room the rest leaves, as shrinking would take a hair off the headline too and wrap it. Under
  * 28rem (a phone) there is no room beside the switch: the collapsed band leaves it out and the
  * expanded one gives it the next line.
@@ -337,11 +337,12 @@ export function Banner() {
 function Band() {
   const s = useStrings();
   const threadId = useComposerThreadId();
+  const busy = useComposerBusy();
   const snapshot = useSnapshot();
-  const thread = useThreadState(threadId);
+  const thread = useContextState(threadId, busy);
   const compact = useCompact(threadId);
   const [expanded, setExpanded] = useExpanded();
-  const now = useNow();
+  const now = useDeadlineNow(thread.data?.autoCompact.plannedAt);
   const hidden = useHiddenProviders();
   const nameOf = useProviderName();
   if (threadId === null) return null;
@@ -399,7 +400,7 @@ function Band() {
   }
 
   return (
-    <div className="@container flex flex-col gap-2 px-3 py-1.5 text-xs" data-testid="usage-banner" data-band={expanded ? "expanded" : alert ? "alert" : "full"}>
+    <div className="@container flex flex-col gap-2 px-3 py-1.5 text-xs [&:has([data-compact-plan])_[data-next=planned]]:hidden" data-testid="usage-banner" data-band={expanded ? "expanded" : alert ? "alert" : "full"}>
       {/* 42rem and wider: one row, never wrapped. The controls' box dissolves into it, so what
           comes next is cut first and the headline keeps its words. Narrower (a phone): the
           headline and the toggle share the first row; the controls take the next one when
