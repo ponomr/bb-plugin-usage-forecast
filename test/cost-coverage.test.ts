@@ -176,6 +176,30 @@ describe("the payback of a period whose cost is not whole (UF-50)", () => {
     expect((await x.show("today")).ratios).toEqual({ "claude-code": 6.1 });
   });
 
+  it("over all time stays hidden after the tokens of a left out turn moved to the UTC day before its own", async () => {
+    const x = install();
+    // Midnights of UTC+4: a turn at 01:30 there is of the day before by UTC.
+    const midnight = Math.floor(NOW / DAY_MS) * DAY_MS - 4 * HOUR_MS;
+    const bounds = Array.from({ length: 61 }, (_, i) => midnight + (i - 59) * DAY_MS);
+    const night = midnight - 38 * DAY_MS + 1.5 * HOUR_MS;
+    const shown = async () => {
+      const data = await x.counter().days(bounds);
+      return { missed: data.costCoverage![0]!.missed, gaps: periodCost(data, bounds, "all")!.gaps.map((g) => g.missed), rows: payback(data, bounds, "all", { "claude-code": 20 }, NOW) };
+    };
+    await x.counter().backfill();
+    await x.spend("thr_a", night - 5 * DAY_MS, MILLION, "known");
+    await x.spend("thr_b", night, MILLION, null);
+    const before = await shown();
+    expect(before).toMatchObject({ gaps: [true], rows: [] });
+    // Past the 40 days of hours.
+    x.at(NOW + 5 * DAY_MS);
+    x.threads.thread("thr_c", "claude-code", null).tokenEvent("thr_c", NOW, { totalTokens: MILLION });
+    x.threads.turnModel.set("thr_c", "known");
+    await x.counter().onIdle("thr_c");
+    expect((await x.storage.tokenState()).hours["claude-code"]).toHaveLength(1);
+    expect(await shown()).toEqual(before);
+  });
+
   it("counts the waiting tokens only while they are all that is missing", async () => {
     const x = install();
     await x.begin();

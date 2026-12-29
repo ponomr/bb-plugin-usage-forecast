@@ -253,13 +253,15 @@ function periodIntervals(bounds: readonly number[], period: TokenPeriod): number
 
 /** Where a provider's cost over the period is not known to be whole; null when it is. An answer without the coverage proves nothing. */
 function costGap(data: TokenDays, bounds: readonly number[], period: TokenPeriod, p: ProviderDays): CostGap | null {
-  const used = periodIntervals(bounds, period).filter((i) => (i < 0 ? p.before.all : (p.days[i]?.[1] ?? 0)) > 0);
+  const intervals = periodIntervals(bounds, period);
+  const used = intervals.filter((i) => (i < 0 ? p.before.all : (p.days[i]?.[1] ?? 0)) > 0);
   if (used.length === 0) return null;
   const { costCoverage, costSince: booked = null, costReliableFrom: kept = null } = data;
   if (costCoverage === undefined || kept === null) return { providerId: p.providerId, waits: false, pending: null, none: false, missed: true, from: null };
   const own = costCoverage.find((c) => c.providerId === p.providerId);
   const waiting = own?.pending.reduce((sum, [i, tokens]) => (used.includes(i) ? sum + tokens : sum), 0) ?? 0;
-  const missed = own?.missed.some((i) => used.includes(i)) ?? false;
+  // Also on a day without tokens: after 40 days those are kept by UTC day, which can be the one before.
+  const missed = own?.missed.some((i) => intervals.includes(i)) ?? false;
   const early = used.some((i) => (i < 0 ? kept > 0 : bounds[i]! < kept));
   if (waiting <= 0 && !missed && !early) return null;
   const from: CostGap["from"] = !early ? null : booked !== null && used.some((i) => i < 0 || bounds[i]! < booked) ? { at: booked, of: "booked" } : { at: kept, of: "kept" };
