@@ -442,8 +442,9 @@ export function byTokens(rows: readonly ThreadSum[]): ThreadSum[] {
 export interface ProjectSum {
   /** null for threads bb no longer lists (deleted). */
   projectId: string | null;
-  /** Per provider, most first; `estimated` when a thread's sum in it is. */
-  providers: Array<{ providerId: string; all: number; estimated: boolean }>;
+  /** Per provider, most first, with its thread count; `estimated` when a thread's sum in it is. */
+  providers: Array<{ providerId: string; all: number; estimated: boolean; threads: number }>;
+  /** Threads of every provider in `providers`. */
   threads: number;
 }
 
@@ -452,7 +453,7 @@ export interface ProjectSum {
  * when bb does not list the thread. Most tokens first, ties by project id.
  */
 export function projectSums(rows: readonly ThreadSum[], projectOf: (threadId: string) => string | null): ProjectSum[] {
-  const byProject = new Map<string | null, { providers: Map<string, { all: number; estimated: boolean }>; threads: number }>();
+  const byProject = new Map<string | null, { providers: Map<string, { all: number; estimated: boolean; threads: number }>; threads: number }>();
   for (const row of rows) {
     const projectId = projectOf(row.threadId);
     let entry = byProject.get(projectId);
@@ -461,8 +462,8 @@ export function projectSums(rows: readonly ThreadSum[], projectOf: (threadId: st
       byProject.set(projectId, entry);
     }
     entry.threads++;
-    const p = entry.providers.get(row.providerId) ?? { all: 0, estimated: false };
-    entry.providers.set(row.providerId, { all: p.all + row.all, estimated: p.estimated || row.estimated });
+    const p = entry.providers.get(row.providerId) ?? { all: 0, estimated: false, threads: 0 };
+    entry.providers.set(row.providerId, { all: p.all + row.all, estimated: p.estimated || row.estimated, threads: p.threads + 1 });
   }
   const total = (p: ProjectSum) => p.providers.reduce((sum, x) => sum + x.all, 0);
   return [...byProject]

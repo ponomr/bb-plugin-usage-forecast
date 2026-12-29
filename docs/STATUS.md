@@ -178,6 +178,13 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.103: variant A of the mockups in UF-51 (the tokens left to the
+  auto-compact threshold as a line of its own under the fill, not inside the
+  auto-compact line) and UF-49 (the cache estimate in one line, without the
+  note that explains where it comes from).
+- 0.4.102: variant A of the mockups in UF-50 (the reason under an incomplete
+  sum, no ratio), UF-52 («(+$0.30)» after the thread's cost, explained on a
+  press) and UF-46 (a project's threads open under its row).
 - 0.4.98: on a phone the header names the window over its percent, chosen from
   a mockup (UF-53). Not taken: the name beside the percent (70 px for «W» in
   Russian), a ladder that picks between the two by the room (it has to measure
@@ -289,6 +296,8 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Not checked
 
+- 0.4.102 live: the page was checked in Chromium at 390 and 1280 px in both
+  languages with made-up server answers; the new server part has not run in bb.
 - One account shared by two hosts as a single block (the accounts differ on
   the instance where it was checked).
 - The app on a phone; the tariff multiplier (bb does not provide it yet).

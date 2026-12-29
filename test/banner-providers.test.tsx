@@ -255,6 +255,30 @@ describe("band, token line (UF-12)", () => {
     expect(line.getAttribute("title")).toContain("This thread: ≈ $4.20 at API prices, up to its last finished turn. An estimate");
   });
 
+  it("shows the last turn's part of the cost as a button, and says under the row that the sum has it (UF-52)", async () => {
+    const priced = async (): Promise<Tokens> => ({ ...(await counted()), thread: { ...pair(86_000, 1_234_567), cost: { usd: 4.27, since: null, lastTurnUsd: 0.3 } } });
+    render(Banner, {}, backend({ tokens: priced }), { settings: { language: "ru" } });
+    await expand("Подробнее");
+    expect((await screen.findByTestId("tokens-line")).textContent).toBe("Тред: 86 тыс. · ≈ $4.27 (+$0.30)");
+    expect(screen.queryByTestId("last-turn-note")).toBeNull();
+    const button = screen.getByRole("button", { name: "≈ $4.27 (+$0.30)" });
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("last-turn-note").textContent).toMatch(/^Последний завершённый ход ≈ \$0\.30 уже входит в \$4\.27 за тред\./);
+    fireEvent.click(button);
+    expect(screen.queryByTestId("last-turn-note")).toBeNull();
+  });
+
+  it("names a cost that misses some of the thread's tokens a part", async () => {
+    const priced = async (): Promise<Tokens> => ({ ...(await counted()), thread: { ...pair(86_000, 1_234_567), cost: { usd: 4.27, since: null, partial: true } } });
+    render(Banner, {}, backend({ tokens: priced }));
+    await expand();
+    const line = await screen.findByTestId("tokens-line");
+    expect(line.textContent).toBe("Thread: 86k · ≈ $4.27 · part of the spending");
+    expect(line.getAttribute("title")).toContain("The cost of some of its tokens was not recorded");
+    expect(screen.queryByTestId("last-turn-cost")).toBeNull();
+  });
+
   it("puts the full sums with cache reads and the BB-only note in the tooltip", async () => {
     render(Banner, {}, backend({ tokens: counted }));
     await expand();

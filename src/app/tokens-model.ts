@@ -87,8 +87,10 @@ export interface HeatCell {
   noData: boolean;
   /** Output tokens; null unless the whole day was counted with its output. */
   out: number | null;
-  /** The estimated cost at API prices; null without prices, or unless the whole day was priced. */
+  /** The estimated cost at API prices; null without prices, or for a day before costs were counted in full. */
   usd: number | null;
+  /** Some of the day's tokens are known to be missing from `usd`. */
+  usdPart: boolean;
 }
 
 export interface TokensModel {
@@ -158,6 +160,7 @@ export function tokensModel(
 function heatCells(data: TokenDays, providers: readonly ProviderDays[], bounds: readonly number[], hidden: readonly string[]): HeatCell[] {
   const { since, outSince, costSince = null } = data;
   const costs = data.costs?.filter((p) => !hidden.includes(p.providerId)) ?? [];
+  const coverage = data.costCoverage?.filter((p) => !hidden.includes(p.providerId)) ?? [];
   const n = Math.max(0, bounds.length - 1);
   const totals = Array.from({ length: n }, (_, i) => providers.reduce((sum, p) => sum + (p.days[i]?.[1] ?? 0), 0));
   const max = Math.max(0, ...totals);
@@ -186,6 +189,7 @@ function heatCells(data: TokenDays, providers: readonly ProviderDays[], bounds: 
       out: from(outSince) ? providers.reduce((sum, p) => sum + (p.days[i]?.[2] ?? 0), 0) : null,
       // Tokens of models without a known price cost nothing here: no figure rather than $0.
       usd: from(costSince) && usd > 0 ? usd : null,
+      usdPart: coverage.some((c) => c.missed.includes(i) || c.pending.some(([at]) => at === i)),
     };
   });
 }
@@ -213,26 +217,68 @@ export function heatMonths(shown: readonly HeatCell[]): { week: number; day: num
   return months[1]?.week === 1 ? months.slice(1) : months;
 }
 
+/** Why one provider's cost over a period may be too low. */
+export interface CostGap {
+  providerId: string;
+  /** Some of its tokens wait for a price. */
+  waits: boolean;
+  /** How many, when that is all that is missing; else null. */
+  pending: number | null;
+  /** They are all its tokens of the period. */
+  none: boolean;
+  /** Some were left out for good. */
+  missed: boolean;
+  /**
+   * It used tokens in the period before `at`: `booked`, before costs were
+   * counted; `kept`, before what is missing was kept track of.
+   */
+  from: { at: number; of: "booked" | "kept" } | null;
+}
+
 /** The period's estimated cost at API prices; null when the server sends none (`apiCost` off). */
 export interface PeriodCost {
   usd: number;
-  /** Costs were booked only from `since`, after the period began. */
-  partial: boolean;
-  since: number | null;
+  /** The providers whose part is not known to be whole, in the answer's order. */
+  gaps: CostGap[];
+  /** No cost was booked yet. */
+  none: boolean;
 }
+
+/** The intervals of a period, oldest first; -1 is everything before the bounds. */
+function periodIntervals(bounds: readonly number[], period: TokenPeriod): number[] {
+  const n = bounds.length - 1;
+  const first = period === "all" ? -1 : Math.max(0, n - PERIOD_DAYS[period]);
+  return Array.from({ length: n - first }, (_, i) => first + i);
+}
+
+/** Where a provider's cost over the period is not known to be whole; null when it is. An answer without the coverage proves nothing. */
+function costGap(data: TokenDays, bounds: readonly number[], period: TokenPeriod, p: ProviderDays): CostGap | null {
+  const intervals = periodIntervals(bounds, period);
+  const used = intervals.filter((i) => (i < 0 ? p.before.all : (p.days[i]?.[1] ?? 0)) > 0);
+  if (used.length === 0) return null;
+  const { costCoverage, costSince: booked = null, costReliableFrom: kept = null } = data;
+  if (costCoverage === undefined || kept === null) return { providerId: p.providerId, waits: false, pending: null, none: false, missed: true, from: null };
+  const own = costCoverage.find((c) => c.providerId === p.providerId);
+  const waiting = own?.pending.reduce((sum, [i, tokens]) => (used.includes(i) ? sum + tokens : sum), 0) ?? 0;
+  // Also on a day without tokens: after 40 days those are kept by UTC day, which can be the one before.
+  const missed = own?.missed.some((i) => intervals.includes(i)) ?? false;
+  const early = used.some((i) => (i < 0 ? kept > 0 : bounds[i]! < kept));
+  if (waiting <= 0 && !missed && !early) return null;
+  const from: CostGap["from"] = !early ? null : booked !== null && used.some((i) => i < 0 || bounds[i]! < booked) ? { at: booked, of: "booked" } : { at: kept, of: "kept" };
+  const total = used.reduce((sum, i) => sum + (i < 0 ? p.before.all : p.days[i]![1]), 0);
+  const exact = waiting > 0 && !missed && !early;
+  return { providerId: p.providerId, waits: waiting > 0, pending: exact ? waiting : null, none: exact && waiting >= total, missed, from };
+}
+
+/** A provider's cost over the intervals. */
+const costOver = (p: NonNullable<TokenDays["costs"]>[number], intervals: readonly number[]) => intervals.reduce((sum, i) => sum + (i < 0 ? p.before : (p.sums[i] ?? 0)), 0);
 
 export function periodCost(data: TokenDays, bounds: readonly number[], period: TokenPeriod, hidden: readonly string[] = []): PeriodCost | null {
   if (data.costs === undefined) return null;
-  const n = bounds.length - 1;
-  const first = period === "all" ? 0 : Math.max(0, n - PERIOD_DAYS[period]);
-  let usd = 0;
-  for (const p of data.costs) {
-    if (hidden.includes(p.providerId)) continue;
-    if (period === "all") usd += p.before;
-    for (let i = first; i < n; i++) usd += p.sums[i] ?? 0;
-  }
-  const since = data.costSince ?? null;
-  return { usd, partial: since === null || since > periodStart(data, bounds, period), since };
+  const intervals = periodIntervals(bounds, period);
+  const usd = data.costs.filter((p) => !hidden.includes(p.providerId)).reduce((sum, p) => sum + costOver(p, intervals), 0);
+  const gaps = data.providers.filter((p) => !hidden.includes(p.providerId)).map((p) => costGap(data, bounds, period, p)).filter((g) => g !== null);
+  return { usd, gaps, none: (data.costSince ?? null) === null };
 }
 
 /** The monthly price each provider is compared with, and where it came from. */
@@ -289,10 +335,11 @@ export interface PaybackRow {
 }
 
 /**
- * Payback per provider with a price in `subscriptionPrices`, most first.
- * Costs exist only from `costSince`, so the subscription is prorated over
- * the time from the later of the period's start and `costSince` until `now`;
- * under an hour of it compares too little and gives no rows.
+ * Payback per provider with a price in `subscriptionPrices`, most first, for
+ * the providers whose cost over the period is whole (`costGap`) and only once
+ * the earlier threads are counted. The subscription is prorated from the
+ * later of the period's start and the first counted token until `now`; under
+ * an hour of it compares too little and gives no rows.
  */
 export function payback(
   data: TokenDays,
@@ -302,19 +349,16 @@ export function payback(
   now: number,
   hidden: readonly string[] = [],
 ): PaybackRow[] {
-  const since = data.costSince ?? null;
-  if (data.costs === undefined || since === null) return [];
-  const start = period === "all" ? since : Math.max(since, periodStart(data, bounds, period));
-  const span = now - start;
+  const cost = periodCost(data, bounds, period, hidden);
+  if (cost === null || cost.none || data.since === null || !data.backfillDone) return [];
+  const span = now - Math.max(data.since, periodStart(data, bounds, period));
   if (span < HOUR_MS) return [];
-  const n = bounds.length - 1;
-  const first = period === "all" ? 0 : Math.max(0, n - PERIOD_DAYS[period]);
+  const intervals = periodIntervals(bounds, period);
   const rows: PaybackRow[] = [];
-  for (const p of data.costs) {
+  for (const p of data.costs!) {
     const price = subscriptionPrice(prices, p.providerId);
-    if (price === null || hidden.includes(p.providerId)) continue;
-    let usd = period === "all" ? p.before : 0;
-    for (let i = first; i < n; i++) usd += p.sums[i] ?? 0;
+    if (price === null || hidden.includes(p.providerId) || cost.gaps.some((g) => g.providerId === p.providerId)) continue;
+    const usd = costOver(p, intervals);
     const planUsd = (price * span) / MONTH_MS;
     rows.push({ providerId: p.providerId, usd, price, planUsd, ratio: usd / planUsd });
   }

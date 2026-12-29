@@ -44,9 +44,9 @@ export function contextTitle(s: Strings, ctx: Pick<ThreadContext, "usedTokens" |
 }
 
 /** The hover text of a thread's cost: the figure, from when it counts, and what it is an estimate of. */
-export function threadCostTitle(s: Strings, { usd, since }: ThreadCost): string {
+export function threadCostTitle(s: Strings, { usd, since, partial }: ThreadCost): string {
   const from = since === null ? null : new Intl.DateTimeFormat(s.locale, { day: "numeric", month: "long" }).format(since);
-  return `${s.threadCostTitle(formatUsd(usd), s.tokensCost(from))} ${s.tokensCostTitle}`;
+  return `${s.threadCostTitle(formatUsd(usd), s.tokensCost(from))}${partial ? ` ${s.threadCostPart}` : ""} ${s.tokensCostTitle}`;
 }
 
 /** 90000 → "90 000" with a plain space, so the text is the same in every locale build. */

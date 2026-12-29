@@ -27,6 +27,7 @@ import {
   type ThreadState,
 } from "../shared/contract";
 import { parseHiddenProviders } from "../shared/hidden-providers";
+import type { TURN_LOG_TYPES } from "../shared/turn-proof";
 import type { Storage } from "./storage";
 
 type LimitProvider = keyof typeof PROVIDER_LIMIT_SETTINGS;
@@ -341,7 +342,7 @@ export interface ThreadsSdk {
   /** `threads.events.list`: `limit` is a string, at most "100"; the next page starts after a seq. */
   events(args: {
     threadId: string;
-    types: ["thread/tokenUsage/updated"] | ["client/turn/requested"] | typeof CACHE_EVENTS;
+    types: ["thread/tokenUsage/updated"] | ["client/turn/requested"] | typeof TURN_LOG_TYPES | typeof CACHE_EVENTS;
     order: "asc" | "desc";
     limit: string;
     afterSeq?: string;

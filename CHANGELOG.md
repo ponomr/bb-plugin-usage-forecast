@@ -4,7 +4,7 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
-## Unreleased
+## 0.4.103 — 2026-12-29
 
 ### Added
 
@@ -27,6 +27,40 @@ listed here.
   of: «rechecks after this turn», «rechecks after the next turn» and
   «auto-compact planned in 12m». The Mac context card says it too. A plan made
   before the cache expires is no longer shown once a new turn has started.
+
+## 0.4.102 — 2026-12-29
+
+### Added
+
+- The open thread's cost shows what the last finished turn added: «≈ $4.27
+  (+$0.30)» in the band's token line and in the page header; a press says what
+  it is. It appears only when the thread's turn events prove that one finished
+  turn of one model made the whole growth and that every earlier turn of the
+  thread is in the total; otherwise the total stands alone, as before. Threads
+  started before this version, or whose context was compacted, show no addition. See «Limits» in the README.
+- «Top spenders → Projects»: a project's row opens its threads in place, five
+  at first, then up to 200, with their tokens and share. Each links to its
+  thread; an automation's run is marked.
+
+### Fixed
+
+- The Tokens widget no longer presents an incomplete cost as the whole one.
+  When some of a period's tokens have no price yet, were left out for good, or
+  date from before costs were counted, the sum reads «part of the spending at
+  API prices», and a line per provider says why. That provider then shows no
+  payback ratio: a ratio of a part looked like the subscription paid off less.
+- Hidden providers' threads and projects are left out before the top lists are
+  cut, so they no longer shorten them.
+- The marketplace overview is back under its 4,000-character limit; over it, the
+  listing drops the overview.
+
+### Changed
+
+- For the time before this version the server cannot tell whether a cost was
+  left out, so «7d», «30d» and «All» read as a part, without ratios, until the
+  period lies after the update.
+- Threads bb no longer lists read «Threads not in BB's list» instead of
+  «Deleted threads»: some of them still exist.
 
 ## 0.4.101 — 2026-12-29
 

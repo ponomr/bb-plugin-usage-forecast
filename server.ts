@@ -284,6 +284,7 @@ export default async function plugin(bb: BbPluginApi) {
   bb.events.on("thread.active", ({ thread }) => {
     lastActivityAt = Date.now();
     compactor.onActive(thread.id);
+    counter.onActive(thread.id);
     bb.rpc.experimental_invalidate([threadTag(thread.id)]);
   });
   // A turn that moved the context number, or a compaction, invalidates the
@@ -361,8 +362,9 @@ export default async function plugin(bb: BbPluginApi) {
     },
     tokens: ({ threadId, dayStart, monthStart }) => counter.view(threadId ?? null, dayStart, monthStart),
     tokenDays: ({ bounds }) => counter.days(bounds),
-    tokenThreads: ({ from, limit, windows }) => counter.topThreads(from, limit, windows),
-    tokenProjects: ({ from, windows }) => counter.topProjects(from, windows),
+    tokenThreads: (input) => counter.topThreads(input),
+    tokenProjects: (input) => counter.topProjects(input),
+    tokenProjectThreads: (input) => counter.projectThreads(input),
     tokenMarks: ({ marks }) => counter.marks(marks),
     codexReset: ({ hostId }) => service.codexReset(hostId),
   });
