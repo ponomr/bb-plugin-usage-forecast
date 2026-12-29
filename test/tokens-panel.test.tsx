@@ -133,6 +133,17 @@ describe("home Tokens widget", () => {
     expect(screen.getByTestId("token-cost").getAttribute("title")).toContain("not a bill");
   });
 
+  it("does not blame the start of the costs for a period without earlier tokens", async () => {
+    // Claude Code's oldest tokens are 19 days old, costs began before them, the record of gaps after them.
+    const b = backend({
+      snapshot: limits,
+      tokenDays: async (input) => answer(input, { costs: [{ providerId: "claude-code", sums: input.bounds.slice(1).map(() => 1), before: 0 }], costSince: input.bounds.at(-25)!, costReliableFrom: input.bounds.at(-4)! }),
+    });
+    render(HostSection, {}, b);
+    fireEvent.click(await screen.findByRole("radio", { name: "30d" }));
+    await waitFor(() => expect(screen.getByTestId("cost-gaps").textContent).toMatch(/^Claude Code · Before .+ missing costs were not marked, so the sum may be too low\.$/));
+  });
+
   it("names what a period's cost misses, one line per reason, and shows no ratio for that provider", async () => {
     const n = (input: TokenDaysInput) => input.bounds.length - 1;
     const costs = (input: TokenDaysInput) => ["claude-code", "codex"].map((providerId) => ({ providerId, sums: Array.from({ length: n(input) }, (_, i) => (i === n(input) - 1 ? 40 : 0)), before: 0 }));

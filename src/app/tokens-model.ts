@@ -262,7 +262,7 @@ function costGap(data: TokenDays, bounds: readonly number[], period: TokenPeriod
   const missed = own?.missed.some((i) => used.includes(i)) ?? false;
   const early = used.some((i) => (i < 0 ? kept > 0 : bounds[i]! < kept));
   if (waiting <= 0 && !missed && !early) return null;
-  const from: CostGap["from"] = !early ? null : booked !== null && booked > periodStart(data, bounds, period) ? { at: booked, of: "booked" } : { at: kept, of: "kept" };
+  const from: CostGap["from"] = !early ? null : booked !== null && used.some((i) => i < 0 || bounds[i]! < booked) ? { at: booked, of: "booked" } : { at: kept, of: "kept" };
   const total = used.reduce((sum, i) => sum + (i < 0 ? p.before.all : p.days[i]![1]), 0);
   const exact = waiting > 0 && !missed && !early;
   return { providerId: p.providerId, waits: waiting > 0, pending: exact ? waiting : null, none: exact && waiting >= total, missed, from };

@@ -38,13 +38,13 @@ Local imports use file stems except for the pool and codex-resets modules.
 | server.ts | Server wiring | i18n, auto-compact, cli, src/server/codex-resets.ts, extra-sources, form-language, limit-notifier, poller, src/server/pool.ts, prices, rpc, storage, threads, token-counter, turn-poll, src/shared/codex-resets.ts, contract, setting-enums, @get-bb/plugin-sdk, zod |
 | src/app/auto-compact-next.ts | Auto-compact next step | contract |
 | src/app/banner-windows.tsx | Limit rows and bars | utils, format, hooks, model, reset-credits, ui, contract, plan, thresholds |
-| src/app/banner.tsx | Composer band | button, auto-compact-next, banner-windows, card-actions, context-row, format, header-model, hooks, model, settings-section, tokens-panel, ui, contract, plan, thresholds, tokens, react |
+| src/app/banner.tsx | Composer band | button, auto-compact-next, banner-windows, card-actions, context-row, format, header-model, hooks, model, settings-section, thread-cost, ui, contract, plan, thresholds, tokens, react |
 | src/app/card-actions.tsx | Card controls | utils, format, hooks, ui, setting-enums, react |
 | src/app/context-row.tsx | Context panel | button, input, format, hooks, i18n, model, ui, contract, thresholds, @get-bb/plugin-sdk/app, react |
 | src/app/float-widget.tsx | Floating widget | format, header-model, hooks, i18n, model, ring-icon, ui, contract, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
 | src/app/format.ts | Display formatting | i18n, contract, thresholds, windows |
 | src/app/header-model.ts | Header projection | i18n, indicator, model, contract |
-| src/app/header-widget.tsx | Header overlay | format, header-model, hooks, i18n, indicator, model, sidebar-card, ui, contract, setting-enums, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
+| src/app/header-widget.tsx | Header overlay | format, header-model, hooks, i18n, indicator, model, sidebar-card, thread-cost, ui, contract, setting-enums, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
 | src/app/home-tokens.tsx | Home widget | hooks, tokens-panel, @get-bb/plugin-sdk/app, react |
 | src/app/hooks.ts | SDK subscriptions | i18n, store, tokens-model, contract, hidden-providers, setting-enums, subscription-prices, tokens, @get-bb/plugin-sdk/app, react |
 | src/app/i18n.ts | Bilingual text | tokens-model, contract, pace, setting-enums, summary |
@@ -60,6 +60,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/app/sidebar-card.tsx | Provider cards | utils, banner, card-actions, format, hooks, i18n, indicator, model, src/app/pool.ts, reset-credits, ui, src/shared/codex-resets.ts, contract, plan, @get-bb/plugin-sdk/app, react |
 | src/app/store.ts | External stores | — |
 | src/app/theme.ts | Dark mode | react |
+| src/app/thread-cost.tsx | Open thread's cost and its last turn | format, hooks, ui, contract, costs |
 | src/app/tokens-last.ts | Stored last token answer | contract, hooks, tokens, windows |
 | src/app/tokens-model.ts | Token periods, heatmap and weekly windows | accounts, contract, plan-prices, plan, subscription-prices, tokens, windows |
 | src/app/tokens-panel.tsx | Tokens view | button, utils, format, hooks, i18n, store, theme, tokens-model, ui, contract, costs, provider-colors, subscription-prices, tokens, windows, @get-bb/plugin-sdk/app, react |
@@ -83,7 +84,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/server/settings-move.ts | One-time settings move | setting-enums, storage, @get-bb/plugin-sdk |
 | src/server/storage.ts | KV persistence | contract, costs, forecast, pace, setting-enums, tokens, @get-bb/plugin-sdk |
 | src/server/threads.ts | Thread operations | storage, contract, hidden-providers, setting-enums, zod |
-| src/server/token-counter.ts | Token collection | storage, threads, contract, costs, tokens |
+| src/server/token-counter.ts | Token collection | storage, threads, contract, costs, tokens, turn-proof, windows |
 | src/server/turn-poll.ts | Poll after a turn | — |
 | src/shared/accounts.ts | Account grouping | contract |
 | src/shared/claude-plan.ts | Claude plan host schemas | zod |
@@ -104,6 +105,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/shared/summary.ts | Summary protocol | — |
 | src/shared/thresholds.ts | Alert thresholds | — |
 | src/shared/tokens.ts | Token arithmetic | setting-enums, windows |
+| src/shared/turn-proof.ts | Proof of a single finished turn | tokens |
 | src/shared/windows.ts | Window identity | — |
 
 The hook installer and CI invoke package checks. Vitest exercises the following modules with local fixtures.
@@ -129,6 +131,7 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
 | test/compact-timing.test.ts | src/shared/compact-timing.ts, src/shared/setting-enums.ts |
 | test/context-row.test.tsx | app.tsx, src/app/context-row.tsx, src/app/model.ts, test/app-fixtures.tsx |
 | test/control-sizes.test.tsx | src/app/sidebar-card.tsx, test/app-fixtures.tsx, test/banner-fixtures.tsx |
+| test/cost-coverage.test.ts | src/app/tokens-model.ts, src/server/storage.ts, src/server/token-counter.ts, src/shared/contract.ts, src/shared/costs.ts, src/shared/windows.ts, test/helpers.ts |
 | test/costs.test.ts | src/shared/costs.ts, src/shared/tokens.ts, src/shared/windows.ts |
 | test/extra-sources.test.ts | src/server/extra-sources.ts |
 | test/float-widget.test.tsx | app.tsx, src/app/float-widget.tsx, src/shared/windows.ts, test/app-fixtures.tsx |
@@ -168,6 +171,7 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
 | test/tokens-model.test.ts | src/app/tokens-model.ts, src/shared/contract.ts, src/shared/windows.ts, test/app-fixtures.tsx |
 | test/tokens-panel.test.tsx | src/app/home-tokens.tsx, src/app/tokens-model.ts, src/app/tokens-panel.tsx, src/shared/contract.ts, src/shared/windows.ts, test/app-fixtures.tsx |
 | test/tokens.test.ts | src/shared/tokens.ts, src/shared/windows.ts |
+| test/turn-cost.test.ts | src/server/storage.ts, src/server/token-counter.ts, src/shared/contract.ts, src/shared/costs.ts, src/shared/windows.ts, test/helpers.ts |
 | test/turn-poll.test.ts | src/server/turn-poll.ts |
 | test/window-labels.test.ts | src/app/format.ts, src/app/i18n.ts |
 
@@ -196,7 +200,9 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
   then bb's `iconTint`, then a hashed fallback),
   and the host-entry contract with the parsers of Codex's reset-credit
   answers (`codex-resets.ts`), and the cost at API prices: the cost ledger by hour,
-  day and thread, model-name matching and USD format (`costs.ts`), and the
+  day and thread with what it is missing, model-name matching and USD format
+  (`costs.ts`), the proof that a thread grew by one finished turn, from bb's turn
+  events (`turn-proof.ts`), and the
   `subscriptionPrices` setting's parser (`subscription-prices.ts`) with the
   plans' public monthly prices behind its default (`plan-prices.ts`; sources
   and the date read are in its header, update them together).
@@ -205,7 +211,8 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
   thread's host after its turn (`turn-poll.ts`), KV storage, auto-compact, limit push
   notifications for hosts and pool accounts (through the `push-notifications` plugin), the token counter with its first
   collection and the `tokenThreads` (titles from `threads.get`, cached),
-  `tokenProjects` (projects from `threads.list` and `projects.list`, cached) and
+  `tokenProjects` (projects from `threads.list` and `projects.list`, cached),
+  `tokenProjectThreads` (one project's threads) and
   `tokenMarks` answers (`token-counter.ts`), the per-host Codex reset credits cache and
   redeem (`codex-resets.ts`), the Account Pooler reader (`pool.ts`: each
   pool account stored like a host under `pool~<hash>`), other plugins'
@@ -228,5 +235,6 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
   (`pool.ts`: `sourceHosts` swaps in each provider's freest pool account
   when the pool is first), the token view (`tokens-model.ts` periods,
   heatmap, weekly windows, tokens-per-percent and subscription payback model, `tokens-panel.tsx` the view, `home-tokens.tsx` the home
-  page section with its setting),
+  page section with its setting), the open thread's cost with its last turn in
+  the band and the header (`thread-cost.tsx`),
   the shared dark-mode hook (`theme.ts`); UI strings in `i18n.ts`.

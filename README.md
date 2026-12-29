@@ -262,7 +262,7 @@ right edge and the two rings in the sidebar footer.
 - **Token totals.** The server counts the tokens of every BB thread from
   bb's own token-usage events: per thread, and per provider for the local day
   and month. The expanded band's last row has the thread's own total with its
-  cost at API prices, «Thread: 86k · ≈ $4.20»; its tooltip adds the sums of
+  cost at API prices, «Thread: 86k · ≈ $4.27 (+$0.30)»; its tooltip adds the sums of
   the thread's provider for today and the month across all its BB threads. The
   main number leaves cache reads out (they dominate long threads); the number
   in brackets, in the tooltip, is the provider's `totalTokens`. Only BB threads are counted: use of the same account outside
@@ -300,9 +300,12 @@ right edge and the two rings in the sidebar footer.
   Its «Threads / Projects» switch (remembered by the browser) sums the same
   thread counts by bb project instead: a bar, the tokens, the share and the
   number of threads. A project's name opens bb's project link, which shows
-  the home page with that project picked for a new thread. Threads outside any
-  project show as «No project», threads bb no longer lists as «Deleted
-  threads». The counter keeps threads active in the last 40 days, so «All»
+  the home page with that project picked for a new thread. The arrow at the end
+  of a row opens the project's threads under it: five, then up to 200 on «7
+  more · 3.5M», each with its tokens and share and a link to the thread; one
+  project is open at a time. Threads outside any
+  project show as «No project», threads missing from bb's list as «Threads not
+  in BB's list». The counter keeps threads active in the last 40 days, so «All»
   for projects misses older idle threads. Threads are counted by day
   from the upgrade to 0.4.39. Until a period lies wholly after that, the
   list estimates: a thread counts in full if its last turn before then falls
@@ -325,6 +328,12 @@ right edge and the two rings in the sidebar footer.
   price, and counts only from the upgrade to 0.4.51 («from <day>» until the
   period lies wholly after it). Tokens on a model missing from the table add
   nothing until the table lists it; they wait for that up to 14 days.
+  When tokens of the period are missing from the sum, it reads «part of the
+  spending at API prices», and a line per provider names the reason: no price
+  yet, a cost that was not recorded, or tokens from before costs were counted.
+  Before the upgrade to 0.4.100 a missing cost left no mark, so an older
+  period reads as a part too. A provider with such a line gets no payback
+  ratio below.
   With «Subscription prices» set (USD a month per provider, for example
   `claude-code=200, codex=20`), a line per priced provider compares that cost
   with the subscription for the same time: «Claude Code $296 vs $12
@@ -354,7 +363,9 @@ right edge and the two rings in the sidebar footer.
   line show what the open thread would have cost at API prices, up to its last
   finished turn: an estimate, not a bill. A thread with tokens on a model
   that has no price yet shows none. A thread started before costs were
-  counted names the day it counts from in the hover text. «Cost at API prices»
+  counted names the day it counts from in the hover text. «(+$0.30)» after the
+  total is what the last finished turn added to it; a press explains it. It
+  shows only when it is proven (see Limits). «Cost at API prices»
   on Home page leaves the header figure out.
 - **Live context.** The server listens to the thread's context events
   (usage updated, compacted, cleared) and refreshes the open band at once;
@@ -606,6 +617,15 @@ e-mail addresses in error texts are masked.
   passed the remembered count over several turns the plugin did not see is
   still counted for the excess alone.
   Hourly sums and threads are kept for 40 days, under 200 KB each.
+- The last turn's cost needs proof from bb's turn events that the thread grew
+  by exactly one finished turn on one model and that every turn before it was
+  proven too. So there is none in a thread that began before 0.4.100, in a
+  fork, for providers other than Claude Code and Codex, or while a turn runs.
+  After the plugin restarts it returns with the thread's next turn. One turn
+  that cannot be proven (interrupted, failed, started without a message of
+  yours, with a Codex subagent inside, two turns read at once) ends it for that
+  thread for good: the total goes on without the addition. A Claude Code
+  subagent's tokens are priced at the turn's model, in the total as well.
 
 ## Built-in provider usage
 
