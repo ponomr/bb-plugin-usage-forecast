@@ -150,13 +150,22 @@ export const en = {
   autoCompact: "Auto compact",
   autoCompactAt: (p: string) => `Auto compact ${p}`,
   autoCompactHint: "Auto compact for this thread. Threshold: settings or context card.",
+  autoCompactHeadroom: {
+    left: (amount: string) => `${amount} to the auto-compact threshold`,
+    over: (amount: string) => `${amount} over the auto-compact threshold`,
+    lessThanOne: "Less than 1 token to the auto-compact threshold",
+    reached: "Auto-compact threshold reached",
+    estimatedAt: "Context is close to the auto-compact threshold",
+    tokens: (amount: string, count: number) => `${amount} ${count === 1 ? "token" : "tokens"}`,
+    estimatedThousands: (amount: string) => `≈ ${amount}k tokens`,
+  },
   /** When auto-compact acts next, or why it does not, right after «Auto compact 80%» in the band. */
   autoCompactNext: {
     unsupported: "this agent cannot compact",
-    planned: (span: string) => `in ${span}, before the cache expires`,
+    planned: (span: string) => `auto-compact planned in ${span}`,
     cooldown: (time: string) => `waits until ${time} after the last try`,
-    afterTurn: "after this turn",
-    nextTurn: "after the next turn",
+    afterTurn: "rechecks after this turn",
+    nextTurn: "rechecks after the next turn",
   },
   thresholdLabel: "Auto compact threshold, %",
   thresholdShort: "Threshold, %",
@@ -420,6 +429,8 @@ export type Strings = typeof en & {
 
 /** Accusative weekdays: "в среду". */
 const RU_WEEKDAYS_ACC = ["в воскресенье", "в понедельник", "во вторник", "в среду", "в четверг", "в пятницу", "в субботу"] as const;
+const RU_PLURALS = new Intl.PluralRules("ru");
+const RU_TOKENS = { one: "токен", few: "токена", many: "токенов", other: "токена", zero: "токенов", two: "токена" } as const;
 
 export const ru: Strings = {
   lang: "ru",
@@ -518,12 +529,21 @@ export const ru: Strings = {
   autoCompact: "Авто-компакт",
   autoCompactAt: (p) => `Авто-компакт ${p}`,
   autoCompactHint: "Авто-компакт треда. Порог — в настройках или карточке контекста.",
+  autoCompactHeadroom: {
+    left: (amount) => `До порога автосжатия ${amount}`,
+    over: (amount) => `Порог автосжатия превышен на ${amount}`,
+    lessThanOne: "До порога автосжатия меньше 1 токена",
+    reached: "Порог автосжатия достигнут",
+    estimatedAt: "Контекст примерно на пороге автосжатия",
+    tokens: (amount, count) => `${amount} ${RU_TOKENS[RU_PLURALS.select(count)]}`,
+    estimatedThousands: (amount) => `≈ ${amount} тыс. токенов`,
+  },
   autoCompactNext: {
     unsupported: "этот агент не умеет сжиматься",
-    planned: (span) => `через ${span}, до конца кэша`,
+    planned: (span) => `автосжатие запланировано через ${span}`,
     cooldown: (time) => `ждёт до ${time} после прошлой попытки`,
-    afterTurn: "после этого хода",
-    nextTurn: "после следующего хода",
+    afterTurn: "проверка после этого хода",
+    nextTurn: "проверка после следующего хода",
   },
   thresholdLabel: "Порог авто-компакта, %",
   thresholdShort: "Порог, %",

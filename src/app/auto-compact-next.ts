@@ -10,7 +10,7 @@ export type AutoCompactNext =
   /** Not measured yet. */
   | { kind: "unknown" }
   | { kind: "below"; percent: number }
-  /** At or past the threshold: compacts when this turn ends. */
+  /** At or past the threshold: checks again when this turn ends. */
   | { kind: "afterTurn" }
   /** At or past the threshold while idle: the next turn's end checks it again. */
   | { kind: "nextTurn" };
@@ -20,7 +20,7 @@ export function autoCompactNext(state: ThreadState, enabled: boolean, now: numbe
   if (!enabled) return null;
   if (!state.compactSupported && !state.summaryClear) return { kind: "unsupported" };
   const plannedAt = state.autoCompact.plannedAt;
-  if (plannedAt !== undefined && plannedAt > now) return { kind: "planned", at: plannedAt };
+  if (!state.active && plannedAt !== undefined && plannedAt > now) return { kind: "planned", at: plannedAt };
   if (state.cooldownUntil !== null && state.cooldownUntil > now) return { kind: "cooldown", until: state.cooldownUntil };
   if (state.context === null) return { kind: "unknown" };
   if (state.context.percent < state.autoCompact.effectiveThresholdPercent) return { kind: "below", percent: state.context.percent };

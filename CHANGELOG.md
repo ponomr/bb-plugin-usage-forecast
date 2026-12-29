@@ -4,6 +4,24 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## Unreleased
+
+### Added
+
+- The context's details, in the expanded band and in the Mac context card, name
+  the tokens left to the auto-compact threshold: «24 000 tokens to the
+  auto-compact threshold», or how far past it the context is (UF-51). An
+  estimated fill gives «≈». The line is absent while auto-compact is off, the
+  agent cannot compact or nothing is measured. It speaks of the plugin's own
+  threshold, not of the point where the provider compacts by itself.
+
+### Changed
+
+- The text beside the auto-compact switch promises no compact it cannot be sure
+  of: «rechecks after this turn», «rechecks after the next turn» and
+  «auto-compact planned in 12m». The Mac context card says it too. A plan made
+  before the cache expires is no longer shown once a new turn has started.
+
 ## 0.4.102 — 2026-12-29
 
 ### Added

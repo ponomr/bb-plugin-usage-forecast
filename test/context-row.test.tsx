@@ -34,6 +34,8 @@ describe("context card section", () => {
     const details = await screen.findByTestId("context-details");
     expect(details.textContent).toContain("Context 60% used");
     expect(details.textContent).toContain("60k free of 150k");
+    expect(screen.getByTestId("context-headroom").textContent).toBe("24\u00a0000\u00a0tokens to the auto-compact threshold");
+    expect(screen.getByTestId("context-headroom").nextElementSibling).toBe(screen.getByTestId("context-limit"));
     expect(within(screen.getByRole("list", { name: "Context breakdown" })).getByRole("listitem").textContent).toBe("Messages90k");
     expect(details.textContent).toContain("The provider compacts on its own at 117k (78% of the window)");
     expect(details.textContent).toContain("Auto compact: on at 80%, acts at 76% (114k)");
@@ -56,6 +58,45 @@ describe("context card section", () => {
     render(Section, props, backend({ thread: threadState({ context, autoCompact }) }));
     expect((await screen.findByTestId("context-limit")).textContent).toBe("Limit 167k: where Claude Code compacts on its own, window 200k");
     expect(screen.getByTestId("context-details").textContent).not.toContain("The provider compacts on its own");
+    expect(screen.getByTestId("context-headroom").textContent).toBe("≈\u00a033k\u00a0tokens to the auto-compact threshold");
+  });
+
+  it.each([
+    { usedTokens: 133_602, limitTokens: 167_003, threshold: 133_602, text: "Less than 1 token to the auto-compact threshold" },
+    { usedTokens: 240_000, limitTokens: 300_000, threshold: 240_000, text: "Auto-compact threshold reached" },
+    { usedTokens: 252_000, limitTokens: 300_000, threshold: 240_000, text: "12\u00a0000\u00a0tokens over the auto-compact threshold" },
+  ])("shows the threshold state at $usedTokens tokens", async ({ usedTokens, limitTokens, threshold, text }) => {
+    const base = threadState();
+    const context = { ...base.context!, usedTokens, limitTokens, percent: (usedTokens / limitTokens) * 100 };
+    const autoCompact = { ...base.autoCompact, enabled: true, effectiveThresholdPercent: 80, effectiveThresholdTokens: threshold };
+    render(Section, props, backend({ thread: threadState({ active: true, context, autoCompact }) }));
+    const headroom = await screen.findByTestId("context-headroom");
+    expect(headroom.textContent).toBe(text);
+    expect(headroom.querySelector("[data-tone=amber]") !== null).toBe(context.percent >= 80);
+    if (context.percent >= 80) expect(screen.getByText("rechecks after this turn")).toBeTruthy();
+  });
+
+  it("shows the amount above the threshold and a separate plan while waiting for cache expiry", async () => {
+    const base = threadState();
+    const context = { ...base.context!, usedTokens: 252_000, limitTokens: 300_000, percent: 84 };
+    const autoCompact = {
+      ...base.autoCompact, enabled: true, effectiveThresholdPercent: 80, effectiveThresholdTokens: 240_000,
+      plannedAt: Date.now() + 7 * 60_000,
+    };
+    render(Section, props, backend({ thread: threadState({ context, autoCompact }) }), { settings: { language: "ru" } });
+    expect((await screen.findByTestId("context-headroom")).textContent).toBe("Порог автосжатия превышен на 12\u00a0000\u00a0токенов");
+    expect(screen.getByText("автосжатие запланировано через 7м")).toBeTruthy();
+  });
+
+  it.each(["disabled", "override off", "unmeasured", "unsupported"] as const)("hides the amount when %s", async (reason) => {
+    const base = threadState();
+    const state = threadState({ autoCompact: { ...base.autoCompact, enabled: reason !== "disabled" } });
+    if (reason === "override off") state.override = { autoCompact: "off" };
+    if (reason === "unmeasured") state.context = null;
+    if (reason === "unsupported") state.compactSupported = false;
+    render(Section, props, backend({ thread: state }));
+    await screen.findByTestId("context-details");
+    expect(screen.queryByTestId("context-headroom")).toBeNull();
   });
 
   it("names the limit source in Russian", async () => {
@@ -82,9 +123,11 @@ describe("context card section", () => {
   });
 
   it("offers summary and clear when the provider cannot compact and the setting is on", async () => {
-    const b = backend({ thread: threadState({ compactSupported: false, summaryClear: true, providerId: "acp-kaya" }) });
+    const autoCompact = { ...threadState().autoCompact, enabled: true };
+    const b = backend({ thread: threadState({ autoCompact, compactSupported: false, summaryClear: true, providerId: "acp-kaya" }) });
     render(Section, props, b);
     expect(await screen.findByText(/Compact asks for a summary/)).toBeTruthy();
+    expect(screen.getByTestId("context-headroom").textContent).toBe("24\u00a0000\u00a0tokens to the auto-compact threshold");
     const button = screen.getByRole("button", { name: "Compact" });
     expect(button.closest("[title]")?.getAttribute("title")).toBe("Ask the agent for a summary, clear the context and send the summary back");
     fireEvent.click(button);
