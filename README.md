@@ -648,6 +648,13 @@ e-mail addresses in error texts are masked.
   passed the remembered count over several turns the plugin did not see is
   still counted for the excess alone.
   Hourly sums and threads are kept for 40 days, under 200 KB each.
+- The hint about quota to spare goes by the numbers of the thread's machine
+  while the «Account Pooler» setting is «After machines». The pool may still
+  give new chats its own account, which can have less left than the machine's
+  sign-in or nothing; its numbers are on the card's Pool tab. With «First tab»
+  the hint goes by the pool's account.
+- The hint leaves out limits from other plugins (Kimi, Gemini…) that do not say
+  when they took their numbers. The card by the message field does not have it.
 - The last turn's cost needs proof from bb's turn events that the thread grew
   by exactly one finished turn on one model and that every turn before it was
   proven too. So there is none in a thread that began before 0.4.102, in a

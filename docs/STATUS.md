@@ -190,6 +190,10 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.104: variant A of the mockup in UF-47 (the hint about quota to spare in
+  the band and in the limits card, not in the card alone). It informs only and
+  switches nothing. The mockup has it go by the machine's numbers with the pool
+  after the machines.
 - 0.4.103: variant A of the mockups in UF-51 (the tokens left to the
   auto-compact threshold as a line of its own under the fill, not inside the
   auto-compact line) and UF-49 (the cache estimate in one line, without the

@@ -4,7 +4,7 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
-## Unreleased
+## 0.4.104 — 2026-12-29
 
 ### Added
 
@@ -14,7 +14,8 @@ listed here.
   of each (UF-47). The limits card says the same, also with the band off. It is
   a hint only: nothing is switched, and whether a model is available is not
   checked. Hidden providers and readings that are not current are left out, and
-  the hint says when it had no fresh data.
+  the hint says when it had no fresh data. With the Account Pooler «After
+  machines» it goes by the machine's own numbers (see «Limits» in the README).
 
 ### Changed
 
