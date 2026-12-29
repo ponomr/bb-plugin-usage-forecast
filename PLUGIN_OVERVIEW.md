@@ -5,8 +5,9 @@ Your Claude Code and Codex limits wherever you look in bb, each coloured by whet
 - **Page header.** The open thread's 5-hour and weekly windows at the top right: bar, percent and time to the reset. Looks: two rows, one line, the provider's icon with one large percent, or every provider by its icon. On a phone: the worst window's name over its percent.
 - **Sidebar icon.** Two rings: 5-hour outside, weekly inside in seven parts.
 - **Band above the composer.** One row of bars while all is calm. When a window will not last or the context passes 80%, a headline, an auto-compact switch and a Compact button join it. Expanded: a line per window, the context, other providers and the thread's tokens; details on tap.
+- **Limits by the message field.** Optional: the thread provider's 5-hour and weekly percents beside the model, as bars or rings; on a phone also a thin line over the folded field.
 - **Floating widget.** Optional panel at the right: big numbers or a line per provider, folds to a badge.
-- **Limits card.** The header and the sidebar icon open a card with every provider's windows, one tab per host: rows with bars, or big numbers. Refresh, style, settings.
+- **Limits card.** The header and the sidebar icon open a card with every provider's windows, one tab per host: rows with bars, big numbers or rings. Refresh, style, settings.
 - **Codex reset credits.** The limits card and the band show how many Codex limit-reset credits are left and redeem one only after you confirm.
 - **Context card.** On the desktop, the thread context card shows the fill in tokens, the breakdown, Compact and the thread's auto-compact mode.
 - **Tokens.** A home page widget (optional): bb threads' tokens for All, 30d, 7d or Today with in, out and cache share, a daily heatmap, three views, a table per agent, the worth of 1% of the W limit, API-price cost vs your plan and the top threads or projects, by period or limit window.

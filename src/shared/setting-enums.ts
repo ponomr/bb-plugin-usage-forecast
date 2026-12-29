@@ -55,6 +55,14 @@ export const HEADER_SHOW = setting(["bars", "line", "icon", "providers", "off"],
 export type HeaderShow = (typeof HEADER_SHOW.values)[number];
 
 /**
+ * The thread's own limits beside the composer's model picker: a tile of two
+ * bars, two rings, or nothing. On a phone the same setting draws a thin line
+ * over the folded composer, which has no room for either.
+ */
+export const COMPOSER_LIMITS = setting(["bars", "rings", "off"], "off");
+export type ComposerLimits = (typeof COMPOSER_LIMITS.values)[number];
+
+/**
  * The floating widget: off, or how its open panel draws the limits: lines
  * (one line per provider with its 5-hour and weekly percents) or big numbers
  * (per provider the two percents in large type, as in the limits card). The fold
@@ -86,11 +94,12 @@ export type PollEvery = (typeof POLL_EVERY.values)[number];
 /**
  * How the limits card (from the sidebar ring and from the header limits)
  * draws a provider: rows (one line per window with bar, percent and the time
- * to reset) or big numbers (the 5-hour and weekly percents in large type under
- * their labels and resets, other windows a line each). Host tabs, provider names and the action row are the same.
+ * to reset), big numbers (the 5-hour and weekly percents in large type under
+ * their labels and resets, other windows a line each) or rings (the same two
+ * windows as rings with the percent inside). Host tabs, provider names and the action row are the same.
  * Not in the settings form: the card's own switch sets it, the server keeps it.
  */
-export const CARD_STYLE = setting(["rows", "big"], "rows");
+export const CARD_STYLE = setting(["rows", "big", "rings"], "rows");
 export type CardStyle = (typeof CARD_STYLE.values)[number];
 
 /**

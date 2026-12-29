@@ -3,7 +3,7 @@
 // lives here; formatters take the table. No app imports, so the server can use it.
 
 import type { CodexResetResult, CompactLogEntry, ContextLimitSource, ProviderStatus, ThreadOverride } from "../shared/contract";
-import type { AccountPool, ApiCost, AutoCompact, CardStyle, FloatWidget, HeaderShow, Lang, LanguageSetting, LimitPushes, PercentMode, PollEvery } from "../shared/setting-enums";
+import type { AccountPool, ApiCost, AutoCompact, CardStyle, ComposerLimits, FloatWidget, HeaderShow, Lang, LanguageSetting, LimitPushes, PercentMode, PollEvery } from "../shared/setting-enums";
 import type { PaceState } from "../shared/pace";
 import { SUMMARY_MARKER } from "../shared/summary";
 import type { TokenPeriod } from "./tokens-model";
@@ -114,6 +114,10 @@ export const en = {
   /** The tooltip of the context's row; `window` only when the limit is below the model window. */
   contextTitle: (used: string, limit: string, window: string | null) => `Context: ${used} used of ${limit}${window === null ? "" : ` (window ${window})`}`,
   contextUsed: (p: string) => `${p} used`,
+  /** What a figure counts, on its own beside it. */
+  usedWord: "used",
+  leftWord: "left",
+  close: "Close",
   freeOf: (free: string, limit: string) => `${free} free of ${limit}`,
   notMeasured: "not measured yet",
   categories: { messages: "Messages", tools: "Tools", other: "Other" },
@@ -313,7 +317,7 @@ export const en = {
   openSettings: "Plugin settings",
   /** The limits card's style switch: its group name and each segment's name. */
   cardStyleLabel: "Card style",
-  cardStyleOption: { rows: "Rows", big: "Big numbers" } satisfies Record<CardStyle, string>,
+  cardStyleOption: { rows: "Rows", big: "Big numbers", rings: "Rings" } satisfies Record<CardStyle, string>,
   /** Under the limits card's actions when its style did not save. */
   cardStyleFailed: "Could not save the card style; it is back as it was.",
   // Codex reset credits (limits card)
@@ -352,6 +356,7 @@ export const en = {
   previewHeader: "Header",
   previewSidebar: "Sidebar icon",
   previewBand: "Band above the composer",
+  previewComposer: "Limits by the message field",
   previewFloat: "Floating widget",
   previewCard: "Limits card",
   /** After a part's name when its setting turns it off. */
@@ -450,6 +455,9 @@ export const ru: Strings = {
   contextShort: "Конт",
   contextTitle: (used, limit, window) => `Контекст: занято ${used} из ${limit}${window === null ? "" : ` (окно ${window})`}`,
   contextUsed: (p) => `занято ${p}`,
+  usedWord: "занято",
+  leftWord: "остаток",
+  close: "Закрыть",
   freeOf: (free, limit) => `свободно ${free} из ${limit}`,
   notMeasured: "ещё не измерен",
   categories: { messages: "Сообщения", tools: "Инструменты", other: "Прочее" },
@@ -593,7 +601,7 @@ export const ru: Strings = {
   refreshLimits: "Обновить лимиты",
   openSettings: "Настройки плагина",
   cardStyleLabel: "Вид карточки",
-  cardStyleOption: { rows: "Строки", big: "Крупные цифры" },
+  cardStyleOption: { rows: "Строки", big: "Крупные цифры", rings: "Кольца" },
   cardStyleFailed: "Не удалось сохранить вид карточки, он вернулся к прежнему.",
   resetCount: (n) => `${n} ${ruPlural(n, "сброс", "сброса", "сбросов")}`,
   resetClosest: (when) => `до ${when}`,
@@ -621,6 +629,7 @@ export const ru: Strings = {
   previewHeader: "Шапка",
   previewSidebar: "Значок в сайдбаре",
   previewBand: "Полоса над чатом",
+  previewComposer: "Лимиты у поля ввода",
   previewFloat: "Плавающий виджет",
   previewCard: "Карточка лимитов",
   previewOff: "выкл.",
@@ -673,10 +682,14 @@ const FORM_EN = {
     options: { left: "Left", used: "Used" } satisfies Record<PercentMode, string>,
   },
   headerShow: { label: "Header",
-    description: "Limits at the top right; press for details. Icon and 5H: W stands in when it won't last. All providers: each one's worst window. Phone: window over percent, or the icon.",
+    description: "Limits at the top right; press for details. Icon and 5H: the open thread's provider. All providers: each one's worst window. Phone: window over percent, or the icon.",
     options: { bars: "Bars, two rows", line: "Bars, one line", icon: "Icon and 5H", providers: "All providers", off: "Off" } satisfies Record<HeaderShow, string>,
   },
   showBand: { label: "Band above the composer", description: "Limits and context over the message field; opens by itself when a limit runs short or context passes 80%.", },
+  composerLimits: { label: "Limits by the message field",
+    description: "The thread provider's 5H and W beside the model; press for details. Phone: a line over the folded field, with the context, unless the band is on.",
+    options: { bars: "Bars", rings: "Rings", off: "Off" } satisfies Record<ComposerLimits, string>,
+  },
   floatWidget: { label: "Floating widget",
     description: "A panel at the right edge: a line per provider or the percents in large type. Press to fold it into a badge; drag to move.",
     options: { off: "Off", lines: "Lines", big: "Big numbers" } satisfies Record<FloatWidget, string>,
@@ -716,7 +729,7 @@ const FORM_EN = {
   statusSection: { label: "Status", description: "Limits polling, providers and recent compacts." },
   /** The home page section's heading. */
   homeTokens: "Tokens",
-  previewSection: { label: "How it looks", description: "Header, sidebar icon, band, floating widget and limits card, live." },
+  previewSection: { label: "How it looks", description: "Header, sidebar icon, band, message field, floating widget and limits card, live." },
   /** The sidebar footer item. */
   footerItem: en.indicatorLabel,
 };
@@ -743,10 +756,14 @@ export const FORM: Record<Lang, FormStrings> = {
       options: { left: "Остаток", used: "Израсходовано" },
     },
     headerShow: { label: "Шапка",
-      description: "Лимиты справа вверху; нажмите — подробности. Значок и 5ч: Нед вместо 5ч, если её не хватит. Все провайдеры: худшее окно каждого. Телефон: окно над процентом, или значок.",
+      description: "Лимиты справа вверху; нажмите — подробности. Значок и 5ч: провайдер открытого треда. Все провайдеры: худшее окно каждого. Телефон: окно над процентом, или значок.",
       options: { bars: "Полосы, 2 строки", line: "Полосы, 1 строка", icon: "Значок и 5ч", providers: "Все провайдеры", off: "Выкл." },
     },
     showBand: { label: "Полоса над чатом", description: "Лимиты и контекст над полем сообщения; раскрывается сама, когда лимит на исходе или контекст выше 80%.", },
+    composerLimits: { label: "Лимиты у поля ввода",
+      description: "5ч и Нед провайдера этого треда рядом с моделью; нажмите — подробности. Телефон: строка над свёрнутым полем, с контекстом, если полоса выключена.",
+      options: { bars: "Полоски", rings: "Кольца", off: "Выкл." },
+    },
     floatWidget: { label: "Плавающий виджет",
       description: "Панель у правого края: строка на провайдера или проценты крупным шрифтом. Нажмите — свернётся в значок; перетащите — сдвинется.",
       options: { off: "Выкл.", lines: "Строки", big: "Крупные цифры" },
@@ -783,7 +800,7 @@ export const FORM: Record<Lang, FormStrings> = {
     contextSection: "Контекст и авто-компакт",
     statusSection: { label: "Состояние", description: "Опрос лимитов, провайдеры и последние сжатия." },
     homeTokens: "Токены",
-    previewSection: { label: "Как это выглядит", description: "Шапка, значок в сайдбаре, полоса, плавающий виджет и карточка лимитов вживую." },
+    previewSection: { label: "Как это выглядит", description: "Шапка, значок в сайдбаре, полоса, поле ввода, плавающий виджет и карточка лимитов вживую." },
     footerItem: ru.indicatorLabel,
   },
 };

@@ -28,7 +28,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 
 | Path | Owns | Imports |
 |---|---|---|
-| app.tsx | Register app slots | banner, context-row, float-widget, header-widget, home-tokens, hooks, i18n, indicator-store, preview-section, ring-icon, settings-section, sidebar-card, @get-bb/plugin-sdk/app |
+| app.tsx | Register app slots | banner, composer-limits, context-row, float-widget, header-widget, home-tokens, hooks, i18n, indicator-store, preview-section, ring-icon, settings-section, sidebar-card, @get-bb/plugin-sdk/app |
 | components/ui/button.tsx | Button | motion, utils, @radix-ui/react-slot, class-variance-authority, react |
 | components/ui/coarse-pointer-sizing.ts | Pointer sizes | — |
 | components/ui/input.tsx | Input | coarse-pointer-sizing, motion, utils, react |
@@ -40,6 +40,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/app/banner-windows.tsx | Limit rows and bars | utils, format, hooks, model, reset-credits, ui, contract, plan, thresholds |
 | src/app/banner.tsx | Composer band | button, auto-compact-next, banner-windows, card-actions, context-row, format, header-model, hooks, model, settings-section, tokens-panel, ui, contract, plan, thresholds, tokens, react |
 | src/app/card-actions.tsx | Card controls | utils, format, hooks, ui, setting-enums, react |
+| src/app/composer-limits.tsx | Tile beside the model picker, phone line and their card | utils, banner-windows, format, header-model, header-widget, hooks, i18n, indicator, keys, model, ring, store, ui, window-figure, contract, setting-enums, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
 | src/app/context-row.tsx | Context panel | button, input, format, hooks, i18n, model, ui, contract, thresholds, @get-bb/plugin-sdk/app, react |
 | src/app/float-widget.tsx | Floating widget | format, header-model, hooks, i18n, model, ring-icon, ui, contract, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
 | src/app/format.ts | Display formatting | i18n, contract, thresholds, windows |
@@ -53,8 +54,9 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/app/keys.ts | Keyboard moves | react |
 | src/app/model.ts | Band projections | format, i18n, src/app/pool.ts, contract, forecast, hidden-providers, pace, thresholds, windows |
 | src/app/pool.ts | Pool projection | contract, headroom |
-| src/app/preview-section.tsx | Live preview | banner, float-widget, header-widget, hooks, ring-icon, sidebar-card, react |
+| src/app/preview-section.tsx | Live preview | banner, composer-limits, float-widget, header-widget, hooks, ring-icon, sidebar-card, react |
 | src/app/reset-credits.tsx | Credit confirmation | button, utils, format, hooks, ui, src/shared/codex-resets.ts, react |
+| src/app/ring.tsx | One percent as a ring | utils, ui, thresholds |
 | src/app/ring-icon.tsx | Footer arcs | utils, indicator-store, model, theme, ui, thresholds, react |
 | src/app/settings-section.tsx | Plugin settings | button, format, hooks, model, ui, contract, setting-enums, @get-bb/plugin-sdk/app |
 | src/app/sidebar-card.tsx | Provider cards | utils, banner, card-actions, format, hooks, i18n, indicator, model, src/app/pool.ts, reset-credits, ui, src/shared/codex-resets.ts, contract, plan, @get-bb/plugin-sdk/app, react |
@@ -64,7 +66,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/app/tokens-model.ts | Token periods, heatmap and weekly windows | accounts, contract, plan-prices, plan, subscription-prices, tokens, windows |
 | src/app/tokens-panel.tsx | Tokens view | button, utils, format, hooks, i18n, store, theme, tokens-model, ui, contract, costs, provider-colors, subscription-prices, tokens, windows, @get-bb/plugin-sdk/app, react |
 | src/app/ui.tsx | Shared controls | utils, model, thresholds |
-| src/app/window-figure.tsx | Big-numbers figure | contract, format, hooks, model, ui |
+| src/app/window-figure.tsx | Big-numbers and ring figures | contract, format, hooks, i18n, model, ring, ui |
 | src/host/claude-plan.ts | Claude plan from `claude auth status` | messages, node:child_process, src/shared/claude-plan.ts |
 | src/host/codex-app-server.ts | Codex subprocess | node:child_process, node:readline |
 | src/server/auto-compact.ts | Compaction policy | i18n, messages, storage, threads, compact-timing, contract, summary |
@@ -127,6 +129,7 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
 | test/codex-resets-card.test.tsx | src/app/sidebar-card.tsx, test/app-fixtures.tsx |
 | test/codex-resets.test.ts | src/host/codex-app-server.ts, src/server/cli.ts, src/server/codex-resets.ts, src/server/rpc.ts, src/shared/codex-resets.ts, src/shared/contract.ts, test/helpers.ts |
 | test/compact-timing.test.ts | src/shared/compact-timing.ts, src/shared/setting-enums.ts |
+| test/composer-limits.test.tsx | app.tsx, src/app/header-model.ts, src/app/i18n.ts, src/shared/windows.ts, test/app-fixtures.tsx |
 | test/context-row.test.tsx | app.tsx, src/app/context-row.tsx, src/app/model.ts, test/app-fixtures.tsx |
 | test/control-sizes.test.tsx | src/app/sidebar-card.tsx, test/app-fixtures.tsx, test/banner-fixtures.tsx |
 | test/costs.test.ts | src/shared/costs.ts, src/shared/tokens.ts, src/shared/windows.ts |
@@ -221,9 +224,11 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
   (`indicator.ts` model, `ring-icon.tsx`, `indicator-store.ts` with its
   overlay feeder, the `store.ts` helper behind the module stores,
   `sidebar-card.tsx`), the page-header limits (`header-model.ts` model,
-  `header-widget.tsx` with its popover card), the floating widget
+  `header-widget.tsx` with its popover card), the limits by the message field
+  (`composer-limits.tsx`: a composer action that moves its tile beside the model
+  picker, and a banner that draws the phone's line and the card), the floating widget
   (`float-widget.tsx`), the big-numbers figure the card and the widget share
-  (`window-figure.tsx`), the cards' refresh and
+  and the card's rings (`window-figure.tsx`, `ring.tsx`), the cards' refresh and
   settings row (`card-actions.tsx`), the pool's card tab and widget source
   (`pool.ts`: `sourceHosts` swaps in each provider's freest pool account
   when the pool is first), the token view (`tokens-model.ts` periods,
