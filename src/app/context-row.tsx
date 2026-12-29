@@ -16,7 +16,7 @@ import {
 import { formatPercent } from "../shared/thresholds";
 import { autoCompactNext } from "./auto-compact-next";
 import { contextPercent, contextTitle, formatSpan, formatTokens, shortTokens, usedOfLimit } from "./format";
-import { useCompact, useNow, useProviderName, useSetOverride, useThreadState, type CompactState, useStrings } from "./hooks";
+import { useCompact, useDeadlineNow, useCardBusy, useProviderName, useSetOverride, useContextState, type CompactState, useStrings } from "./hooks";
 import type { Strings } from "./i18n";
 import { contextView } from "./model";
 import { Ink, SegmentBar, SMALL_BUTTON, Swatch, Toned } from "./ui";
@@ -224,19 +224,21 @@ export function ContextSummary({ state }: { state: ThreadState }) {
 
 /**
  * The context bar, fill, free space and breakdown, the limit, then the compact
- * notes. `band`: opened under ContextSummary, without what that row and the
- * band's auto-compact switch already show.
+ * notes and the cache estimate. `band`: opened under ContextSummary, without
+ * what that row and the band's auto-compact switch already show; a planned
+ * compact moves here from the band's header, to stand beside the cache.
  */
 export function ContextPanel({ state, band = false }: { state: ThreadState; band?: boolean }) {
   const s = useStrings();
-  const now = useNow();
+  const now = useDeadlineNow(state.autoCompact.plannedAt, state.cacheExpiresAt);
+  const cacheLeft = (state.cacheExpiresAt ?? 0) - now;
   const nameOf = useProviderName();
   const ctx = state.context;
   const view = ctx === null ? null : contextView(ctx);
   // An explicit switch-off is shown immediately, before the next RPC read.
   const enabled = state.autoCompact.enabled && state.override.autoCompact !== "off";
   const headroom = autoCompactHeadroom(s, state, enabled);
-  const next = band ? null : autoCompactNext(state, enabled, now);
+  const next = autoCompactNext(state, enabled, now);
   return (
     <div className="flex flex-col gap-1.5" data-testid="context-details">
       {ctx === null || view === null ? (
@@ -304,10 +306,15 @@ export function ContextPanel({ state, band = false }: { state: ThreadState; band
       )}
       {band && !state.autoCompact.enabled ? null : <div className="text-muted-foreground">{autoCompactLine(s, state, now)}</div>}
       {next?.kind === "planned" ? (
-        <div className="text-muted-foreground">{s.autoCompactNext.planned(formatSpan(s, next.at - now))}</div>
-      ) : next?.kind === "afterTurn" ? (
-        <div className="text-muted-foreground">{s.autoCompactNext.afterTurn}</div>
+        <div className="text-muted-foreground first-letter:uppercase" data-compact-plan>{s.autoCompactNext.planned(formatSpan(s, next.at - now))}</div>
+      ) : next?.kind === "afterTurn" && !band ? (
+        <div className="text-muted-foreground first-letter:uppercase">{s.autoCompactNext.afterTurn}</div>
       ) : null}
+      {state.active || cacheLeft <= 0 ? null : (
+        <div className="border-l-2 border-sky-500/50 pl-1.5 tabular-nums" data-testid="cache-left">
+          {s.cacheLeft(cacheLeft < 60_000 ? 0 : Math.round(cacheLeft / 60_000))}
+        </div>
+      )}
       <LimitControl state={state} />
     </div>
   );
@@ -315,7 +322,8 @@ export function ContextPanel({ state, band = false }: { state: ThreadState; band
 
 /** The thread context card section (Mac). Renders nothing until the state loads. */
 export function ContextCardSection({ threadId }: { threadId: string }) {
-  const thread = useThreadState(threadId);
+  const busy = useCardBusy(threadId);
+  const thread = useContextState(threadId, busy);
   const compact = useCompact(threadId);
   if (thread.data === undefined) {
     return thread.error === null ? null : (

@@ -461,15 +461,22 @@ when the plugin loads, so they follow the setting in their own way:
 
 The CLI output and the skill stay English: they are written for agents.
 
+While a Claude Code thread is idle, the open context details show roughly how
+long its prompt cache lives («Claude cache · ≈ 10 min left»), with auto-compact
+off too. The time is an estimate: bb reports the lifetime with the last turn's
+token usage, and the cache may have been written earlier. Sending a message
+hides it until the turn ends; without a reported lifetime there is no line. A
+planned compact has its own line above it.
+
 Auto-compact rules:
 
 - It runs only between turns, on `thread.idle`.
 - «Auto-compact: Before cache» plans the compact for 3 minutes before
   the thread's prompt cache expires instead of running it on idle. The cache
   lifetime comes from the thread's last token usage event: Claude Code
-  reports one hour. A new turn drops the plan; a plan that fires after the
-  expiry (the machine slept) skips the compact, which would re-read the whole
-  context uncached. Codex reports no cache lifetime and compacts on idle as
+  can report five minutes or one hour. A new turn drops the plan; a plan that
+  fires after the expiry (the machine slept) skips the compact, which would
+  re-read the whole context uncached. Codex reports no cache lifetime and compacts on idle as
   before. Plans live in the server's memory: a plugin reload drops them, and
   the thread's next idle plans again.
 - With the limit at the provider's own compaction point, every threshold

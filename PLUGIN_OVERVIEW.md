@@ -9,7 +9,7 @@ Your Claude Code and Codex limits wherever you look in bb, each coloured by whet
 - **Floating widget.** Optional, at the right: big numbers or a line per provider; folds to a badge.
 - **Limits card.** Opens from the header and the sidebar icon: every provider's windows, one tab per host, as rows with bars, big numbers or rings.
 - **Codex reset credits.** The limits card and the band show how many are left and redeem one only after you confirm.
-- **Context card.** On the desktop: the fill in tokens, the breakdown, Compact and the thread's auto-compact mode.
+- **Context card.** Desktop: tokens used and left to auto-compact, Claude's cache time, Compact, auto-compact mode.
 - **Tokens.** Optional home page widget: bb threads' tokens for All, 30d, 7d or Today with in, out and cache share, a daily heatmap, three views, a table per agent, what 1% of the W limit is worth, API-price cost vs your plan, top threads and projects by period or limit window.
 
 Indicators show the share left (default) or used; «How it looks» in settings previews each widget.

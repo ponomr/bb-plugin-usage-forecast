@@ -85,7 +85,7 @@ Local imports use file stems except for the pool and codex-resets modules.
 | src/server/rpc.ts | RPC service | auto-compact, src/server/codex-resets.ts, poller, src/server/pool.ts, storage, threads, contract, hidden-providers, setting-enums |
 | src/server/settings-move.ts | One-time settings move | setting-enums, storage, @get-bb/plugin-sdk |
 | src/server/storage.ts | KV persistence | contract, costs, forecast, pace, setting-enums, tokens, @get-bb/plugin-sdk |
-| src/server/threads.ts | Thread operations | storage, contract, hidden-providers, setting-enums, zod |
+| src/server/threads.ts | Thread operations | storage, compact-timing, contract, hidden-providers, setting-enums, zod |
 | src/server/token-counter.ts | Token collection | storage, threads, contract, costs, tokens, turn-proof, windows |
 | src/server/turn-poll.ts | Poll after a turn | — |
 | src/shared/accounts.ts | Account grouping | contract |

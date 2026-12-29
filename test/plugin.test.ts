@@ -170,6 +170,61 @@ describe("plugin wiring", () => {
     expect(limited.autoCompact).toMatchObject({ thresholdPercent: 80, effectiveThresholdPercent: 80, effectiveThresholdTokens: 80_000 });
   });
 
+  it("invalidates the thread and discards an in-flight estimate on a new turn", async () => {
+    const { harness, threads, invalidations } = await load();
+    threads.thread(T, "claude-code", claudeContext(90_000)).tokenEvent(T, Date.now(), {}, 300_000);
+    const events = threads.events.bind(threads);
+    threads.events = async (args) => {
+      const rows = await events(args);
+      await harness.emitThreadEvent("thread.active", { thread: makeThreadResponse({ id: T }) } as never);
+      return rows;
+    };
+    const state = await harness.callRpc("thread", { threadId: T }) as ThreadState;
+    expect(invalidations()).toContainEqual([threadTag(T)]);
+    expect(state.cacheExpiresAt).toBeUndefined();
+    await harness.lifecycle.dispose();
+  });
+
+  it("reports only a current Claude cache estimate with auto compact off", async () => {
+    const { harness, threads } = await load();
+    const at = Date.now() - 60_000;
+    threads.thread(T, "claude-code", claudeContext(90_000)).tokenEvent(T, at, {}, 300_000);
+    const read = async () => (await harness.callRpc("thread", { threadId: T }) as ThreadState).cacheExpiresAt;
+    expect(await read()).toBe(at + 300_000);
+    threads.status.set(T, "active");
+    expect(await read()).toBeUndefined();
+    threads.status.set(T, "idle");
+    threads.eventErrors.add(T);
+    expect(await read()).toBeUndefined();
+    threads.eventErrors.clear();
+    threads.tokenEvent(T, at, {});
+    expect(await read()).toBeUndefined();
+    threads.tokenEvent(T, at, {}, 60_000);
+    expect(await read()).toBeUndefined();
+    threads.tokenEvent(T, at, {}, 300_000);
+    threads.tokenRows.get(T)!.push({ type: "turn/started", seq: 110 });
+    expect(await read()).toBeUndefined();
+    await harness.lifecycle.dispose();
+  });
+
+  it("reports a planned compact to open pages only while the thread is idle and auto-compact is on", async () => {
+    const { harness, threads, invalidations } = await load();
+    await harness.setSettings({ autoCompact: "cache" });
+    threads.thread(T, "claude-code", claudeContext(105_300)).tokenEvent(T, Date.now(), {}, 3_600_000);
+    const before = invalidations().length;
+    await harness.emitThreadEvent("thread.idle", { thread: makeThreadResponse({ id: T }) } as never);
+    expect(invalidations().slice(before)).toContainEqual([threadTag(T)]);
+    const plannedAt = async () => (await harness.callRpc("thread", { threadId: T }) as ThreadState).autoCompact.plannedAt;
+    await vi.waitFor(async () => expect(await plannedAt()).toBeGreaterThan(Date.now()));
+    threads.status.set(T, "active");
+    expect(await plannedAt()).toBeUndefined();
+    threads.status.set(T, "idle");
+    expect(await plannedAt()).toBeGreaterThan(Date.now());
+    await harness.callRpc("setThreadOverride", { threadId: T, override: { autoCompact: "off" } });
+    expect(await plannedAt()).toBeUndefined();
+    await harness.lifecycle.dispose();
+  });
+
   it("invalidates a thread on its context events, coalesced, and unsubscribes on dispose", async () => {
     const { harness, invalidations, subscriptions } = await load();
     expect(subscriptions.map((s) => s.event)).toEqual(["thread:changed"]);

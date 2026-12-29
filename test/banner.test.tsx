@@ -390,6 +390,23 @@ describe("band, expanded", () => {
     await waitFor(() => expect(providerBlock("codex")()?.textContent).toMatch(/error: timeout.*data from .+/));
   });
 
+  it.each([true, false])("shows the planned compact and the cache apart, neither while a message is being sent (sending: %s)", async (isSubmitting) => {
+    const now = Date.now();
+    const thread = threadState({ cacheExpiresAt: now + 600_000 });
+    thread.autoCompact = { ...thread.autoCompact, enabled: true, plannedAt: now + 420_000 };
+    render(Banner, {}, backend({ thread }), { isSubmitting });
+    await expand();
+    fireEvent.click((await screen.findByTestId("context-summary")).closest("button")!);
+    const details = await screen.findByTestId("context-details");
+    if (isSubmitting) {
+      expect(screen.queryByTestId("cache-left")).toBeNull();
+      expect(screen.queryByText(/planned in/)).toBeNull();
+    } else {
+      expect(details.textContent).toContain("auto-compact planned in 7m");
+      expect(details.textContent).toContain("Claude cache · ≈ 10 min left");
+    }
+  });
+
   it("shows the context on one line; a press opens its breakdown and the thread's limit", async () => {
     render(Banner, {}, backend());
     await expand();
