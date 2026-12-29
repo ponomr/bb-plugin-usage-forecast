@@ -27,6 +27,8 @@ listed here.
   payback ratio: a ratio of a part looked like the subscription paid off less.
 - Hidden providers' threads and projects are left out before the top lists are
   cut, so they no longer shorten them.
+- The marketplace overview is back under its 4,000-character limit; two over it,
+  the listing would have dropped it.
 
 ### Changed
 
