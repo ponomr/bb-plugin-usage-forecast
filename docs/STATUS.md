@@ -6,7 +6,7 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Installed
 
-- 0.4.103 is installed on the owner's server host from the git source `^0.4.0`
+- 0.4.104 is installed on the owner's server host from the git source `^0.4.0`
   (checked 2026-12-29 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-23): `headerShow` icon, `floatWidget` off, `apiCost` home,
   `limitPushes` all at 90 %, `pollEvery` auto, `autoCompact` off,
@@ -25,6 +25,19 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Checked live
 
+- 2026-12-29, 0.4.104, the installed version in a browser on the server, every
+  write from the page blocked. On the server's real data, no limit of the
+  thread's provider used up: no hint in the band or in the limits card. The hint
+  itself with a changed answer only, since the Codex 5-hour window had just been
+  reset: on the real answer with Claude's 5-hour window set to used up it said that no
+  provider has quota to spare (Codex had 67 % of its week left but was on course
+  to run out); on made-up numbers two providers, old readings, the pool's account
+  and an unknown reset, at 390 px in Russian and 1280 px in English. `observedAt`
+  is filled for Claude Code and Codex on both hosts after the first poll. Also
+  seen: the limits by the message field and as the phone's line, the thread's
+  cost, a project's threads on the home page, the cache time of an idle Claude
+  thread. Unchecked: the hint on a limit really used up, with a real Account Pooler,
+  whether `kimi-usage` and `gemini-quota` tell when they took their numbers.
 - 2026-12-29, 0.4.103, the installed version in a browser on the server, every
   write from the page blocked. On a temporary Claude Code thread: the tokens left
   to the threshold and the cache time in the band's details at 1280 and 390 px
