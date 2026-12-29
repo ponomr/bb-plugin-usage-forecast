@@ -184,7 +184,7 @@ describe("the hint in the band and in the card", () => {
     render(Banner, {}, b, { providers: GROK, settings: { percentMode: "used" } });
     const hint = within(await screen.findByTestId("quota-hint"));
     const line = hint.getByRole("button");
-    expect(line.textContent).toContain("Quota to spare · Codex 58% · Grok Build 49%");
+    expect(line.textContent).toContain("Quota to spare · Codex\u00a058% · Grok Build\u00a049%");
     expect(line.getAttribute("aria-expanded")).toBe("false");
     expect(hint.queryByRole("list")).toBeNull();
     const before = b.calls.length;
@@ -204,8 +204,10 @@ describe("the hint in the band and in the card", () => {
     const some = render(Banner, {}, hitBackend(server([claude({}, [five(100, null)]), codex({ observedAt: OLD }), grok()], { pool: pool([account({ providerId: "acp-pooled" })]) })), { settings });
     const line = within(await screen.findByTestId("quota-hint"));
     fireEvent.click(line.getByRole("button"));
-    expect(screen.getByTestId("quota-hint").textContent).toMatch(/Запас квоты · acp-pooled 66% · acp-grok 49%/);
+    expect(screen.getByTestId("quota-hint").textContent).toMatch(/Запас квоты · acp-pooled\u00a066% · acp-grok\u00a049%/);
     expect(line.getByText("Server + пул · сброс Claude Code неизвестен")).toBeTruthy();
+    // With the shares left all around, the percent needs no word.
+    expect(line.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["acp-pooled · пулНед · 66% · сброс через 3д", "acp-grok5ч · 49% · сброс через 55м"]);
     expect(line.getByText("Доступность моделей не проверена. Часть замеров исключена. Аккаунт пула — для новых чатов.")).toBeTruthy();
     some.unmount();
     const old = render(Banner, {}, hitBackend(server([claude(), codex({ observedAt: OLD })])), { settings });

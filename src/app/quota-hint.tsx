@@ -2,13 +2,14 @@
 // opens on a press, and the same words in the limits card, which has them with
 // the band off too. Text only: it has no action on a provider, an account or a
 // thread. Percents are always the share left, whatever `percentMode` says: the
-// hint is about what is left.
+// hint is about what is left. While the limits around it show the share used,
+// its rows say so in words.
 
 import { useState } from "react";
 import { useBbContext } from "@get-bb/plugin-sdk/app";
 import type { LimitsSnapshot } from "../shared/contract";
 import { formatPercent } from "../shared/thresholds";
-import { formatResetIn, formatSpan, windowLabel } from "./format";
+import { formatResetIn, formatSpan, showsLeft, windowLabel } from "./format";
 import { useHiddenProviders, useNow, useProviderName, useStrings, useThreadState } from "./hooks";
 import type { Strings } from "./i18n";
 import { quotaHint, type QuotaCandidate, type QuotaHint } from "./quota-hint-model";
@@ -48,7 +49,7 @@ function Details({ hint, now }: { hint: QuotaHint; now: number }) {
                 {c.pool ? ` · ${t.pool}` : ""}
               </span>
               <span className="tabular-nums">
-                {windowLabel(s, c.label)} · {s.percentLeft(left(c))} · {formatResetIn(s, c.resetsAt, now) ?? t.resetUnknown}
+                {windowLabel(s, c.label)} · {showsLeft(s) ? left(c) : s.percentLeft(left(c))} · {formatResetIn(s, c.resetsAt, now) ?? t.resetUnknown}
               </span>
             </li>
           ))}
@@ -79,7 +80,7 @@ export function BandQuotaHint({ hint, now }: { hint: QuotaHint | null; now: numb
         </span>
         <span className="min-w-0 flex-1 tabular-nums">
           <span className="font-semibold">{titleOf(s, hint)}</span>
-          {hint.candidates.map((c) => ` · ${nameOf(c.providerId)} ${left(c)}`).join("")}
+          {hint.candidates.map((c) => ` · ${nameOf(c.providerId)}\u00a0${left(c)}`).join("")}
         </span>
       </button>
       {open ? (

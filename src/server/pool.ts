@@ -157,9 +157,9 @@ export function poolUsage(usage: unknown): unknown {
   };
 }
 
-/** The usage with the time its publisher took it (`observedAt` of `getResource`), null when it does not tell. */
+/** `poolUsage`'s answer with the time its publisher took it (`observedAt` of `getResource`), null when it does not tell. */
 export function withObservedAt(usage: unknown, observedAt: number | null | undefined): unknown {
-  return typeof usage === "object" && usage !== null ? { ...usage, observedAt: observedAt ?? null } : usage;
+  return { ...(usage as object | null), observedAt: observedAt ?? null };
 }
 
 /**
