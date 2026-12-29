@@ -203,6 +203,9 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Owner choices behind the UI
 
+- 0.4.105: the hint about quota to spare goes by the account a new chat would
+  get, also with the pool after the machines, and offers no provider when that
+  is not known (UF-56). This replaces the mockup's choice below.
 - 0.4.104: variant A of the mockup in UF-47 (the hint about quota to spare in
   the band and in the limits card, not in the card alone). It informs only and
   switches nothing. The mockup has it go by the machine's numbers with the pool

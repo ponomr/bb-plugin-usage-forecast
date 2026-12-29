@@ -441,5 +441,25 @@ builtin, with `bb plugin rpc list|inspect|call account-pool`):
   «spread» selection), not a per-thread binding; the plugin marks an
   account picked when `accepting && enabled && active && routing[provider]`.
   Its readings feed an account that has no windows of its own.
+- Where a new chat starts (read in the bb 0.52.1 build and its `account-pool`
+  skill 2026-12-29, the same fields in 0.52.0; not called live, UF-56). The
+  plugin's own «First tab» / «After machines» has no part in it:
+  - in the pool when `routing[provider]` is on (the default) and at least one
+    of the provider's accounts is enabled, the same on every host; else on the
+    host's own sign-in. `bb pool bypass` takes a single thread out;
+  - with a `parent` (`{mode, availability: {claude, codex}}`, the pool of the bb
+    server this one was started from) in `proxy` mode, on the parent's accounts
+    where `availability[provider]` is true, else on the host's sign-in; in
+    `isolate` mode on this server's own accounts;
+  - `accepting: false` answers 503;
+  - `active` under «stay» (the default) is the current account, and none before
+    the pool's first request; under «first» and «expiring first» the next one;
+    under «spread» every account chats are spread over;
+  - an account's `status` is `disabled`, `ready`, `held`, `exhausted` or
+    `error`. API-key accounts are in `status.get` only, `listResources` has the
+    OAuth ones;
+  - «stay» leaves its account past `switchThreshold` (0.98 by default, not in
+    `status.get`), only for an account below it. With a lowered threshold a new
+    chat may so get another account than the one named, one with quota.
 - The widgets show per provider the picked account, else the one with the
   most headroom.

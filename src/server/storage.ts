@@ -4,7 +4,7 @@
 import type { PluginKvStorage } from "@get-bb/plugin-sdk";
 import type { ClosedWindow } from "../shared/forecast";
 import type { HeldPace } from "../shared/pace";
-import type { CompactLogEntry, ProviderLimits } from "../shared/contract";
+import { newChatsSchema, type CompactLogEntry, type NewChatRoute, type ProviderLimits } from "../shared/contract";
 import { CARD_STYLE, LANG, type CardStyle, type Lang } from "../shared/setting-enums";
 import { emptyCostState, type CostState, type ModelGrowth, type Price } from "../shared/costs";
 import { byteLength, emptyTokenState, isCount, type DayEntry, type HourEntry, type ThreadEntry, type TokenState, threadsValue } from "../shared/tokens";
@@ -183,6 +183,8 @@ export interface PoolIndex {
   pollError: string | null;
   /** In pool order. */
   accounts: PoolEntry[];
+  /** Where new chats started at the last poll; absent when the pool did not say. */
+  newChats?: Record<string, NewChatRoute>;
 }
 
 export interface HostIndex {
@@ -391,9 +393,11 @@ export class Storage {
   async poolIndex(): Promise<PoolIndex | null> {
     const v = (await this.kv.get<unknown>(keys.poolIndex)) as PoolIndex | null;
     if (typeof v !== "object" || v === null || !Array.isArray(v.accounts)) return null;
+    const newChats = newChatsSchema.safeParse(v.newChats);
     return {
       polledAt: isNum(v.polledAt) ? v.polledAt : null,
       pollError: typeof v.pollError === "string" ? v.pollError : null,
+      ...(newChats.success ? { newChats: newChats.data } : {}),
       accounts: v.accounts.map(parsePoolEntry).filter((a): a is PoolEntry => a !== null),
     };
   }

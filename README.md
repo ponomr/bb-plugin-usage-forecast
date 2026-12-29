@@ -72,9 +72,11 @@ right edge and the two rings in the sidebar footer.
   press opens each one's tightest window, the share left and its reset. The
   limits card has the same block, also with the band off. It only informs: it
   switches nothing, and quota does not mean a model is available. It counts
-  readings up to 30 minutes old by the time the source took them, leaves hidden
-  providers out, and with the Account Pooler first offers only the account the
-  pool gives new chats. A used-up limit of one model family («Fable») does not
+  readings up to 30 minutes old by the time the source took them and leaves hidden
+  providers out. With the «Account Pooler» setting on, wherever its tab stands,
+  a provider the pool serves is judged by the account a new chat would get (the
+  tightest, when it can be one of several), and is not offered when the pool
+  does not tell which. A used-up limit of one model family («Fable») does not
   start it.
 - **Forecast to the reset.** From the current pace of the window, and from
   the pace of past windows of the same kind once the server has seen enough of
@@ -648,11 +650,12 @@ e-mail addresses in error texts are masked.
   passed the remembered count over several turns the plugin did not see is
   still counted for the excess alone.
   Hourly sums and threads are kept for 40 days, under 200 KB each.
-- The hint about quota to spare goes by the numbers of the thread's machine
-  while the «Account Pooler» setting is «After machines». The pool may still
-  give new chats its own account, which can have less left than the machine's
-  sign-in or nothing; its numbers are on the card's Pool tab. With «First tab»
-  the hint goes by the pool's account.
+- While the «Account Pooler» setting is off, the plugin does not read the pool:
+  the hint about quota to spare goes by the machine's own sign-in, also when bb
+  gives new chats a pool account. With the setting on, it offers no provider
+  whose new chats go to an API key, to a parent server's pool, or, before the
+  pool's first chat, to one of several accounts: the pool does not tell their
+  limits or its choice.
 - The hint leaves out limits from other plugins (Kimi, Gemini…) that do not say
   when they took their numbers. The card by the message field does not have it.
 - The last turn's cost needs proof from bb's turn events that the thread grew

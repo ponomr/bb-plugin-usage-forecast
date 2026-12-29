@@ -4,6 +4,18 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.105 — 2026-12-29
+
+### Fixed
+
+- The hint about quota to spare no longer promises the machine's quota when a
+  new chat would start on an Account Pooler account (UF-56). With the «Account
+  Pooler» setting on, wherever its tab stands, Claude Code and Codex are judged
+  by where the pool starts a new chat: the machine's sign-in when the pool does
+  not serve the provider, else the pool's account, the tightest when it can be
+  one of several. When the pool does not tell, the provider is not offered and
+  the hint says the pool's limits for new chats are unknown.
+
 ## 0.4.104 — 2026-12-29
 
 ### Added

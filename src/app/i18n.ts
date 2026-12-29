@@ -421,10 +421,10 @@ export const en = {
   // The hint for a used-up limit: other providers with quota to spare
   quotaHint: {
     title: "Quota to spare",
-    /** No candidate: by current data none has quota, the data is not current, or the pool names no account. */
+    /** No candidate: by current data none has quota, the data is not current, or the pool does not tell what a new chat gets. */
     none: "No provider has quota to spare",
     stale: "No fresh data on other providers",
-    unpicked: "The pool names no account for new chats",
+    unpicked: "Pool limits for new chats are unknown",
     /** The pool beside the host's name and beside a provider's. */
     pool: "pool",
     /** When the thread's own provider is back; `span` is null when a used-up window gives no reset time. */
@@ -741,7 +741,7 @@ export const ru: Strings = {
     title: "Запас квоты",
     none: "Нет провайдеров с запасом",
     stale: "Нет свежих данных о запасе",
-    unpicked: "Пул не указал аккаунт для новых чатов",
+    unpicked: "Лимиты пула для новых чатов неизвестны",
     pool: "пул",
     ownReset: (provider, span) => (span === null ? `сброс ${provider} неизвестен` : `сброс ${provider} через ${span}`),
     resetUnknown: "сброс неизвестен",

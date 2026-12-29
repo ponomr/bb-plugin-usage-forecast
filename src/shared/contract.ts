@@ -166,6 +166,18 @@ const poolAccountSchema = providerLimitsSchema.extend({
 });
 export type PoolAccount = z.infer<typeof poolAccountSchema>;
 
+/** The providers bb's Account Pooler can serve, by its own names. */
+export const POOL_PROVIDERS = { claude: "claude-code", codex: "codex" } as const;
+
+/**
+ * Where a new chat of a provider starts: `host` on the machine's own sign-in;
+ * a list of `accountId` on one of these pool accounts; `unknown` in the pool,
+ * on an account whose limits are not known here.
+ */
+const newChatRouteSchema = z.union([z.enum(["host", "unknown"]), z.array(z.string()).min(1)]);
+export type NewChatRoute = z.infer<typeof newChatRouteSchema>;
+export const newChatsSchema = z.record(z.string(), newChatRouteSchema);
+
 /** bb's Account Pooler as a limits source, when the `accountPool` setting is on. */
 const poolSchema = z.object({
   position: z.enum(POOL_POSITIONS),
@@ -175,6 +187,8 @@ const poolSchema = z.object({
   pollError: z.string().nullable(),
   /** In pool order. */
   accounts: z.array(poolAccountSchema),
+  /** By provider id, whatever `position` is; absent when the pool did not say. */
+  newChats: newChatsSchema.optional(),
 });
 export type PoolLimits = z.infer<typeof poolSchema>;
 

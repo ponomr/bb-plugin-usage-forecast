@@ -31,7 +31,11 @@ function server(providers: ProviderLimits[], over: Partial<LimitsSnapshot> = {})
 function account(over: Partial<PoolAccount> = {}, base = codex({}, [five(29, 160), week(34, 3)])): PoolAccount {
   return { ...base, accountId: "a1", number: 1, count: 1, picked: true, ...over };
 }
-const pool = (accounts: PoolAccount[], over: Partial<PoolLimits> = {}): PoolLimits => ({ position: "first", polledAt: NOW, pollError: null, accounts, ...over });
+/** The pool; a new Codex chat starts on its accounts marked `picked`, or on one it does not name. */
+const pool = (accounts: PoolAccount[], over: Partial<PoolLimits> = {}): PoolLimits => {
+  const picked = accounts.filter((a) => a.providerId === "codex" && a.picked === true).map((a) => a.accountId);
+  return { position: "first", polledAt: NOW, pollError: null, accounts, newChats: { "claude-code": "host", codex: picked.length > 0 ? picked : "unknown" }, ...over };
+};
 
 const thread = { providerId: "claude-code", hostId: "server" };
 const hintOf = (s: LimitsSnapshot, hidden: string[] = [], of: { providerId: string | null; hostId: string | null } = thread) => quotaHint(s, of, NOW, hidden);
@@ -100,57 +104,108 @@ describe("quotaHint, by the mock-up's situations", () => {
     expect(hintOf(server([claude(), codex({ status: "expired" })]))).toMatchObject({ candidates: [], leftOut: "stale" });
   });
 
-  it("pool first: the account for new chats stands for its provider", () => {
-    const h = hintOf(server([claude(), codex(), grok()], { pool: pool([account()]) }));
-    expect(offered(h)).toEqual(["codex Weekly limit 34 pool", "acp-grok Current session 51"]);
-    expect(h?.pool).toBe(false);
+  it("without the pool the host's own provider is offered", () => {
+    for (const p of [undefined, null]) expect(offered(hintOf(server([claude(), codex(), grok()], { pool: p })))).toEqual(["codex Weekly limit 42", "acp-grok Current session 51"]);
   });
 
-  it("pool after the hosts: the host's own provider is offered", () => {
-    expect(offered(hintOf(server([claude(), codex(), grok()], { pool: pool([account()], { position: "after" }) })))).toEqual([
-      "codex Weekly limit 42",
-      "acp-grok Current session 51",
-    ]);
+  // Where the pool's tab stands does not change where a new chat starts.
+  describe.each(["first", "after"] as const)("Account Pooler, tab %s", (position) => {
+    const by = (accounts: PoolAccount[], over: Partial<PoolLimits> = {}, others = [codex(), grok()]) =>
+      hintOf(server([claude(), ...others], { pool: pool(accounts, { position, ...over }) }));
+    const second = (over: Partial<PoolAccount> = {}, base?: ProviderLimits) => account({ accountId: "a2", number: 2, count: 2, ...over }, base);
+    const full = codex({}, [five(100, 160), week(34, 3)]);
+    const GROK_ONLY = ["acp-grok Current session 51"];
+
+    it("offers the account a new chat gets, by its numbers", () => {
+      const h = by([account()]);
+      expect(offered(h)).toEqual(["codex Weekly limit 34 pool", "acp-grok Current session 51"]);
+      expect(h).toMatchObject({ pool: false, leftOut: null });
+    });
+
+    it("does not promise the host's quota when that account has none", () => {
+      const h = by([account({}, full)]);
+      expect(offered(h)).toEqual(GROK_ONLY);
+      expect(h?.leftOut).toBeNull();
+      // Nor that of an account new chats do not get.
+      expect(offered(by([account({}, full), second({ picked: false })]))).toEqual(GROK_ONLY);
+    });
+
+    it("offers the account's quota when the host has none, or no sign-in", () => {
+      for (const p of [codex({}, [five(100, 130)]), codex({ status: "unauthenticated", observedAt: null }, []), codex({ status: "error" }, [])]) {
+        expect(offered(by([account()], {}, [p]))).toEqual(["codex Weekly limit 34 pool"]);
+      }
+    });
+
+    it("needs the provider on the host", () => {
+      for (const others of [[], [codex({ status: "not_installed", observedAt: null }, [])]]) expect(by([account()], {}, others)).toMatchObject({ candidates: [], leftOut: null });
+    });
+
+    it("goes by the host's sign-in when the pool leaves new chats there", () => {
+      expect(offered(by([account({ picked: false }, full)], { newChats: { codex: "host" } }))).toEqual(["codex Weekly limit 42", "acp-grok Current session 51"]);
+    });
+
+    it("of several accounts a new chat can get, goes by the tightest", () => {
+      expect(offered(by([account(), second({}, codex({}, [five(60, 160)]))]))).toEqual(["acp-grok Current session 51", "codex Current session 60 pool"]);
+      expect(offered(by([second({}, codex({}, [five(60, 160)])), account()]))).toEqual(["acp-grok Current session 51", "codex Current session 60 pool"]);
+      expect(offered(by([account(), second({}, full)]))).toEqual(GROK_ONLY);
+    });
+
+    it("does not offer what the pool does not tell, and says so", () => {
+      const unnamed = [
+        by([account({ picked: false })]),
+        by([account({ picked: undefined })], { newChats: undefined }),
+        by([account()], { newChats: {} }),
+        by([account()], { newChats: { codex: ["a1", "gone"] } }),
+        by([], { newChats: { codex: "unknown" } }),
+      ];
+      for (const h of unnamed) {
+        expect(offered(h)).toEqual(GROK_ONLY);
+        expect(h?.leftOut).toBe("unpicked");
+      }
+    });
+
+    it("does not offer old numbers, nor those of a pool that was not read", () => {
+      const stale = [
+        by([account({ observedAt: OLD, measuredAt: OLD })]),
+        by([account({ observedAt: null })]),
+        by([account({ status: "error", message: "down" })]),
+        by([account({ status: "error" })], { pollError: "down" }),
+        by([account(), second({ status: "error" })]),
+        by([account({}, codex({}, []))]),
+        by([account({}, codex({}, [five(29, -1), week(34, 3)]))]),
+        by([account()], { pollError: "no pool", newChats: undefined }),
+        by([account()], { polledAt: OLD }),
+        by([], { polledAt: null, newChats: undefined }),
+      ];
+      for (const h of stale) {
+        expect(offered(h)).toEqual(GROK_ONLY);
+        expect(h?.leftOut).toBe("stale");
+      }
+    });
+
+    it("leaves a hidden provider unsaid", () => {
+      for (const p of [pool([account()], { position }), pool([], { position, polledAt: null })]) {
+        expect(hintOf(server([claude(), codex()], { pool: p }), ["codex"])).toMatchObject({ candidates: [], leftOut: null });
+      }
+    });
+
+    it("a failed pool does not touch the providers it cannot serve", () => {
+      expect(offered(by([], { pollError: "no pool", newChats: undefined }, [grok()]))).toEqual(GROK_ONLY);
+    });
   });
 
-  it("a stale pool account, or one from a pool that cannot be read, is left out and not replaced by the host's", () => {
-    for (const p of [pool([account({ observedAt: OLD, measuredAt: OLD })]), pool([account({ observedAt: null })]), pool([account()], { pollError: "no pool" })]) {
-      const h = hintOf(server([claude(), codex(), grok()], { pool: p }));
-      expect(offered(h)).toEqual(["acp-grok Current session 51"]);
-      expect(h?.leftOut).toBe("stale");
+  it("the thread's own limit is not called used up by a sign-in or an account that stands in for the pool's", () => {
+    const own = (over: Partial<PoolAccount>) => account({ ...over }, claude());
+    for (const accounts of [[own({ status: "error" })], [own({ status: "error" }), own({ accountId: "a2", number: 2, picked: false })]]) {
+      expect(hintOf(server([claude(), codex()], { pool: pool(accounts) }))).toBeNull();
     }
-  });
-
-  it("a pool account that failed is not replaced by the host's sign-in, nor by an account new chats do not get", () => {
-    const failed = account({ status: "error", message: "down" });
-    const spare = account({ accountId: "a2", number: 2, picked: false });
-    for (const p of [pool([failed]), pool([failed], { pollError: "down" }), pool([failed, spare]), pool([spare, failed])]) {
-      const h = hintOf(server([claude(), codex(), grok()], { pool: p }));
-      expect(offered(h)).toEqual(["acp-grok Current session 51"]);
-      expect(h?.leftOut).toBe("stale");
-    }
-    // The same where the host lacks the provider; a hidden one stays unsaid.
-    for (const others of [[], [codex({ status: "not_installed", observedAt: null }, [])]]) {
-      expect(hintOf(server([claude(), ...others], { pool: pool([failed]) }))).toMatchObject({ candidates: [], leftOut: "stale" });
-      expect(hintOf(server([claude(), ...others], { pool: pool([failed]) }), ["codex"])).toMatchObject({ candidates: [], leftOut: null });
-    }
-    // The thread's own limit is not called used up by the host's sign-in either.
-    expect(hintOf(server([claude(), codex()], { pool: pool([account({ status: "error" }, claude())]) }))).toBeNull();
-    // One of several accounts for new chats answers: it stands for the provider.
-    expect(offered(hintOf(server([claude(), codex()], { pool: pool([failed, account({ accountId: "a2", number: 2 })]) })))).toEqual(["codex Weekly limit 34 pool"]);
-  });
-
-  it("an account the pool does not give new chats is not offered; without quota it is just that", () => {
-    for (const picked of [undefined, false]) {
-      expect(hintOf(server([claude(), codex()], { pool: pool([account({ picked })]) }))).toMatchObject({ candidates: [], leftOut: "unpicked" });
-    }
-    const full = account({ picked: undefined }, codex({}, [five(100, 160)]));
-    expect(hintOf(server([claude(), codex()], { pool: pool([full]) }))).toMatchObject({ candidates: [], leftOut: null });
+    // With the tab after the hosts the widgets show the host's sign-in, and the hint is about it.
+    expect(hintOf(server([claude(), codex()], { pool: pool([own({ status: "error" })], { position: "after", newChats: { codex: "host" } }) }))).toMatchObject({ pool: false });
   });
 
   it("a used-up pool account says it is the pool's", () => {
     const own = account({}, claude());
-    expect(hintOf(server([claude({}, [five(5, 80)]), codex()], { pool: pool([own]) }))).toMatchObject({ pool: true, candidates: [{ providerId: "codex", pool: false }] });
+    expect(hintOf(server([claude({}, [five(5, 80)]), codex()], { pool: pool([own], { newChats: { codex: "host" } }) }))).toMatchObject({ pool: true, candidates: [{ providerId: "codex", pool: false }] });
     expect(hintOf(server([claude(), codex()], { pool: pool([own], { pollError: "no pool" }) }))).toBeNull();
   });
 
@@ -220,13 +275,13 @@ describe("the hint in the band and in the card", () => {
 
   it("speaks Russian, and says apart that data is old and that none has quota", async () => {
     const settings = { language: "ru", percentMode: "left" };
-    const some = render(Banner, {}, hitBackend(server([claude({}, [five(100, null)]), codex({ observedAt: OLD }), grok()], { pool: pool([account({ providerId: "acp-pooled" })]) })), { settings });
+    const some = render(Banner, {}, hitBackend(server([claude({}, [five(100, null)]), codex(), provider("acp-old", [five(5, 60)], { observedAt: OLD }), grok()], { pool: pool([account()]) })), { settings });
     const line = within(await screen.findByTestId("quota-hint"));
     fireEvent.click(line.getByRole("button"));
-    expect(screen.getByTestId("quota-hint").textContent).toMatch(/Запас квоты · acp-pooled\u00a066% · acp-grok\u00a049%/);
+    expect(screen.getByTestId("quota-hint").textContent).toMatch(/Запас квоты · Codex\u00a066% · acp-grok\u00a049%/);
     expect(line.getByText("Server + пул · сброс Claude Code неизвестен")).toBeTruthy();
     // With the shares left all around, the percent needs no word.
-    expect(line.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["acp-pooled · пулНед · 66% · сброс через 3д", "acp-grok5ч · 49% · сброс через 55м"]);
+    expect(line.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Codex · пулНед · 66% · сброс через 3д", "acp-grok5ч · 49% · сброс через 55м"]);
     expect(line.getByText("Доступность моделей не проверена. Часть замеров исключена. Аккаунт пула — для новых чатов.")).toBeTruthy();
     some.unmount();
     const old = render(Banner, {}, hitBackend(server([claude(), codex({ observedAt: OLD })])), { settings });

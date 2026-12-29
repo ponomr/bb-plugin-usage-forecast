@@ -244,7 +244,8 @@ The hook installer and CI invoke package checks. Vitest exercises the following 
   (`pool.ts`: `sourceHosts` swaps in each provider's freest pool account
   when the pool is first), the used-up limit's hint of providers with quota to
   spare (`quota-hint-model.ts`: `providerHeadroom` over the thread host's current
-  numbers, by `observedAt`; `quota-hint.tsx`: its line in the band and block in
+  numbers, by `observedAt`, or over the pool account a new chat would get, by
+  `newChats` from `newChatRoutes` in the server's `pool.ts`; `quota-hint.tsx`: its line in the band and block in
   the card), the token view (`tokens-model.ts` periods,
   heatmap, weekly windows, tokens-per-percent and subscription payback model, `tokens-panel.tsx` the view, `home-tokens.tsx` the home
   page section with its setting), the open thread's cost with its last turn in
