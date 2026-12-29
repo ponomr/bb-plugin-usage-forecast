@@ -60,6 +60,23 @@ describe("Rings", () => {
     expect(container.querySelector("title")?.textContent).toBe("Claude Code · 5H: 92%, critical");
   });
 
+  // UF-54: the weekly ring has a part per day; a dash list is dash, gap, dash, gap…
+  it.each([
+    [0, 0, 0],
+    [1, 0, 0.2],
+    [50, 3, 0.5],
+    [100, 7, 0],
+  ])("fills the weekly ring: %s percent is %s whole days and %s of the next", (percent, days, rest) => {
+    const { container } = rtl(<Rings outer={null} inner={{ percent, tone: "red" }} title="t" />);
+    const circle = container.querySelector("[data-ring=inner]");
+    expect(circle?.getAttribute("pathLength")).toBe("7");
+    const dashes = (circle?.getAttribute("stroke-dasharray") ?? "").split(" ").map(Number).filter((_, i) => i % 2 === 0);
+    const day = 0.77;
+    expect(dashes).toHaveLength(days + 1);
+    expect(dashes.slice(0, days).every((d) => d === day)).toBe(true);
+    expect(dashes[days]).toBeCloseTo(rest * day, 2);
+  });
+
   it("P4: two rings without data are one dashed track", () => {
     const { container } = rtl(<Rings outer={null} inner={null} title="Usage limits: No limits data" />);
     expect(arc(container)).toBeNull();
