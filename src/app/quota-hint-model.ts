@@ -51,6 +51,20 @@ export interface QuotaHint {
 const general = (w: LimitWindow) => !w.model && !w.label.includes(":");
 const ahead = (w: LimitWindow, now: number) => w.resetsAt === null || w.resetsAt > now;
 
+/**
+ * With the pool first, the providers whose account for new chats did not
+ * answer. The widgets then show another account or the host's own sign-in
+ * (`poolReps`, `sourceHosts`): neither is what a new chat would get.
+ */
+function unreadInPool(snapshot: LimitsSnapshot, shown: readonly ProviderLimits[]): Set<string> {
+  const accounts = snapshot.pool?.position === "first" ? snapshot.pool.accounts : [];
+  const lost = accounts.filter((a) => {
+    const p = shown.find((s) => s.providerId === a.providerId);
+    return p === undefined || !isPoolAccount(p) || (a.picked === true && p.picked !== true);
+  });
+  return new Set(lost.map((a) => a.providerId));
+}
+
 /** Null unless the thread's own provider has, by a current reading, used up a window of all models. */
 export function quotaHint(
   snapshot: LimitsSnapshot | undefined,
@@ -66,16 +80,18 @@ export function quotaHint(
   const current = (p: ProviderLimits) =>
     p.status === "ok" && p.observedAt != null && now - p.observedAt <= STALE_AFTER_MS && (poolRead || !isPoolAccount(p));
 
+  const unread = unreadInPool(snapshot, host.providers);
+
   const own = host.providers.find((p) => p.providerId === thread.providerId);
-  if (own === undefined || !current(own)) return null;
+  if (own === undefined || unread.has(own.providerId) || !current(own)) return null;
   const hit = own.windows.filter((w) => general(w) && w.usedPercent >= 100 && ahead(w, now));
   if (hit.length === 0) return null;
   const resets = hit.map((w) => w.resetsAt).filter((at): at is number => at !== null);
 
-  let leftOut: QuotaHint["leftOut"] = null;
+  let leftOut: QuotaHint["leftOut"] = [...unread].some((id) => !isHidden(hidden, id)) ? "stale" : null;
   const known = new Map<string, ProviderLimits>();
   for (const p of host.providers) {
-    if (p === own || isHidden(hidden, p.providerId)) continue;
+    if (p === own || unread.has(p.providerId) || isHidden(hidden, p.providerId)) continue;
     // Not set up here, or no limits to read: nothing is missing.
     if (p.status === "not_installed" || p.status === "unauthenticated") continue;
     const windows = p.windows.filter(general);

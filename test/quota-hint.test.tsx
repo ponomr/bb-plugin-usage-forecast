@@ -121,6 +121,25 @@ describe("quotaHint, by the mock-up's situations", () => {
     }
   });
 
+  it("a pool account that failed is not replaced by the host's sign-in, nor by an account new chats do not get", () => {
+    const failed = account({ status: "error", message: "down" });
+    const spare = account({ accountId: "a2", number: 2, picked: false });
+    for (const p of [pool([failed]), pool([failed], { pollError: "down" }), pool([failed, spare]), pool([spare, failed])]) {
+      const h = hintOf(server([claude(), codex(), grok()], { pool: p }));
+      expect(offered(h)).toEqual(["acp-grok Current session 51"]);
+      expect(h?.leftOut).toBe("stale");
+    }
+    // The same where the host lacks the provider; a hidden one stays unsaid.
+    for (const others of [[], [codex({ status: "not_installed", observedAt: null }, [])]]) {
+      expect(hintOf(server([claude(), ...others], { pool: pool([failed]) }))).toMatchObject({ candidates: [], leftOut: "stale" });
+      expect(hintOf(server([claude(), ...others], { pool: pool([failed]) }), ["codex"])).toMatchObject({ candidates: [], leftOut: null });
+    }
+    // The thread's own limit is not called used up by the host's sign-in either.
+    expect(hintOf(server([claude(), codex()], { pool: pool([account({ status: "error" }, claude())]) }))).toBeNull();
+    // One of several accounts for new chats answers: it stands for the provider.
+    expect(offered(hintOf(server([claude(), codex()], { pool: pool([failed, account({ accountId: "a2", number: 2 })]) })))).toEqual(["codex Weekly limit 34 pool"]);
+  });
+
   it("an account the pool does not give new chats is not offered; without quota it is just that", () => {
     for (const picked of [undefined, false]) {
       expect(hintOf(server([claude(), codex()], { pool: pool([account({ picked })]) }))).toMatchObject({ candidates: [], leftOut: "unpicked" });
