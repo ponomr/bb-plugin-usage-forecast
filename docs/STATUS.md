@@ -6,14 +6,14 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Installed
 
-- 0.4.104 is installed on the owner's server host from the git source `^0.4.0`
+- 0.4.105 is installed on the owner's server host from the git source `^0.4.0`
   (checked 2026-12-29 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-23): `headerShow` icon, `floatWidget` off, `apiCost` home,
   `limitPushes` all at 90 %, `pollEvery` auto, `autoCompact` off,
   `summaryClearEnabled` on, `contextLimitTokens` and
   `codexContextLimitTokens` 300000, `subscriptionPrices` empty (the payback
   line falls back to the plans' public prices in `src/shared/plan-prices.ts`,
-  see «Checked live»), `accountPool` off.
+  see «Checked live»), `accountPool` off, `composerLimits` rings (changed 2026-12-29).
 - The BB marketplace lists the plugin self-published since 0.4.60 (crawl of
   2026-12-20 17:42 UTC: `listed`, version 0.4.60, `replaces: legacy`, no
   warnings). The live catalog (`https://getbb.app/marketplace/v2/marketplace.json`)
@@ -25,6 +25,14 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Checked live
 
+- 2026-12-29, 0.4.105, the installed version in a browser on the server, every
+  write from the page blocked. On the real answer no limit of the thread's
+  provider is used up and there is no hint. The pool is off here, so its modes
+  were seen on a changed answer only: with the pool's tab after the machines a
+  new chat on the machine's sign-in, on an account with quota, on a used-up one,
+  on an unknown one and in a pool without quota, with the tab first on an account
+  with and without quota, at 1280 px in English and two of them at 390 px in
+  Russian. Unchecked: a real Account Pooler.
 - 2026-12-29, 0.4.104, the installed version in a browser on the server, every
   write from the page blocked. On the server's real data, no limit of the
   thread's provider used up: no hint in the band or in the limits card. The hint
