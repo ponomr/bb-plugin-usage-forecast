@@ -147,6 +147,8 @@ export const en = {
   compactDidNotStart: "Compact did not start",
   /** The button's title when it summarises and clears. */
   summaryClearTitle: "Ask the agent for a summary, clear the context and send the summary back",
+  /** An estimate, so whole minutes; 0 stands for the last minute. */
+  cacheLeft: (minutes: number) => `Claude cache · ${minutes ? `≈ ${minutes} min` : "less than a minute"} left`,
   autoCompact: "Auto compact",
   autoCompactAt: (p: string) => `Auto compact ${p}`,
   autoCompactHint: "Auto compact for this thread. Threshold: settings or context card.",
@@ -494,6 +496,7 @@ export const ru: Strings = {
   compactBusyTitle: "Агент отвечает",
   compactDidNotStart: "Сжатие не запустилось",
   summaryClearTitle: "Попросить агента о пересказе, очистить контекст и отправить пересказ обратно",
+  cacheLeft: (minutes) => `Кэш Claude · осталось ${minutes ? `≈ ${minutes} мин` : "меньше минуты"}`,
   autoCompact: "Авто-компакт",
   autoCompactAt: (p) => `Авто-компакт ${p}`,
   autoCompactHint: "Авто-компакт треда. Порог — в настройках или карточке контекста.",

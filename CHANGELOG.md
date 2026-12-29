@@ -14,6 +14,12 @@ listed here.
   estimated fill gives «≈». The line is absent while auto-compact is off, the
   agent cannot compact or nothing is measured. It speaks of the plugin's own
   threshold, not of the point where the provider compacts by itself.
+- The same details show how long the prompt cache of an idle Claude Code thread
+  still lives: «Claude cache · ≈ 10 min left», with auto-compact off too
+  (UF-49). It is an estimate from the lifetime bb reports with the last turn.
+  The line goes when a message is sent, when the time is up and when bb reports
+  no lifetime. A compact planned before the cache expires has its own line
+  above it.
 
 ### Changed
 

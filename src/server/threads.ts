@@ -4,6 +4,7 @@
 // Host answers are parsed here, at the boundary.
 
 import { ACCOUNT_POOL, API_COST, AUTO_COMPACT, LANGUAGE, LIMIT_PUSHES, PERCENT_MODE, POLL_EVERY, resolveLang, type AccountPool, type ApiCost, type AutoCompact, type Lang, type LimitPushes, type PercentMode, type PollEvery } from "../shared/setting-enums";
+import { readCacheLife } from "../shared/compact-timing";
 import { z } from "zod";
 import {
   CONTEXT_LIMIT_DEFAULT_TOKENS,
@@ -340,7 +341,7 @@ export interface ThreadsSdk {
   /** `threads.events.list`: `limit` is a string, at most "100"; the next page starts after a seq. */
   events(args: {
     threadId: string;
-    types: ["thread/tokenUsage/updated"] | ["client/turn/requested"];
+    types: ["thread/tokenUsage/updated"] | ["client/turn/requested"] | typeof CACHE_EVENTS;
     order: "asc" | "desc";
     limit: string;
     afterSeq?: string;
@@ -370,6 +371,24 @@ export async function threadHostId(threads: ThreadsSdk, info: unknown): Promise<
   }
 }
 
+// A newer turn or context reset invalidates the previous usage even after reload.
+// Never search backwards for a row with a TTL.
+const CACHE_EVENTS = ["thread/tokenUsage/updated", "turn/started", "thread/context/cleared", "thread/compacted"] as const;
+
+async function cacheExpiry(threads: ThreadsSdk, threadId: string, now: number) {
+  try {
+    const page = await threads.events({ threadId, types: CACHE_EVENTS, order: "desc", limit: "1" });
+    const row = Array.isArray(page) ? page[0] : null;
+    if (row?.type !== "thread/tokenUsage/updated") return undefined;
+    const life = readCacheLife(row);
+    if (!life || life.at > now || life.at <= 0 || !Number.isSafeInteger(life.ttlMs)) return undefined;
+    const end = life.at + life.ttlMs;
+    return Number.isSafeInteger(end) && end > now ? end : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function readThreadState(deps: ThreadReaderDeps, threadId: string): Promise<ThreadState> {
   const now = (deps.now ?? Date.now)();
   const [info, context, metadata, settings, unsupported, cooldown] = await Promise.all([
@@ -382,9 +401,10 @@ export async function readThreadState(deps: ThreadReaderDeps, threadId: string):
   ]);
   const { providerId, active } = readThreadInfo(info);
   const override = parseOverride(metadata);
-  const [ctx, hostId] = await Promise.all([
+  const [ctx, hostId, cacheExpiresAt] = await Promise.all([
     measureThread(deps.storage, context, providerId, override, settings, now),
     threadHostId(deps.threads, info),
+    providerId === "claude-code" && (info as { status?: unknown } | null)?.status === "idle" ? cacheExpiry(deps.threads, threadId, now) : undefined,
   ]);
   const policy = effectivePolicy(override, settings);
   const compactSupported = providerId === null || !unsupported.includes(providerId);
@@ -393,6 +413,7 @@ export async function readThreadState(deps: ThreadReaderDeps, threadId: string):
     providerId,
     hostId,
     active,
+    ...(cacheExpiresAt === undefined ? {} : { cacheExpiresAt }),
     context: ctx,
     override,
     autoCompact: {

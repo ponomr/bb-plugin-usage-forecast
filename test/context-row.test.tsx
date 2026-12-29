@@ -2,8 +2,8 @@
 // The thread context card section: context panel, compact button, override.
 
 import { loadPluginApp } from "@get-bb/plugin-sdk/testing/app";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { CARD_SECTION_GROUP } from "../app";
 import { parseLimit, parseThreshold } from "../src/app/context-row";
 import { contextView } from "../src/app/model";
@@ -28,6 +28,42 @@ const thresholdInput = () => screen.findByRole("textbox", { name: "Auto compact 
 const limitInput = () => screen.findByRole("textbox", { name: "Thread limit, k tokens" }) as Promise<HTMLInputElement>;
 
 describe("context card section", () => {
+  it("shows the approximate Claude lifetime even with auto compact disabled", async () => {
+    const thread = threadState({ cacheExpiresAt: Date.now() + 600_000 });
+    render(Section, props, backend({ thread }), { settings: { language: "ru" } });
+    expect((await screen.findByTestId("context-details")).textContent).toContain("Кэш Claude · осталось ≈ 10 мин");
+  });
+
+  it("hides both countdowns while bb's thread list says the agent works, whatever the last answer was", async () => {
+    const autoCompact = { ...threadState().autoCompact, enabled: true, plannedAt: Date.now() + 420_000 };
+    const thread = threadState({ cacheExpiresAt: Date.now() + 600_000, autoCompact });
+    render(Section, props, backend({ thread }), { status: "idle" });
+    await screen.findByTestId("cache-left");
+    expect(screen.getByText("auto-compact planned in 7m")).toBeTruthy();
+    cleanup();
+    render(Section, props, backend({ thread }), { status: "active" });
+    await screen.findByTestId("context-details");
+    expect(screen.queryByTestId("cache-left")).toBeNull();
+    expect(screen.queryByText(/planned in/)).toBeNull();
+  });
+
+  it("rechecks the deadline on resume and hides the last minute at expiry", async () => {
+    const expiry = Date.now() + 300_000;
+    const thread = threadState({ cacheExpiresAt: expiry });
+    render(Section, props, backend({ thread }));
+    await screen.findByTestId("cache-left");
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(expiry - 45_000);
+      fireEvent(document, new Event("visibilitychange"));
+      expect(screen.getByTestId("cache-left").textContent).toContain("less than a minute");
+      act(() => { vi.advanceTimersByTime(45_000); });
+      expect(screen.queryByTestId("cache-left")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows the fill, free space, breakdown, the provider's own compact point and the effective threshold", async () => {
     const autoCompact = { enabled: true, thresholdPercent: 80, effectiveThresholdPercent: 76, effectiveThresholdTokens: 114_000, source: "settings" as const };
     render(Section, props, backend({ thread: threadState({ autoCompact }) }));

@@ -22,6 +22,7 @@ describe("autoCompactNext", () => {
     planned.autoCompact.plannedAt = NOW + 60_000;
     expect(autoCompactNext(planned, true, NOW)).toEqual({ kind: "planned", at: NOW + 60_000 });
     expect(autoCompactNext(on({ cooldownUntil: NOW + 5 }), true, NOW)).toEqual({ kind: "cooldown", until: NOW + 5 });
+    expect(autoCompactNext({ ...planned, active: true }, true, NOW)?.kind).not.toBe("planned");
     const stale = on({ cooldownUntil: NOW - 1 });
     stale.autoCompact.plannedAt = NOW - 1;
     expect(autoCompactNext(stale, true, NOW)?.kind).toBe("nextTurn");

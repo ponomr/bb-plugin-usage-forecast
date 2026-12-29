@@ -15,7 +15,7 @@ import { formatPercent } from "../shared/thresholds";
 import { CompactButton, ContextPanel, ContextSummary } from "./context-row";
 import { threadCostTitle, formatClock, formatSpan, formatTokens, shortWindowLabel, statusText } from "./format";
 import { autoCompactNext } from "./auto-compact-next";
-import { useCompact, useComposerThreadId, useExpanded, useHiddenProviders, useHideProvider, useNow, useProviderName, useSetOverride, useSnapshot, useThreadState, useTokens, type CompactState, useBandShown, useStrings } from "./hooks";
+import { useCompact, useComposerBusy, useComposerThreadId, useDeadlineNow, useExpanded, useHiddenProviders, useHideProvider, useNow, useProviderName, useSetOverride, useSnapshot, useContextState, useTokens, type CompactState, useBandShown, useStrings } from "./hooks";
 import { autoCompactOn, bannerView, bandAlert, contextView, headline, threadHost, windowView, type BannerView } from "./model";
 import { formatUsd } from "../shared/costs";
 import { formatTokenCount, type TokenPair } from "../shared/tokens";
@@ -331,11 +331,12 @@ export function Banner() {
 function Band() {
   const s = useStrings();
   const threadId = useComposerThreadId();
+  const busy = useComposerBusy();
   const snapshot = useSnapshot();
-  const thread = useThreadState(threadId);
+  const thread = useContextState(threadId, busy);
   const compact = useCompact(threadId);
   const [expanded, setExpanded] = useExpanded();
-  const now = useNow();
+  const now = useDeadlineNow(thread.data?.autoCompact.plannedAt);
   const hidden = useHiddenProviders();
   const nameOf = useProviderName();
   if (threadId === null) return null;
@@ -393,7 +394,7 @@ function Band() {
   }
 
   return (
-    <div className="@container flex flex-col gap-2 px-3 py-1.5 text-xs" data-testid="usage-banner" data-band={expanded ? "expanded" : alert ? "alert" : "full"}>
+    <div className="@container flex flex-col gap-2 px-3 py-1.5 text-xs [&:has([data-compact-plan])_[data-next=planned]]:hidden" data-testid="usage-banner" data-band={expanded ? "expanded" : alert ? "alert" : "full"}>
       {/* 42rem and wider: one row, never wrapped. The controls' box dissolves into it, so what
           comes next is cut first and the headline keeps its words. Narrower (a phone): the
           headline and the toggle share the first row; the controls take the next one when

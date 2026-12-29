@@ -106,8 +106,13 @@ export class AutoCompactor {
     return this.busy.has(threadId) || this.summaries.has(threadId);
   }
 
+  /** Detect a new turn across asynchronous reads, including a fast active/idle pair. */
+  turnGeneration(threadId: string): number {
+    return this.activity.get(threadId) ?? 0;
+  }
+
   onActive(threadId: string): void {
-    this.activity.set(threadId, (this.activity.get(threadId) ?? 0) + 1);
+    this.activity.set(threadId, this.turnGeneration(threadId) + 1);
     this.dropPlan(threadId);
   }
 
@@ -141,7 +146,7 @@ export class AutoCompactor {
     const cooldown = await storage.cooldownUntil(threadId);
     if (cooldown !== null && cooldown > this.now()) return;
 
-    const generation = this.activity.get(threadId) ?? 0;
+    const generation = this.turnGeneration(threadId);
     const info = readThreadInfo(await threads.get({ threadId }));
     if (info.active) return;
     const unsupported = info.providerId !== null && (await storage.unsupportedProviders(this.now())).includes(info.providerId);
@@ -153,6 +158,7 @@ export class AutoCompactor {
 
     if (expiresAt === undefined && settings.autoCompact === "cache") {
       const life = await this.cacheLife(threadId);
+      if (this.disposed || this.turnGeneration(threadId) !== generation) return;
       if (life !== null) {
         const plan = cachePlan(life);
         if (plan.runAt > this.now()) return this.plan(threadId, plan.runAt, plan.expiresAt);
@@ -166,7 +172,7 @@ export class AutoCompactor {
 
     // The agent may have started answering while the context was read.
     const again = readThreadInfo(await threads.get({ threadId }));
-    if (again.active || (this.activity.get(threadId) ?? 0) !== generation) {
+    if (again.active || this.turnGeneration(threadId) !== generation) {
       await this.record({
         threadId,
         providerId: info.providerId,
@@ -326,13 +332,13 @@ export class AutoCompactor {
     if (!ended) return fail("failed", `No summary within ${SUMMARY_WAIT_MS / 60_000} min; the context was not cleared`);
 
     // 2. The turn must have ended cleanly with a summary, and nothing new may have started.
-    const generation = this.activity.get(threadId) ?? 0;
+    const generation = this.turnGeneration(threadId);
     const info = readThreadInfo(await threads.get({ threadId }));
     if (info.active) return fail("cancelled", "The agent started answering; the context was not cleared");
     if (info.failed) return fail("failed", "The summary turn failed; the context was not cleared");
     const summary = readSummary(await threads.output({ threadId }));
     if (summary === null) return fail("failed", "The agent's answer is not a summary; the context was not cleared");
-    if ((this.activity.get(threadId) ?? 0) !== generation) {
+    if (this.turnGeneration(threadId) !== generation) {
       return fail("cancelled", "The agent started answering; the context was not cleared");
     }
 
@@ -466,7 +472,7 @@ export class AutoCompactor {
     const list = this.idleWaiters.get(threadId);
     if (!list) return;
     // An idle with no `thread.active` since the compact is not the end of the compact turn.
-    const generation = this.activity.get(threadId) ?? 0;
+    const generation = this.turnGeneration(threadId);
     const woken = list.filter((w) => generation > w.generation);
     const rest = list.filter((w) => generation <= w.generation);
     if (rest.length) this.idleWaiters.set(threadId, rest);

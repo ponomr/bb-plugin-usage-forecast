@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   experimental_usePluginId,
+  experimental_useSidebarThreads,
   experimental_useProviders,
   experimental_useRpcMutation,
   experimental_useRpcQuery,
@@ -272,6 +273,50 @@ export function useComposerThreadId(): string | null {
   return scope.kind === "thread" ? scope.threadId : null;
 }
 
+/** True from the moment the composer sends until its agent stops: earlier than any answer of the server. */
+export function useComposerBusy(): boolean {
+  const { isRunning, isSubmitting } = useComposer();
+  return isRunning || isSubmitting;
+}
+
+/** The same for the thread context card, which has no composer: bb's own live thread status. */
+export function useCardBusy(threadId: string): boolean {
+  const status = experimental_useSidebarThreads().threads.find((t) => t.id === threadId)?.status;
+  return status === "starting" || status === "active" || status === "stopping";
+}
+
+/**
+ * The thread's state without the two countdowns (the planned compact, the cache
+ * estimate) while they may belong to an earlier turn. A query keeps its last
+ * answer during a refetch and after a failed one, so they stay hidden while the
+ * thread is busy and then until a fresh answer arrives.
+ */
+export function useContextState(threadId: string | null, busy: boolean) {
+  const query = useThreadState(threadId);
+  const [waiting, setWaiting] = useState(false);
+  const refetch = useRef(query.refetch);
+  refetch.current = query.refetch;
+  useEffect(() => {
+    if (busy) {
+      setWaiting(true);
+      return;
+    }
+    if (!waiting) return;
+    let cancelled = false;
+    // Resolves on a failure too; `query.error` hides the countdowns then.
+    void refetch.current().then(() => {
+      if (!cancelled) setWaiting(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [busy, waiting, threadId]);
+  const state = query.data;
+  if (state === undefined || (!busy && !waiting && query.error === null && !state.active && state.threadId === threadId)) return query;
+  const autoCompact = { ...state.autoCompact, plannedAt: undefined };
+  return { ...query, data: { ...state, active: state.active || busy, cacheExpiresAt: undefined, autoCompact } };
+}
+
 export interface CompactState {
   pending: boolean;
   /** Why the last compact did not start, until the next attempt. */
@@ -437,6 +482,27 @@ function subscribePhone(onChange: () => void): () => void {
 /** True in a window narrower than 40rem, where Tailwind's `sm:` stops. */
 export function usePhone(): boolean {
   return useSyncExternalStore(subscribePhone, () => phoneQuery()?.matches ?? false);
+}
+
+/**
+ * The current time for countdowns: re-renders every minute, at each deadline
+ * and when the page is shown again, as a hidden page's timers may be late. A
+ * timer may also fire a moment early: `now` in the dependencies sets the next one.
+ */
+export function useDeadlineNow(...deadlines: (number | undefined)[]): number {
+  const [, setTick] = useState(0);
+  const now = Date.now();
+  const next = Math.min(now + 60_000, ...deadlines.filter((at) => at !== undefined && at > now) as number[]);
+  useEffect(() => {
+    const update = () => setTick((n) => n + 1);
+    const timer = setTimeout(update, next - now);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [next, now]);
+  return now;
 }
 
 /** Re-renders every minute so "resets in 2h" and "5m ago" stay current. */
