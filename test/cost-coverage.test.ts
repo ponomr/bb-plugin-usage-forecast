@@ -176,6 +176,16 @@ describe("the payback of a period whose cost is not whole (UF-50)", () => {
     expect((await x.show("today")).ratios).toEqual({ "claude-code": 6.1 });
   });
 
+  it("stays whole when a thread from before the plugin spent no tokens", async () => {
+    const x = install();
+    await x.counter().backfill();
+    await x.spend("thr_a", NOW - HOUR_MS, MILLION, "known");
+    x.threads.thread("thr_empty", "claude-code", null).tokenEvent("thr_empty", day(3), { totalTokens: 0 });
+    await x.counter().collectOld();
+    expect((await x.storage.tokenState()).oldThreadsDone).toBe(true);
+    expect((await x.storage.costState()).gaps ?? {}).toEqual({});
+  });
+
   it("over all time stays hidden after the tokens of a left out turn moved to the UTC day before its own", async () => {
     const x = install();
     // Midnights of UTC+4: a turn at 01:30 there is of the day before by UTC.
