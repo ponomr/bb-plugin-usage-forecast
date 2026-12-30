@@ -13,7 +13,7 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
   `summaryClearEnabled` on, `contextLimitTokens` and
   `codexContextLimitTokens` 300000, `subscriptionPrices` empty (the payback
   line falls back to the plans' public prices in `src/shared/plan-prices.ts`,
-  see «Checked live»), `accountPool` off, `composerLimits` rings (changed 2026-12-29).
+  see «Checked live»), `accountPool` off, `composerLimits` bars (changed 2026-12-29 21:40 UTC).
 - The BB marketplace lists the plugin self-published since 0.4.60 (crawl of
   2026-12-20 17:42 UTC: `listed`, version 0.4.60, `replaces: legacy`, no
   warnings). The live catalog (`https://getbb.app/marketplace/v2/marketplace.json`)
