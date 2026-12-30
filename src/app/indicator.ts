@@ -6,7 +6,7 @@
 
 import type { HostLimits, LimitsSnapshot, PoolLimits, ProviderLimits } from "../shared/contract";
 import { paceRank, type PaceState } from "../shared/pace";
-import { formatClock, limitPercentText, providerName, statusText, windowLabel, type NameOf } from "./format";
+import { formatClock, providerName, statusText, windowText, type NameOf } from "./format";
 import type { Strings } from "./i18n";
 import { hostStale, keptFrom, windowView, withoutForecast } from "./model";
 import { accountGroups, hostName } from "../shared/accounts";
@@ -230,10 +230,8 @@ export function worstSource(s: Strings, worst: Pick<WorstWindow, "hostName" | "p
 /** The ring's title, e.g. "laptop · Claude Code · 5H: 92%, critical". */
 export function indicatorTitle(s: Strings, worst: WorstWindow | null, now: number, nameOf: NameOf = (id) => providerName(s, id)): string {
   if (worst === null) return `${s.indicatorLabel}: ${s.noLimitsData}`;
-  const value = limitPercentText(s, worst.usedPercent);
-  const parts = [nameOf(worst.providerId), windowLabel(s, worst.label, worst.model)];
+  const parts = [nameOf(worst.providerId), windowText(s, worst, worst.state)];
   const source = worstSource(s, worst);
   if (source !== null) parts.unshift(source);
-  const state = worst.state === null ? "" : `, ${s.paceStateName[worst.state]}`;
-  return `${parts.join(" · ")}: ${value}${state}${staleNote(s, worst.staleAt, now)}`;
+  return `${parts.join(" · ")}${staleNote(s, worst.staleAt, now)}`;
 }

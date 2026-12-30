@@ -31,6 +31,11 @@ export function headerWindows(provider: ProviderLimits): { session: LimitWindow 
   return { session, weekly };
 }
 
+/** The ones of the two windows that are there, the 5-hour one first. */
+export function bothWindows({ session, weekly }: { session: LimitWindow | null; weekly: LimitWindow | null }): LimitWindow[] {
+  return [session, weekly].filter((w) => w !== null);
+}
+
 /**
  * `thread`: the open thread's state, undefined while it loads or outside a
  * thread. Null when no provider has either window.

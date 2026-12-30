@@ -1,7 +1,8 @@
 // Keyboard moves shared by the widgets: arrows inside a row of choices (host
-// tabs, the token views' switches) and Tab kept inside an open card.
+// tabs, the token views' switches), Tab kept inside an open card, and what
+// closes one.
 
-import type { KeyboardEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent } from "react";
 
 const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
@@ -38,4 +39,29 @@ export function loopTab(e: KeyboardEvent<HTMLElement>): void {
   if (to === null) return;
   e.preventDefault();
   to.focus();
+}
+
+/**
+ * Closes an open card: Escape with `close(true)`, to give the focus back to
+ * what opened it; a press outside `parts` (the card and its button) with
+ * `close(false)`, unless `outside` is false.
+ */
+export function useDismiss(parts: () => readonly (Element | null)[], close: (refocus: boolean) => void, { active = true, outside = true } = {}): void {
+  const latest = useRef({ parts, close });
+  latest.current = { parts, close };
+  useEffect(() => {
+    if (!active) return;
+    const press = (e: PointerEvent) => {
+      if (!latest.current.parts().some((part) => part?.contains(e.target as Node))) latest.current.close(false);
+    };
+    const escape = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") latest.current.close(true);
+    };
+    if (outside) document.addEventListener("pointerdown", press);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", press);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [active, outside]);
 }

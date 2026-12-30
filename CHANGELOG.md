@@ -4,6 +4,17 @@ Every release is a `vX.Y.Z` tag on the merge commit. Versions before 0.3.0 were
 developed under the name `usage-limits` in a private repository and are not
 listed here.
 
+## 0.4.106 — 2026-12-30
+
+### Changed
+
+- The Tokens widget shows its last answer while the fresh one loads only when
+  that answer is for the same days. On the first opening of a day it says
+  «Loading…» instead of yesterday's numbers moved by a day.
+- Internal: stored values are read through zod schemas, the two walks over the
+  threads share one loop, and repeated helpers were merged. No other change in
+  what the plugin shows or does.
+
 ## 0.4.105 — 2026-12-29
 
 ### Fixed

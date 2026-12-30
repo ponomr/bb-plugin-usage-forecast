@@ -15,8 +15,8 @@ auto-compact without open clients.
   the RPC contract and the pure logic all of them use.
 - Read [`ARCHITECTURE.md`](ARCHITECTURE.md) when you look for the file that owns a
   behaviour, before you add a module or move code between them. Its section «What each
-  part does» explains the parts, its tables list the modules; update both when you
-  add, move or delete one. The tables' import columns lag behind: check them in the code.
+  part does» explains the parts, its table lists the modules; update both when you
+  add, move or delete one.
 - `accountGroups` (`src/shared/accounts.ts`) is the one account grouping: the sidebar
   card and the CLI both use it.
 - `src/shared/plan-prices.ts` names its sources and the date read in its header:

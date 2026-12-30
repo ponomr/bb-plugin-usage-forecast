@@ -18,7 +18,7 @@ import { ResetCreditsRow } from "./reset-credits";
 import { planText } from "../shared/plan";
 import { WindowRow } from "./banner-windows";
 import { formatClock, statusText, windowLabel } from "./format";
-import { headerWindows } from "./header-model";
+import { bothWindows, headerWindows } from "./header-model";
 import { errorText, useCardStyle, useHiddenProviders, useNow, useProviderName, useSnapshot, useStrings } from "./hooks";
 import { choiceKeys } from "./keys";
 import { indicatorView, type IndicatorProvider } from "./indicator";
@@ -38,8 +38,7 @@ import { WindowFigure, WindowFigureLine, WindowRing } from "./window-figure";
 function WindowsLarge({ provider, now, rings }: { provider: ProviderLimits; now: number; rings: boolean }) {
   const s = useStrings();
   if (provider.windows.length === 0) return null;
-  const { session, weekly } = headerWindows(provider);
-  const known = [session, weekly].filter((w) => w !== null);
+  const known = bothWindows(headerWindows(provider));
   const large = known.length > 0 ? known : provider.windows.slice(0, 2);
   const small = provider.windows.filter((w) => !large.includes(w));
   const Figure = rings ? WindowRing : WindowFigure;

@@ -24,163 +24,93 @@ flowchart LR
 
 ## Modules
 
-Local imports use file stems except for the pool and codex-resets modules.
-
-| Path | Owns | Imports |
-|---|---|---|
-| app.tsx | Register app slots | banner, composer-limits, context-row, float-widget, header-widget, home-tokens, hooks, i18n, indicator-store, preview-section, ring-icon, settings-section, sidebar-card, @get-bb/plugin-sdk/app |
-| components/ui/button.tsx | Button | motion, utils, @radix-ui/react-slot, class-variance-authority, react |
-| components/ui/coarse-pointer-sizing.ts | Pointer sizes | — |
-| components/ui/input.tsx | Input | coarse-pointer-sizing, motion, utils, react |
-| components/ui/motion.ts | Motion | — |
-| host.ts | Host dispatch | codex-app-server, src/shared/codex-resets.ts, messages, @get-bb/plugin-sdk/host |
-| lib/utils.ts | Class merging | clsx, tailwind-merge |
-| server.ts | Server wiring | i18n, auto-compact, cli, src/server/codex-resets.ts, extra-sources, form-language, limit-notifier, poller, src/server/pool.ts, prices, rpc, storage, threads, token-counter, turn-poll, src/shared/codex-resets.ts, contract, setting-enums, @get-bb/plugin-sdk, zod |
-| src/app/auto-compact-next.ts | Auto-compact next step | contract |
-| src/app/banner-windows.tsx | Limit rows and bars | utils, format, hooks, model, reset-credits, ui, contract, plan, thresholds |
-| src/app/banner.tsx | Composer band | button, auto-compact-next, banner-windows, card-actions, context-row, format, header-model, hooks, model, quota-hint, quota-hint-model, settings-section, thread-cost, ui, contract, plan, thresholds, tokens, react |
-| src/app/card-actions.tsx | Card controls | utils, format, hooks, ui, setting-enums, react |
-| src/app/composer-limits.tsx | Tile beside the model picker, phone line and their card | utils, banner-windows, format, header-model, header-widget, hooks, i18n, indicator, keys, model, ring, store, ui, window-figure, contract, setting-enums, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
-| src/app/context-row.tsx | Context panel | button, input, auto-compact-next, format, hooks, i18n, model, ui, contract, thresholds, @get-bb/plugin-sdk/app, react |
-| src/app/float-widget.tsx | Floating widget | format, header-model, hooks, i18n, model, ring-icon, ui, contract, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
-| src/app/format.ts | Display formatting | i18n, contract, thresholds, windows |
-| src/app/header-model.ts | Header projection | i18n, indicator, model, contract |
-| src/app/header-widget.tsx | Header overlay | format, header-model, hooks, i18n, indicator, model, sidebar-card, thread-cost, ui, contract, setting-enums, thresholds, @get-bb/plugin-sdk/app, react, react-dom |
-| src/app/home-tokens.tsx | Home widget | hooks, tokens-panel, @get-bb/plugin-sdk/app, react |
-| src/app/hooks.ts | SDK subscriptions | i18n, store, tokens-model, contract, hidden-providers, setting-enums, subscription-prices, tokens, @get-bb/plugin-sdk/app, react |
-| src/app/i18n.ts | Bilingual text | tokens-model, contract, pace, setting-enums, summary |
-| src/app/indicator-store.ts | Indicator feeder | format, header-model, hooks, i18n, indicator, model, store, contract, setting-enums, @get-bb/plugin-sdk/app, react |
-| src/app/indicator.ts | Worst window | format, i18n, model, src/app/pool.ts, accounts, contract, hidden-providers, pace, thresholds |
-| src/app/keys.ts | Keyboard moves | react |
-| src/app/model.ts | Band projections | format, i18n, src/app/pool.ts, contract, forecast, hidden-providers, pace, thresholds, windows |
-| src/app/pool.ts | Pool projection | contract, headroom |
-| src/app/preview-section.tsx | Live preview | banner, composer-limits, float-widget, header-widget, hooks, ring-icon, sidebar-card, react |
-| src/app/quota-hint-model.ts | Which providers have quota to spare | accounts, contract, headroom, hidden-providers, model, src/app/pool.ts |
-| src/app/quota-hint.tsx | Used-up limit's hint in the band and the card | format, hooks, i18n, quota-hint-model, ui, contract, thresholds, @get-bb/plugin-sdk/app, react |
-| src/app/reset-credits.tsx | Credit confirmation | button, utils, format, hooks, ui, src/shared/codex-resets.ts, react |
-| src/app/ring.tsx | One percent as a ring | utils, ui, thresholds |
-| src/app/ring-icon.tsx | Footer arcs | utils, indicator-store, model, theme, ui, thresholds, react |
-| src/app/settings-section.tsx | Plugin settings | button, format, hooks, model, ui, contract, setting-enums, @get-bb/plugin-sdk/app |
-| src/app/sidebar-card.tsx | Provider cards | utils, banner, card-actions, format, hooks, i18n, indicator, model, src/app/pool.ts, quota-hint, reset-credits, ui, src/shared/codex-resets.ts, contract, plan, @get-bb/plugin-sdk/app, react |
-| src/app/store.ts | External stores | — |
-| src/app/theme.ts | Dark mode | react |
-| src/app/thread-cost.tsx | Open thread's cost and its last turn | format, hooks, ui, contract, costs |
-| src/app/tokens-last.ts | Stored last token answer | contract, hooks, tokens, windows |
-| src/app/tokens-model.ts | Token periods, heatmap and weekly windows | accounts, contract, plan-prices, plan, subscription-prices, tokens, windows |
-| src/app/tokens-panel.tsx | Tokens view | button, utils, format, hooks, i18n, store, theme, tokens-model, ui, contract, costs, provider-colors, subscription-prices, tokens, windows, @get-bb/plugin-sdk/app, react |
-| src/app/ui.tsx | Shared controls | utils, model, thresholds |
-| src/app/window-figure.tsx | Big-numbers and ring figures | contract, format, hooks, i18n, model, ring, ui |
-| src/host/claude-plan.ts | Claude plan from `claude auth status` | messages, node:child_process, src/shared/claude-plan.ts |
-| src/host/codex-app-server.ts | Codex subprocess | node:child_process, node:readline |
-| src/server/auto-compact.ts | Compaction policy | i18n, messages, storage, threads, compact-timing, contract, summary |
-| src/server/claude-plan.ts | Claude plan multiplier | messages, plan, poller, src/shared/claude-plan.ts |
-| src/server/cli-format.ts | CLI presentation | accounts, src/shared/codex-resets.ts, contract, forecast, headroom, hidden-providers, pace, plan, thresholds, windows |
-| src/server/cli.ts | CLI commands | cli-format, src/server/codex-resets.ts, rpc, threads, token-counter, accounts, contract, headroom, hidden-providers, thresholds, tokens, @get-bb/plugin-sdk |
-| src/server/codex-resets.ts | Reset cache | src/shared/codex-resets.ts, contract, messages, node:crypto |
-| src/server/extra-sources.ts | Other plugins' limits | poller, src/server/pool.ts, messages, zod |
-| src/server/form-language.ts | Form reload | messages, setting-enums |
-| src/server/limit-notifier.ts | Limit pushes | format, i18n, messages, storage, threads, accounts, forecast, hidden-providers, thresholds, windows |
-| src/server/poller.ts | Host polling | messages, provider-data, storage, contract |
-| src/server/pool.ts | Pool source | messages, poller, storage, contract, headroom, setting-enums, node:crypto, zod |
-| src/server/prices.ts | API price table | storage, costs |
-| src/server/provider-data.ts | Provider parsing and grouping | messages, storage, contract, forecast, pace, plan, windows, zod |
-| src/server/rpc.ts | RPC service | auto-compact, src/server/codex-resets.ts, poller, src/server/pool.ts, storage, threads, contract, hidden-providers, setting-enums |
-| src/server/settings-move.ts | One-time settings move | setting-enums, storage, @get-bb/plugin-sdk |
-| src/server/storage.ts | KV persistence | contract, costs, forecast, pace, setting-enums, tokens, @get-bb/plugin-sdk |
-| src/server/threads.ts | Thread operations | storage, compact-timing, contract, hidden-providers, setting-enums, zod |
-| src/server/token-counter.ts | Token collection | storage, threads, contract, costs, tokens, turn-proof, windows |
-| src/server/turn-poll.ts | Poll after a turn | — |
-| src/shared/accounts.ts | Account grouping | contract |
-| src/shared/claude-plan.ts | Claude plan host schemas | zod |
-| src/shared/codex-resets.ts | Host schemas | @get-bb/plugin-sdk, zod |
-| src/shared/compact-timing.ts | Compaction timing | — |
-| src/shared/contract.ts | RPC schemas | src/shared/codex-resets.ts, pace, setting-enums, @get-bb/plugin-sdk, zod |
-| src/shared/costs.ts | Cost ledger | tokens, windows |
-| src/shared/forecast.ts | Window projection | thresholds, windows |
-| src/shared/headroom.ts | CLI verdicts | accounts, contract, forecast, hidden-providers, pace, thresholds |
-| src/shared/hidden-providers.ts | Provider visibility | — |
-| src/shared/messages.ts | Message cleaning | — |
-| src/shared/pace.ts | Pace hysteresis | forecast, thresholds |
-| src/shared/plan-prices.ts | Plan prices | — |
-| src/shared/plan.ts | Plan labels | — |
-| src/shared/provider-colors.ts | Provider colours | — |
-| src/shared/setting-enums.ts | Fixed-value settings | — |
-| src/shared/subscription-prices.ts | Subscription prices | — |
-| src/shared/summary.ts | Summary protocol | — |
-| src/shared/thresholds.ts | Alert thresholds | — |
-| src/shared/tokens.ts | Token arithmetic | setting-enums, windows |
-| src/shared/turn-proof.ts | Proof of a single finished turn | tokens |
-| src/shared/windows.ts | Window identity | — |
-
-The hook installer and CI invoke package checks. Vitest exercises the following modules with local fixtures.
-
-| Test or fixture | Local imports |
+| Path | Owns |
 |---|---|
-| test/app-fixtures.tsx | src/shared/contract.ts, src/shared/windows.ts |
-| test/auto-compact-next.test.ts | src/app/auto-compact-next.ts, test/app-fixtures.tsx |
-| test/auto-compact.test.ts | src/server/auto-compact.ts, src/server/storage.ts, src/server/threads.ts, test/helpers.ts |
-| test/band-resets.test.tsx | app.tsx, test/app-fixtures.tsx |
-| test/banner-fixtures.tsx | app.tsx, src/app/hooks.ts, src/shared/windows.ts, test/app-fixtures.tsx |
-| test/banner-hosts.test.tsx | app.tsx, test/app-fixtures.tsx |
-| test/banner-providers.test.tsx | src/app/model.ts, src/shared/contract.ts, test/app-fixtures.tsx, test/banner-fixtures.tsx |
-| test/banner.test.tsx | src/app/model.ts, src/shared/contract.ts, src/shared/windows.ts, test/app-fixtures.tsx, test/banner-fixtures.tsx |
-| test/card-style.test.tsx | src/app/sidebar-card.tsx, test/app-fixtures.tsx |
-| test/claude-plan.test.ts | src/host/claude-plan.ts, src/server/claude-plan.ts, src/shared/claude-plan.ts, test/helpers.ts |
-| test/cli-headroom.fixture.ts | src/shared/contract.ts, src/shared/forecast.ts, src/shared/windows.ts |
-| test/cli-headroom.test.ts | src/server/cli.ts, src/server/rpc.ts, src/shared/contract.ts, src/shared/headroom.ts, src/shared/windows.ts, test/cli-headroom.fixture.ts |
-| test/cli.test.ts | src/server/auto-compact.ts, src/server/cli.ts, src/server/poller.ts, src/server/rpc.ts, src/server/threads.ts, src/server/token-counter.ts, src/shared/contract.ts, src/shared/forecast.ts, src/shared/windows.ts, test/helpers.ts |
-| test/closed-windows.test.ts | src/server/poller.ts, src/shared/windows.ts, test/helpers.ts |
-| test/codex-resets-card.test.tsx | src/app/sidebar-card.tsx, test/app-fixtures.tsx |
-| test/codex-resets.test.ts | src/host/codex-app-server.ts, src/server/cli.ts, src/server/codex-resets.ts, src/server/rpc.ts, src/shared/codex-resets.ts, src/shared/contract.ts, test/helpers.ts |
-| test/compact-timing.test.ts | src/shared/compact-timing.ts, src/shared/setting-enums.ts |
-| test/composer-limits.test.tsx | app.tsx, src/app/header-model.ts, src/app/i18n.ts, src/shared/windows.ts, test/app-fixtures.tsx |
-| test/context-row.test.tsx | app.tsx, src/app/context-row.tsx, src/app/model.ts, test/app-fixtures.tsx |
-| test/control-sizes.test.tsx | src/app/sidebar-card.tsx, test/app-fixtures.tsx, test/banner-fixtures.tsx |
-| test/cost-coverage.test.ts | src/app/tokens-model.ts, src/server/storage.ts, src/server/token-counter.ts, src/shared/contract.ts, src/shared/costs.ts, src/shared/windows.ts, test/helpers.ts |
-| test/costs.test.ts | src/shared/costs.ts, src/shared/tokens.ts, src/shared/windows.ts |
-| test/extra-sources.test.ts | src/server/extra-sources.ts |
-| test/float-widget.test.tsx | app.tsx, src/app/float-widget.tsx, src/shared/windows.ts, test/app-fixtures.tsx |
-| test/forecast.test.ts | src/shared/contract.ts, src/shared/forecast.ts, src/shared/thresholds.ts, src/shared/windows.ts |
-| test/form-language.test.ts | server.ts, src/app/i18n.ts, src/server/form-language.ts, src/shared/setting-enums.ts |
-| test/format.test.ts | src/app/format.ts, src/app/i18n.ts, src/shared/windows.ts |
-| test/header.test.tsx | src/app/card-actions.tsx, src/app/header-model.ts, src/app/header-widget.tsx, src/app/hooks.ts, src/app/i18n.ts, src/shared/windows.ts, test/app-fixtures.tsx |
-| test/headroom.test.ts | src/shared/contract.ts, src/shared/forecast.ts, src/shared/headroom.ts, src/shared/pace.ts, src/shared/windows.ts |
-| test/helpers.ts | src/server/storage.ts, src/server/threads.ts, src/shared/windows.ts |
-| test/hidden-providers.test.ts | src/server/rpc.ts, src/shared/hidden-providers.ts |
-| test/hosts-cli-push.test.ts | src/server/cli.ts, src/server/limit-notifier.ts, src/server/storage.ts, src/server/threads.ts, src/shared/contract.ts, src/shared/windows.ts, test/helpers.ts |
-| test/indicator.test.ts | src/app/i18n.ts, src/app/indicator.ts, src/shared/contract.ts, src/shared/pace.ts, src/shared/windows.ts |
-| test/limit-notifier.test.ts | src/server/limit-notifier.ts, src/server/storage.ts, src/server/threads.ts, src/shared/windows.ts, test/helpers.ts |
-| test/limits.test.ts | src/server/threads.ts, src/shared/contract.ts, test/helpers.ts |
-| test/model.test.ts | src/app/format.ts, src/app/i18n.ts, src/app/model.ts, src/shared/contract.ts, src/shared/forecast.ts, src/shared/setting-enums.ts, src/shared/windows.ts |
-| test/overview.test.ts | — |
-| test/pace.test.ts | src/shared/forecast.ts, src/shared/pace.ts, src/shared/windows.ts |
-| test/palette.test.ts | src/app/ui.tsx |
-| test/plan-prices.test.ts | src/shared/plan-prices.ts |
-| test/plan.test.ts | src/shared/plan.ts |
-| test/plugin.test.ts | server.ts, src/shared/contract.ts, src/shared/windows.ts, test/helpers.ts |
-| test/poller-hosts.test.ts | src/server/poller.ts, src/server/storage.ts, src/shared/accounts.ts, src/shared/windows.ts, test/helpers.ts |
-| test/poller.test.ts | src/server/limit-notifier.ts, src/server/poller.ts, src/server/storage.ts, src/shared/contract.ts, src/shared/messages.ts, src/shared/windows.ts, test/helpers.ts |
-| test/pool-app.test.ts | src/app/i18n.ts, src/app/indicator.ts, src/app/model.ts, src/app/pool.ts, src/server/cli.ts, src/server/rpc.ts, src/shared/contract.ts, src/shared/headroom.ts, src/shared/windows.ts, test/cli-headroom.fixture.ts |
-| test/pool.test.ts | src/server/pool.ts, src/server/storage.ts, src/shared/setting-enums.ts, src/shared/windows.ts, test/helpers.ts |
-| test/prices.test.ts | src/server/prices.ts, src/server/storage.ts |
-| test/provider-colors.test.ts | src/shared/provider-colors.ts |
-| test/quota-hint.test.tsx | app.tsx, src/app/quota-hint-model.ts, src/app/sidebar-card.tsx, src/shared/contract.ts, src/shared/windows.ts, test/app-fixtures.tsx |
-| test/ring-icon.test.tsx | app.tsx, src/app/hooks.ts, src/app/indicator-store.ts, src/app/ring-icon.tsx, test/app-fixtures.tsx |
-| test/settings-move.test.ts | server.ts, src/server/form-language.ts, src/server/settings-move.ts |
-| test/settings.test.tsx | app.tsx, src/app/format.ts, src/app/i18n.ts, src/shared/setting-enums.ts, src/shared/windows.ts, test/app-fixtures.tsx |
-| test/sidebar-card.test.tsx | app.tsx, src/app/hooks.ts, src/app/i18n.ts, src/app/model.ts, src/app/sidebar-card.tsx, src/shared/windows.ts, test/app-fixtures.tsx |
-| test/storage-hosts.test.ts | src/server/storage.ts, src/shared/windows.ts, test/helpers.ts |
-| test/subscription-prices.test.ts | src/shared/subscription-prices.ts |
-| test/summary-clear.test.ts | src/app/format.ts, src/app/i18n.ts, src/server/auto-compact.ts, src/server/threads.ts, src/shared/summary.ts, test/helpers.ts |
-| test/thread-host.test.ts | src/server/threads.ts, test/helpers.ts |
-| test/token-counter.test.ts | src/server/storage.ts, src/server/token-counter.ts, src/shared/windows.ts, test/helpers.ts |
-| test/tokens-last.test.tsx | src/app/home-tokens.tsx, src/app/tokens-last.ts, src/app/tokens-model.ts, src/shared/contract.ts, src/shared/windows.ts, test/app-fixtures.tsx |
-| test/tokens-model.test.ts | src/app/tokens-model.ts, src/shared/contract.ts, src/shared/windows.ts, test/app-fixtures.tsx |
-| test/tokens-panel.test.tsx | src/app/home-tokens.tsx, src/app/tokens-model.ts, src/app/tokens-panel.tsx, src/shared/contract.ts, src/shared/windows.ts, test/app-fixtures.tsx |
-| test/tokens.test.ts | src/shared/tokens.ts, src/shared/windows.ts |
-| test/turn-cost.test.ts | src/server/storage.ts, src/server/token-counter.ts, src/shared/contract.ts, src/shared/costs.ts, src/shared/windows.ts, test/helpers.ts |
-| test/turn-poll.test.ts | src/server/turn-poll.ts |
-| test/window-labels.test.ts | src/app/format.ts, src/app/i18n.ts |
+| app.tsx | Register app slots |
+| components/ui/button.tsx | Button |
+| components/ui/coarse-pointer-sizing.ts | Pointer sizes |
+| components/ui/input.tsx | Input |
+| components/ui/motion.ts | Motion |
+| host.ts | Host dispatch |
+| lib/utils.ts | Class merging |
+| server.ts | Server wiring |
+| src/app/auto-compact-next.ts | Auto-compact next step |
+| src/app/banner-windows.tsx | Limit rows and bars |
+| src/app/banner.tsx | Composer band |
+| src/app/card-actions.tsx | Card controls |
+| src/app/composer-limits.tsx | Tile beside the model picker, phone line and their card |
+| src/app/context-row.tsx | Context panel |
+| src/app/disclosure.tsx | One-line row that opens on tap |
+| src/app/float-widget.tsx | Floating widget |
+| src/app/format.ts | Display formatting |
+| src/app/header-model.ts | Header projection |
+| src/app/header-widget.tsx | Header overlay |
+| src/app/home-tokens.tsx | Home widget |
+| src/app/hooks.ts | SDK subscriptions |
+| src/app/i18n.ts | Bilingual text |
+| src/app/indicator-store.ts | Indicator feeder |
+| src/app/indicator.ts | Worst window |
+| src/app/keys.ts | Keyboard moves and closing an open card |
+| src/app/model.ts | Band projections |
+| src/app/pool.ts | Pool projection |
+| src/app/preview-section.tsx | Live preview |
+| src/app/quota-hint-model.ts | Which providers have quota to spare |
+| src/app/quota-hint.tsx | Used-up limit's hint in the band and the card |
+| src/app/reset-credits.tsx | Credit confirmation |
+| src/app/ring.tsx | One percent as a ring |
+| src/app/ring-icon.tsx | Footer arcs |
+| src/app/settings-section.tsx | Plugin settings |
+| src/app/sidebar-card.tsx | Provider cards |
+| src/app/store.ts | External stores |
+| src/app/theme.ts | Dark mode |
+| src/app/thread-cost.tsx | Open thread's cost and its last turn |
+| src/app/tokens-last.ts | Stored last token answer |
+| src/app/tokens-model.ts | Token periods, heatmap and weekly windows |
+| src/app/tokens-panel.tsx | Tokens view |
+| src/app/ui.tsx | Shared controls |
+| src/app/window-figure.tsx | Big-numbers and ring figures |
+| src/host/claude-plan.ts | Claude plan from `claude auth status` |
+| src/host/codex-app-server.ts | Codex subprocess |
+| src/server/auto-compact.ts | Compaction policy |
+| src/server/claude-plan.ts | Claude plan multiplier |
+| src/server/cli-format.ts | CLI presentation |
+| src/server/cli.ts | CLI commands |
+| src/server/codex-resets.ts | Reset cache |
+| src/server/extra-sources.ts | Other plugins' limits |
+| src/server/form-language.ts | Form reload |
+| src/server/limit-notifier.ts | Limit pushes |
+| src/server/poller.ts | Host polling |
+| src/server/pool.ts | Pool source |
+| src/server/prices.ts | API price table |
+| src/server/provider-data.ts | Provider parsing and grouping |
+| src/server/rpc.ts | RPC service |
+| src/server/settings-move.ts | One-time settings move |
+| src/server/storage.ts | KV persistence |
+| src/server/threads.ts | Thread operations |
+| src/server/token-counter.ts | Token collection |
+| src/server/turn-poll.ts | Poll after a turn |
+| src/server/warn-once.ts | A lasting failure logged once |
+| src/shared/accounts.ts | Account grouping |
+| src/shared/claude-plan.ts | Claude plan host schemas |
+| src/shared/codex-resets.ts | Host schemas |
+| src/shared/compact-timing.ts | Compaction timing |
+| src/shared/contract.ts | RPC schemas |
+| src/shared/costs.ts | Cost ledger |
+| src/shared/forecast.ts | Window projection |
+| src/shared/headroom.ts | CLI verdicts |
+| src/shared/hidden-providers.ts | Provider visibility |
+| src/shared/messages.ts | Error texts for logs, storage and the UI |
+| src/shared/pace.ts | Pace hysteresis |
+| src/shared/plan-prices.ts | Plan prices |
+| src/shared/plan.ts | Plan labels |
+| src/shared/provider-colors.ts | Provider colours |
+| src/shared/setting-enums.ts | Fixed-value settings |
+| src/shared/subscription-prices.ts | Subscription prices |
+| src/shared/summary.ts | Summary protocol |
+| src/shared/thresholds.ts | Alert thresholds |
+| src/shared/tokens.ts | Token arithmetic |
+| src/shared/turn-proof.ts | Proof of a single finished turn |
+| src/shared/windows.ts | Window identity |
 
 ## What each part does
 
