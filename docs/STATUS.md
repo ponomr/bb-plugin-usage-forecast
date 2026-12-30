@@ -6,8 +6,8 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Installed
 
-- 0.4.105 is installed on the owner's server host from the git source `^0.4.0`
-  (checked 2026-12-29 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
+- 0.4.106 is installed on the owner's server host from the git source `^0.4.0`
+  (checked 2026-12-30 with `bb plugin list`; settings kept). Update with `bb plugin update usage-forecast --yes`.
 - Settings there (2026-12-23): `headerShow` icon, `floatWidget` off, `apiCost` home,
   `limitPushes` all at 90 %, `pollEvery` auto, `autoCompact` off,
   `summaryClearEnabled` on, `contextLimitTokens` and
@@ -25,6 +25,14 @@ known limits are in «Limits» of the README and in [host-facts.md](host-facts.m
 
 ## Checked live
 
+- 2026-12-30, 0.4.106, the installed version in a browser on the server at
+  1440 px, every write from the page blocked. The header popup and the
+  card by the message field close on Escape and on a press outside, and Escape
+  gives the focus back to the header button; the Tokens widget shows its totals; no
+  page errors. The plugin's storage before and a minute after the update: no key
+  and no thread missing, no day, hour or cost gap lost. `status` and `tokens` of
+  the CLI answer. Unchecked live: the loading line of the first opening of a day
+  and at midnight (tests only).
 - 2026-12-29, 0.4.105, the installed version in a browser on the server, every
   write from the page blocked. On the real answer no limit of the thread's
   provider is used up and there is no hint. The pool is off here, so its modes
