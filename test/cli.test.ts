@@ -9,7 +9,7 @@ import { readThreadState } from "../src/server/threads";
 import type { LimitsSnapshot, LimitWindow } from "../src/shared/contract";
 import { forecastWindow, type ClosedWindow } from "../src/shared/forecast";
 import { DAY_MS, HOUR_MS } from "../src/shared/windows";
-import { claudeContext, claudeLimits, Clock, codexContext, FakeThreads, makeStorage, MIN, NOW, settingsOf } from "./helpers";
+import { claudeContext, claudeLimits, Clock, codexContext, FakeThreads, hostsUnknown, makeStorage, MIN, noTokens, NOW, settingsOf } from "./helpers";
 
 const T = "thr_a";
 
@@ -24,11 +24,23 @@ function setup(over: Parameters<typeof settingsOf>[0] = {}) {
     intervalMinutes: async () => 2,
     invalidate: () => {},
     now: clock.now,
+    ...hostsUnknown,
   });
   const compactor = new AutoCompactor({ threads, storage, settings, invalidate: () => {}, log: { info() {}, warn() {} }, now: clock.now });
-  const service = createService({ threads, storage, settings, poller, compactor, invalidateThread: () => {}, now: clock.now });
+  const service = createService({
+    threads,
+    storage,
+    settings,
+    poller,
+    pool: { poll: async () => {} },
+    compactor,
+    invalidateThread: () => {},
+    resets: { summary: () => null, refresh: async () => {}, consume: async () => ({ status: "unsupported" }) },
+    invalidateLimits: () => {},
+    now: clock.now,
+  });
   const { bb, harness } = createFakePluginHost({ pluginId: "usage-forecast" });
-  bb.cli.register(createCli(service, clock.now));
+  bb.cli.register(createCli(service, clock.now, async () => [], noTokens));
   return { clock, threads, storage, service, harness, run: (...argv: string[]) => harness.runCli(argv) };
 }
 
@@ -467,11 +479,6 @@ describe("tokens command (UF-12 R10)", () => {
       ],
       backfill: { done: false, threadsRead: 0, threadsFailed: 0 },
     });
-  });
-
-  it("is absent without a counter", async () => {
-    const { run } = setup();
-    expect((await run("tokens")).exitCode).not.toBe(0);
   });
 });
 

@@ -19,12 +19,13 @@ import { useCompact, useComposerBusy, useComposerThreadId, useDeadlineNow, useEx
 import { autoCompactOn, bannerView, bandAlert, contextView, headline, threadHost, windowView, type BannerView } from "./model";
 import { hasLastTurn, LastTurnButton, LastTurnNote, ThreadCostFigure } from "./thread-cost";
 import { formatTokenCount, type TokenPair } from "../shared/tokens";
+import { Disclosure } from "./disclosure";
 import { BandQuotaHint } from "./quota-hint";
 import { quotaHint } from "./quota-hint-model";
 import { RecentCompacts } from "./settings-section";
 import { CardActions } from "./card-actions";
 import { headerProviders } from "./header-model";
-import { CONTROL_HEIGHT, CONTROL_HOVER, ICON_BUTTON, Ink, PHONE_EDGE_36, Switch, Toned } from "./ui";
+import { CONTROL_HEIGHT, CONTROL_HOVER, ICON_BUTTON, Ink, Switch, Toned } from "./ui";
 import { Button } from "../../components/ui/button";
 import { CollapsedRow, WindowList, WindowPercent, ProviderHeader, Credits, ProviderBlock, quietStatus } from "./banner-windows";
 
@@ -116,7 +117,7 @@ function AutoCompactControls({ state, compact, now, expanded }: { state: ThreadS
 function NextText({ state, enabled, now, expanded }: { state: ThreadState; enabled: boolean; now: number; expanded: boolean }) {
   const s = useStrings();
   const next = autoCompactNext(state, enabled, now);
-  if (next === null || next.kind === "unknown" || next.kind === "below") return null;
+  if (next === null) return null;
   const t = s.autoCompactNext;
   const text =
     next.kind === "planned"
@@ -134,29 +135,6 @@ function NextText({ state, enabled, now, expanded }: { state: ThreadState; enabl
       <span className="@max-md:hidden">· </span>
       {text}
     </span>
-  );
-}
-
-/** A one-line row that opens its content on tap; closed by default. */
-function Disclosure({ summary, children, ...rest }: { summary: ReactNode; children: ReactNode; "data-provider"?: string }) {
-  const s = useStrings();
-  const [open, setOpen] = useState(false);
-  return (
-    <section className="flex flex-col gap-1" {...rest}>
-      <button
-        type="button"
-        className={`flex min-w-0 items-baseline gap-1.5 py-[3px] text-left max-md:pointer-coarse:py-2 ${PHONE_EDGE_36}`}
-        aria-expanded={open}
-        title={open ? s.hideDetails : s.showDetails}
-        onClick={() => setOpen(!open)}
-      >
-        <span aria-hidden className="w-3 shrink-0 text-muted-foreground">
-          {open ? "▾" : "▸"}
-        </span>
-        <span className="min-w-0 flex-1">{summary}</span>
-      </button>
-      {open ? <div className="pl-4">{children}</div> : null}
-    </section>
   );
 }
 

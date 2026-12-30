@@ -157,11 +157,6 @@ export class LimitNotifier {
 
   constructor(private readonly deps: LimitNotifierDeps) {}
 
-  /** Checks the windows of one host's poll. Never throws. */
-  async check(providers: readonly StoredProvider[], now: number): Promise<void> {
-    await this.checkHosts([{ hostId: null, name: null, primary: true, answered: true, latest: { providers } }], now);
-  }
-
   /** Checks the windows of one poll across hosts, once per account group. Never throws. */
   checkHosts(hosts: readonly NotifyHost[], now: number): Promise<void> {
     return this.run(now, (_settings, s) =>

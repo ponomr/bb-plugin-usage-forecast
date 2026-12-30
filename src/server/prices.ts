@@ -6,6 +6,7 @@
 // without downloading again.
 
 import { modelKeys, priceOfEntry, type Price } from "../shared/costs";
+import { errorClass } from "../shared/messages";
 import type { Storage, StoredPrices } from "./storage";
 
 export const LITELLM_PRICES_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
@@ -50,7 +51,7 @@ export class Prices {
       }
       return this.stored?.models[model] ?? null;
     } catch (cause) {
-      this.deps.log.warn(`price lookup failed: ${cause instanceof Error ? cause.name : "error"}`);
+      this.deps.log.warn(`price lookup failed: ${errorClass(cause)}`);
       return null;
     }
   }
@@ -76,7 +77,7 @@ export class Prices {
     try {
       parsed = JSON.parse(await this.deps.download(LITELLM_PRICES_URL, FETCH_TIMEOUT_MS));
     } catch (cause) {
-      this.deps.log.warn(`price table download failed: ${cause instanceof Error ? cause.name : "error"}; next try in an hour`);
+      this.deps.log.warn(`price table download failed: ${errorClass(cause)}; next try in an hour`);
       return;
     }
     if (typeof parsed !== "object" || parsed === null) return;

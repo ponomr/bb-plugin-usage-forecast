@@ -19,12 +19,12 @@ import type { ComposerLimits } from "../shared/setting-enums";
 import { formatPercent } from "../shared/thresholds";
 import { WindowPercent } from "./banner-windows";
 import { contextPercent, formatClock, formatResetAt, formatResetIn, phoneWindowLabel, shortWindowLabel, showsLeft, usedOfLimit, windowLabel } from "./format";
-import { composerView, headerProviders, headerWindows, type ComposerView } from "./header-model";
+import { composerView, headerProviders, headerWindows, bothWindows, type ComposerView } from "./header-model";
 import { gauge } from "./header-widget";
 import { useBandShown, useComposerLimits, useComposerThreadId, useHiddenProviders, useNow, usePhone, useProviderName, useSnapshot, useStrings, useThreadState } from "./hooks";
 import type { Strings } from "./i18n";
 import { keptNote, staleNote } from "./indicator";
-import { loopTab } from "./keys";
+import { loopTab, useDismiss } from "./keys";
 import { autoCompactOn, contextView, windowNote, windowView, type ContextView } from "./model";
 import { Ring } from "./ring";
 import { createStore } from "./store";
@@ -63,7 +63,7 @@ function useLimits(): Limits {
   return { state, view: composerView(s, snapshot, state, now, hidden), now };
 }
 
-const ownWindows = (view: ComposerView | null): LimitWindow[] => [view?.own?.session, view?.own?.weekly].filter((w): w is LimitWindow => w != null);
+const ownWindows = (view: ComposerView | null): LimitWindow[] => (view === null || view.own === null ? [] : bothWindows(view.own));
 
 /** What a control says: the provider, each window in words, the context when it shows one, and how old the numbers are. */
 function controlLabel(s: Strings, name: string | null, view: ComposerView, now: number, context: string | null): string {
@@ -315,8 +315,6 @@ function Card({ limits: { state, view, now }, anchor, phone, onClose }: { limits
   const pluginId = experimental_usePluginId();
   const card = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<React.CSSProperties | null>(null);
-  const close = useRef(onClose);
-  close.current = onClose;
 
   useLayoutEffect(() => {
     const update = () => {
@@ -338,22 +336,8 @@ function Card({ limits: { state, view, now }, anchor, phone, onClose }: { limits
   useEffect(() => {
     if (placed) card.current?.focus({ preventScroll: true });
   }, [placed]);
-  useEffect(() => {
-    const outside = (e: PointerEvent) => {
-      const target = e.target as Node;
-      if (!card.current?.contains(target) && !anchor.contains(target)) close.current(false);
-    };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close.current(true);
-    };
-    // On a phone the shade takes the press, so that it does not land on what is under it.
-    if (!phone) document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [anchor, phone]);
+  // On a phone the shade takes the press, so that it does not land on what is under it.
+  useDismiss(() => [card.current, anchor], onClose, { outside: !phone });
   if (place === null) return null;
 
   const provider = view.own?.provider ?? null;
@@ -446,8 +430,7 @@ function CardWindow({ window: w, now }: { window: LimitWindow; now: number }) {
 function OtherProvider({ provider, now }: { provider: ProviderLimits; now: number }) {
   const s = useStrings();
   const nameOf = useProviderName();
-  const { session, weekly } = headerWindows(provider);
-  const two = [session, weekly].filter((w): w is LimitWindow => w !== null);
+  const two = bothWindows(headerWindows(provider));
   return (
     <div className="flex flex-wrap items-baseline gap-x-2.5" data-provider={provider.providerId} title={keptNote(s, provider, now).replace(/^ · /, "") || undefined}>
       <span className="min-w-0 flex-1 truncate">{nameOf(provider.providerId)}</span>
@@ -466,11 +449,10 @@ export function ComposerPreview({ mode }: { mode: Shown }) {
   const now = useNow();
   const provider = headerProviders(useStrings(), useSnapshot().data, undefined, now, useHiddenProviders())[0];
   if (provider === undefined) return null;
-  const { session, weekly } = headerWindows(provider);
   const { Body } = TILE[mode];
   return (
     <div className="@container flex h-8 w-40 items-center" data-testid="composer-preview">
-      <Body windows={[session, weekly].filter((w): w is LimitWindow => w !== null)} now={now} />
+      <Body windows={bothWindows(headerWindows(provider))} now={now} />
     </div>
   );
 }

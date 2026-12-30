@@ -22,6 +22,10 @@ function provider(windows: { label: string; usedPercent: number; resetsAt: numbe
 const session = (usedPercent: number, resetsAt: number | null = NOW + 2 * HOUR_MS) =>
   provider([{ label: "Current session", usedPercent, resetsAt }]);
 
+/** One host's poll. */
+const check = (notifier: LimitNotifier, providers: readonly StoredProvider[], now: number) =>
+  notifier.checkHosts([{ hostId: null, name: null, primary: true, answered: true, latest: { providers } }], now);
+
 function setup(over: Partial<PluginSettings> = {}, send?: (m: PushMessage) => Promise<readonly string[]>) {
   const sent: PushMessage[] = [];
   const logs: string[] = [];
@@ -43,40 +47,40 @@ function setup(over: Partial<PluginSettings> = {}, send?: (m: PushMessage) => Pr
 describe("limit push notifications", () => {
   it("pushes once when a window crosses the threshold", async () => {
     const { notifier, sent } = setup();
-    await notifier.check([session(85)], NOW);
+    await check(notifier, [session(85)], NOW);
     expect(sent).toEqual([]);
-    await notifier.check([session(91)], NOW);
-    await notifier.check([session(95)], NOW + 60_000);
+    await check(notifier, [session(91)], NOW);
+    await check(notifier, [session(95)], NOW + 60_000);
     expect(sent).toEqual([{ title: "Claude Code: 5H limit at 91%", body: "The limit resets in 2h." }]);
   });
 
   it("pushes again when the window runs out, then stays quiet", async () => {
     const { notifier, sent } = setup();
-    await notifier.check([session(92)], NOW);
-    await notifier.check([session(100)], NOW);
-    await notifier.check([session(100)], NOW);
+    await check(notifier, [session(92)], NOW);
+    await check(notifier, [session(100)], NOW);
+    await check(notifier, [session(100)], NOW);
     expect(sent.map((m) => m.title)).toEqual(["Claude Code: 5H limit at 92%", "Claude Code: 5H limit reached"]);
   });
 
   it("re-arms in a new window period", async () => {
     const { notifier, sent } = setup();
-    await notifier.check([session(95)], NOW);
+    await check(notifier, [session(95)], NOW);
     // The next period starts with a high reading (no low poll in between).
-    await notifier.check([session(93, NOW + 7 * HOUR_MS)], NOW + 3 * HOUR_MS);
+    await check(notifier, [session(93, NOW + 7 * HOUR_MS)], NOW + 3 * HOUR_MS);
     expect(sent).toHaveLength(2);
   });
 
   it("re-arms when the fill drops below the threshold", async () => {
     const { notifier, sent } = setup();
-    await notifier.check([session(95, null)], NOW);
-    await notifier.check([session(10, null)], NOW);
-    await notifier.check([session(95, null)], NOW);
+    await check(notifier, [session(95, null)], NOW);
+    await check(notifier, [session(10, null)], NOW);
+    await check(notifier, [session(95, null)], NOW);
     expect(sent).toHaveLength(2);
   });
 
   it("remembers what was sent across restarts", async () => {
     const first = setup();
-    await first.notifier.check([session(95)], NOW);
+    await check(first.notifier, [session(95)], NOW);
     const again = new LimitNotifier({
       storage: first.storage,
       settings: settingsOf(),
@@ -85,21 +89,21 @@ describe("limit push notifications", () => {
       },
       log: { info: () => {}, warn: () => {} },
     });
-    await again.check([session(96)], NOW);
+    await check(again, [session(96)], NOW);
     expect(first.sent).toHaveLength(1);
   });
 
   it("respects the switch, the threshold, the language and skips stale or failing providers", async () => {
     const off = setup({ limitPushes: "off" });
-    await off.notifier.check([session(99)], NOW);
+    await check(off.notifier, [session(99)], NOW);
     expect(off.sent).toEqual([]);
 
     const ru = setup({ limitNotifyPercent: 60, language: "ru" });
-    await ru.notifier.check([session(61)], NOW);
+    await check(ru.notifier, [session(61)], NOW);
     expect(ru.sent).toEqual([{ title: "Claude Code: лимит «5ч» — 61%", body: "Лимит: сброс через 2ч." }]);
 
     const skip = setup();
-    await skip.notifier.check([session(99, NOW - 1), provider([{ label: "Weekly limit", usedPercent: 99, resetsAt: null }], "error")], NOW);
+    await check(skip.notifier, [session(99, NOW - 1), provider([{ label: "Weekly limit", usedPercent: 99, resetsAt: null }], "error")], NOW);
     expect(skip.sent).toEqual([]);
   });
 
@@ -109,13 +113,13 @@ describe("limit push notifications", () => {
       calls += 1;
       throw new Error("plugin push-notifications is not running");
     });
-    await failing.notifier.check([session(95)], NOW);
-    await failing.notifier.check([session(96)], NOW);
+    await check(failing.notifier, [session(95)], NOW);
+    await check(failing.notifier, [session(96)], NOW);
     expect(calls).toBe(1);
     expect(failing.logs).toEqual([expect.stringContaining("warn: limit push failed (claude-code Current session threshold)")]);
 
     const empty = setup({}, async () => []);
-    await empty.notifier.check([session(95)], NOW);
+    await check(empty.notifier, [session(95)], NOW);
     expect(empty.logs).toEqual(["warn: limit push not delivered (claude-code Current session threshold)"]);
   });
 });
@@ -142,31 +146,31 @@ describe("hidden providers (UF-11)", () => {
 
   it("sends no push for a hidden provider past the threshold, and sends for the others (AE4)", async () => {
     const { notifier, sent, logs } = hiddenSetup(["codex"]);
-    await notifier.check([session(50), codexSession(95)], NOW);
+    await check(notifier, [session(50), codexSession(95)], NOW);
     expect(sent).toEqual([]);
     expect(logs).toEqual(["limit push skipped, provider hidden (codex Current session threshold)"]);
-    await notifier.check([session(92), codexSession(95)], NOW + 60_000);
+    await check(notifier, [session(92), codexSession(95)], NOW + 60_000);
     expect(sent.map((m) => m.title)).toEqual(["Claude Code: 5H limit at 92%"]);
   });
 
   it("sends nothing late after un-hiding in the same period; the next step sends (R8)", async () => {
     const { notifier, sent, current } = hiddenSetup(["codex"]);
-    await notifier.check([codexSession(95)], NOW);
+    await check(notifier, [codexSession(95)], NOW);
     current.hidden = [];
-    await notifier.check([codexSession(96)], NOW + 60_000);
+    await check(notifier, [codexSession(96)], NOW + 60_000);
     expect(sent).toEqual([]);
-    await notifier.check([codexSession(100)], NOW + 120_000);
+    await check(notifier, [codexSession(100)], NOW + 120_000);
     expect(sent.map((m) => m.title)).toEqual(["Codex: 5H limit reached"]);
   });
 
   it("re-arms a hidden provider below the threshold as usual", async () => {
     const { notifier, sent, current, storage } = hiddenSetup(["codex"]);
-    await notifier.check([codexSession(95)], NOW);
+    await check(notifier, [codexSession(95)], NOW);
     expect(Object.keys(await storage.notified())).toHaveLength(1);
-    await notifier.check([codexSession(40)], NOW + 60_000);
+    await check(notifier, [codexSession(40)], NOW + 60_000);
     expect(await storage.notified()).toEqual({});
     current.hidden = [];
-    await notifier.check([codexSession(93)], NOW + 120_000);
+    await check(notifier, [codexSession(93)], NOW + 120_000);
     expect(sent.map((m) => m.title)).toEqual(["Codex: 5H limit at 93%"]);
   });
 });
@@ -192,75 +196,75 @@ describe("pace and reset pushes", () => {
 
   it("pushes once when the pace says the window will not last", async () => {
     const { notifier, sent } = setup();
-    await notifier.check([paced(50, "short", HOUR_MS)], NOW);
-    await notifier.check([paced(55, "critical", HOUR_MS)], NOW + 60_000);
+    await check(notifier, [paced(50, "short", HOUR_MS)], NOW);
+    await check(notifier, [paced(55, "critical", HOUR_MS)], NOW + 60_000);
     expect(sent).toEqual([{ title: "Claude Code: 5H limit won't last", body: "At this pace it runs out in 1h, 1h before its reset." }]);
   });
 
   it("still pushes at the threshold after a pace push", async () => {
     const { notifier, sent } = setup();
-    await notifier.check([paced(50, "short", HOUR_MS)], NOW);
-    await notifier.check([paced(91, "short", 10 * 60_000)], NOW);
+    await check(notifier, [paced(50, "short", HOUR_MS)], NOW);
+    await check(notifier, [paced(91, "short", 10 * 60_000)], NOW);
     expect(sent.map((m) => m.title)).toEqual(["Claude Code: 5H limit won't last", "Claude Code: 5H limit at 91%"]);
   });
 
   it("does not repeat a pace push when the pace calms and turns again in the same period", async () => {
     const { notifier, sent } = setup();
-    await notifier.check([paced(50, "short", HOUR_MS)], NOW);
-    await notifier.check([paced(52, "calm", null)], NOW + 30 * 60_000);
-    await notifier.check([paced(60, "short", HOUR_MS)], NOW + 40 * 60_000);
+    await check(notifier, [paced(50, "short", HOUR_MS)], NOW);
+    await check(notifier, [paced(52, "calm", null)], NOW + 30 * 60_000);
+    await check(notifier, [paced(60, "short", HOUR_MS)], NOW + 40 * 60_000);
     expect(sent).toHaveLength(1);
   });
 
   it("stays quiet for a run-out less than 15 minutes before the reset, a calm pace or the setting off", async () => {
     const quiet = setup();
-    await quiet.notifier.check([paced(50, "short", 2 * HOUR_MS - 10 * 60_000)], NOW);
-    await quiet.notifier.check([paced(50, "calm", null)], NOW);
+    await check(quiet.notifier, [paced(50, "short", 2 * HOUR_MS - 10 * 60_000)], NOW);
+    await check(quiet.notifier, [paced(50, "calm", null)], NOW);
     expect(quiet.sent).toEqual([]);
     const off = setup({ limitPushes: "low" });
-    await off.notifier.check([paced(50, "short", HOUR_MS)], NOW);
+    await check(off.notifier, [paced(50, "short", HOUR_MS)], NOW);
     expect(off.sent).toEqual([]);
   });
 
   it("pushes once when a window that ran out starts its next period", async () => {
     const { notifier, sent } = setup();
-    await notifier.check([session(100)], NOW);
+    await check(notifier, [session(100)], NOW);
     // The reset at NOW + 2h passed; the next period starts at a low reading.
-    await notifier.check([session(3, NOW + 7 * HOUR_MS)], NOW + 2 * HOUR_MS + 60_000);
-    await notifier.check([session(5, NOW + 7 * HOUR_MS)], NOW + 2 * HOUR_MS + 120_000);
+    await check(notifier, [session(3, NOW + 7 * HOUR_MS)], NOW + 2 * HOUR_MS + 60_000);
+    await check(notifier, [session(5, NOW + 7 * HOUR_MS)], NOW + 2 * HOUR_MS + 120_000);
     expect(sent.map((m) => m.title)).toEqual(["Claude Code: 5H limit reached", "Claude Code: 5H limit is back"]);
     expect(sent[1]!.body).toBe("The window has reset.");
   });
 
   it("pushes the reset after a redeemed credit, before the planned reset", async () => {
     const { notifier, sent } = setup();
-    await notifier.check([session(100)], NOW);
-    await notifier.check([session(0, NOW + 5 * HOUR_MS)], NOW + 60_000);
+    await check(notifier, [session(100)], NOW);
+    await check(notifier, [session(0, NOW + 5 * HOUR_MS)], NOW + 60_000);
     expect(sent.map((m) => m.title).at(-1)).toBe("Claude Code: 5H limit is back");
   });
 
   it("skips the reset push for a window that only reached the threshold, a late poll or the setting off", async () => {
     const threshold = setup();
-    await threshold.notifier.check([session(95)], NOW);
-    await threshold.notifier.check([session(3, NOW + 7 * HOUR_MS)], NOW + 2 * HOUR_MS + 60_000);
+    await check(threshold.notifier, [session(95)], NOW);
+    await check(threshold.notifier, [session(3, NOW + 7 * HOUR_MS)], NOW + 2 * HOUR_MS + 60_000);
     expect(threshold.sent).toHaveLength(1);
 
     const late = setup();
-    await late.notifier.check([session(100)], NOW);
-    await late.notifier.check([session(3, NOW + 9 * HOUR_MS)], NOW + 4 * HOUR_MS);
+    await check(late.notifier, [session(100)], NOW);
+    await check(late.notifier, [session(3, NOW + 9 * HOUR_MS)], NOW + 4 * HOUR_MS);
     expect(late.sent).toHaveLength(1);
 
     const off = setup({ limitPushes: "low" });
-    await off.notifier.check([session(100)], NOW);
-    await off.notifier.check([session(3, NOW + 7 * HOUR_MS)], NOW + 2 * HOUR_MS + 60_000);
+    await check(off.notifier, [session(100)], NOW);
+    await check(off.notifier, [session(3, NOW + 7 * HOUR_MS)], NOW + 2 * HOUR_MS + 60_000);
     expect(off.sent).toHaveLength(1);
   });
 
   it("writes the Russian texts", async () => {
     const { notifier, sent } = setup({ language: "ru" });
-    await notifier.check([paced(50, "short", HOUR_MS)], NOW);
-    await notifier.check([session(100)], NOW);
-    await notifier.check([session(1, NOW + 7 * HOUR_MS)], NOW + 2 * HOUR_MS + 60_000);
+    await check(notifier, [paced(50, "short", HOUR_MS)], NOW);
+    await check(notifier, [session(100)], NOW);
+    await check(notifier, [session(1, NOW + 7 * HOUR_MS)], NOW + 2 * HOUR_MS + 60_000);
     expect(sent.map((m) => m.title)).toEqual([
       "Claude Code: лимит «5ч» не дотянет до сброса",
       "Claude Code: лимит «5ч» исчерпан",
@@ -327,7 +331,7 @@ describe("limit pushes for pool accounts", () => {
   it("keeps host and pool records apart and forgets an account that left the pool", async () => {
     const { notifier, sent, storage } = setup();
     // Not awaited one by one: both polls may end together.
-    await Promise.all([notifier.check([codex(95)], NOW), notifier.checkPool([account(1, codex(95), { picked: true }), account(2, codex(95), { picked: true })], NOW)]);
+    await Promise.all([check(notifier, [codex(95)], NOW), notifier.checkPool([account(1, codex(95), { picked: true }), account(2, codex(95), { picked: true })], NOW)]);
     expect(sent).toHaveLength(3);
     expect(Object.keys(await storage.notified()).sort()).toEqual([
       "codex:Current%20session",

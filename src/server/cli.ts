@@ -212,14 +212,13 @@ function formatTokensReport(r: TokensReport): string {
 
 /**
  * `hidden` reads the parsed `hiddenProviders` setting: `status` marks those
- * providers and `headroom` leaves them out. Without `tokens` there is no
- * `tokens` command.
+ * providers and `headroom` leaves them out.
  */
 export function createCli(
   service: Service,
-  now: () => number = Date.now,
-  hidden: () => Promise<readonly string[]> = async () => [],
-  tokens: CliTokens | null = null,
+  now: () => number,
+  hidden: () => Promise<readonly string[]>,
+  tokens: CliTokens,
 ): PluginCliRegistration {
   const json = { json: { type: "boolean", description: "Print JSON" } } as const;
   return defineCli({
@@ -291,20 +290,16 @@ export function createCli(
           };
         },
       }),
-      ...(tokens === null
-        ? {}
-        : {
-            tokens: cliCommand({
-              summary: "Show tokens spent in BB threads today, this month and per thread",
-              description:
-                "Counted from bb's token-usage events of each thread, without cache reads; the full sums are in brackets and in --json. Covers BB threads only. Today and this month are in the server's time zone.",
-              options: json,
-              async run({ options }) {
-                const report = await tokensReport(tokens, now());
-                return { exitCode: 0, stdout: options.json ? JSON.stringify(report, null, 2) : formatTokensReport(report) };
-              },
-            }),
-          }),
+      tokens: cliCommand({
+        summary: "Show tokens spent in BB threads today, this month and per thread",
+        description:
+          "Counted from bb's token-usage events of each thread, without cache reads; the full sums are in brackets and in --json. Covers BB threads only. Today and this month are in the server's time zone.",
+        options: json,
+        async run({ options }) {
+          const report = await tokensReport(tokens, now());
+          return { exitCode: 0, stdout: options.json ? JSON.stringify(report, null, 2) : formatTokensReport(report) };
+        },
+      }),
       "codex-reset": cliCommand({
         summary: "Show Codex reset credits, or redeem one with --yes",
         description:

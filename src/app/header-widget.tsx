@@ -17,12 +17,12 @@ import { experimental_ProviderIcon as ProviderIcon, experimental_usePluginId, ex
 import type { LimitWindow, ProviderLimits, ThreadCost } from "../shared/contract";
 import type { HeaderShow } from "../shared/setting-enums";
 import { formatPercent } from "../shared/thresholds";
-import { threadCostTitle, formatResetIn, formatSpan, limitPercent, limitPercentText, phoneWindowLabel, shortWindowLabel, windowLabel, type NameOf } from "./format";
-import { headerProviders, headerView, worstWindowOf } from "./header-model";
+import { threadCostTitle, formatResetIn, formatSpan, limitPercent, phoneWindowLabel, shortWindowLabel, windowText, type NameOf } from "./format";
+import { headerProviders, headerView, bothWindows, worstWindowOf } from "./header-model";
 import { keptNote, staleNote } from "./indicator";
 import { useHeaderShow, useHiddenProviders, useNow, useProviderName, useSnapshot, useStrings, useThreadCost, useThreadState } from "./hooks";
 import type { Strings } from "./i18n";
-import { loopTab } from "./keys";
+import { loopTab, useDismiss } from "./keys";
 import { windowView, type WindowView } from "./model";
 import { LimitsCard } from "./sidebar-card";
 import { hasLastTurn, LastTurnButton, LastTurnNote, ThreadCostFigure } from "./thread-cost";
@@ -124,7 +124,6 @@ interface Gauge {
 export function gauge(s: Strings, w: LimitWindow, now: number): Gauge {
   const view = windowView(w, now);
   const percent = limitPercent(s, clampPercent(w.usedPercent));
-  const state = view.pace === null ? "" : `, ${s.paceStateName[view.pace]}`;
   const reset = w.resetsAt === null ? null : formatSpan(s, Math.max(0, w.resetsAt - now));
   return {
     key: w.label,
@@ -132,7 +131,7 @@ export function gauge(s: Strings, w: LimitWindow, now: number): Gauge {
     view,
     percent,
     reset,
-    title: `${windowLabel(s, w.label, w.model)}: ${limitPercentText(s, w.usedPercent)}${state}${reset === null ? "" : `, ${formatResetIn(s, w.resetsAt, now)}`}`,
+    title: `${windowText(s, w, view.pace)}${reset === null ? "" : `, ${formatResetIn(s, w.resetsAt, now)}`}`,
   };
 }
 
@@ -288,24 +287,14 @@ function usePopup() {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: PointerEvent) => {
-      const target = e.target as Node;
-      if (!button.current?.contains(target) && !card.current?.contains(target)) setOpen(false);
-    };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+  useDismiss(
+    () => [button.current, card.current],
+    (refocus) => {
       setOpen(false);
-      button.current?.focus();
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open]);
+      if (refocus) button.current?.focus();
+    },
+    { active: open },
+  );
   return { open, setOpen, button, card };
 }
 
@@ -326,7 +315,7 @@ export function HeaderPill({ style }: { style: Exclude<HeaderShow, "off"> }) {
 
   useEffect(() => setOpen(false), [threadId, setOpen]);
 
-  const windows = view === null ? [] : [view.session, view.weekly].filter((w): w is LimitWindow => w !== null);
+  const windows = view === null ? [] : bothWindows(view);
   const gauges = windows.map((w) => gauge(s, w, now));
   const providers =
     style === "providers" ? headerProviders(s, snapshot, own, now, hidden).flatMap((p) => providerGauge(s, p, now, nameOf) ?? []) : [];

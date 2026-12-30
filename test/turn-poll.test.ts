@@ -11,13 +11,15 @@ function setup(envOf: Record<string, string | undefined>, hostOf: Record<string,
   const envReads: string[] = [];
   const warnings: string[] = [];
   const turnPoll = new TurnPoll({
-    thread: async (threadId) => {
-      if (threadId === "thr_gone") throw new Error("gone: secret");
-      return { environmentId: envOf[threadId] };
-    },
-    environment: async (environmentId) => {
-      envReads.push(environmentId);
-      return { hostId: hostOf[environmentId] };
+    threads: {
+      get: async ({ threadId }) => {
+        if (threadId === "thr_gone") throw new Error("gone: secret");
+        return { environmentId: envOf[threadId] };
+      },
+      environment: async ({ environmentId }) => {
+        envReads.push(environmentId);
+        return { hostId: hostOf[environmentId] };
+      },
     },
     pollHost: async (hostId) => {
       polled.push(hostId);

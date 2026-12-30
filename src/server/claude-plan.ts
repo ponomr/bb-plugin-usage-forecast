@@ -4,9 +4,10 @@
 // per host and kept in memory. A failed read never fails the poll.
 
 import type { ClaudePlanAnswer } from "../shared/claude-plan";
-import { cleanMessage } from "../shared/messages";
+import { cleanMessage, isRecord } from "../shared/messages";
 import { planMultiplier } from "../shared/plan";
 import { withTimeout } from "./poller";
+import { newsByKey } from "./warn-once";
 
 const CLAUDE_PROVIDER_ID = "claude-code";
 /** A host's plan is read again after this long. */
@@ -23,12 +24,9 @@ interface Deps {
   log?: { warn(message: string): void };
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-
 export class ClaudePlans {
   private readonly entries = new Map<string, { plan: Plan | null; readAt: number }>();
-  /** The last warning per host, so a lasting failure is logged once. */
-  private readonly warned = new Map<string, string>();
+  private readonly isNews = newsByKey();
   private readonly now: () => number;
 
   constructor(private readonly deps: Deps) {
@@ -55,11 +53,8 @@ export class ClaudePlans {
     } catch (error) {
       answer = { status: "error", message: cleanMessage(error) };
     }
-    if (answer.status !== "error") this.warned.delete(hostId);
-    else if (this.warned.get(hostId) !== answer.message) {
-      this.warned.set(hostId, answer.message);
-      this.deps.log?.warn(`claude plan on host ${hostId}: ${answer.message}`);
-    }
+    const failure = answer.status === "error" ? answer.message : null;
+    if (this.isNews(hostId, failure)) this.deps.log?.warn(`claude plan on host ${hostId}: ${failure}`);
     const plan = answer.status === "ok" ? answer : answer.status === "error" ? (held?.plan ?? null) : null;
     this.entries.set(hostId, { plan, readAt: this.now() });
     return plan;

@@ -10,6 +10,7 @@ import type { LimitsSnapshot, PoolAccount, PoolLimits, PoolPosition } from "../s
 import { headroomReport, providerHeadroom } from "../src/shared/headroom";
 import { MIN_MS } from "../src/shared/windows";
 import { host, NOW, paced, provider, snap } from "./cli-headroom.fixture";
+import { noTokens } from "./helpers";
 
 function account(providerId: string, number: number, count: number, session: number, over: Partial<PoolAccount> = {}): PoolAccount {
   return {
@@ -168,7 +169,7 @@ describe("headroom and the CLI with the pool", () => {
   function cli(snapshot: LimitsSnapshot) {
     const service = { snapshot: async () => snapshot, refresh: async () => snapshot } as unknown as Service;
     const { bb, harness } = createFakePluginHost({ pluginId: "usage-forecast" });
-    bb.cli.register(createCli(service, () => NOW, async () => []));
+    bb.cli.register(createCli(service, () => NOW, async () => [], noTokens));
     return (...argv: string[]) => harness.runCli(argv);
   }
 

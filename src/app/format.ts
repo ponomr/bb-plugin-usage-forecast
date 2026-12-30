@@ -209,3 +209,8 @@ export function limitPercentText(s: Strings, usedPercent: number): string {
   const text = formatPercent(limitPercent(s, usedPercent));
   return showsLeft(s) ? s.percentLeft(text) : text;
 }
+
+/** A window in words, e.g. "5H: 92%, critical". */
+export function windowText(s: Strings, w: { label: string; model: string | null; usedPercent: number }, pace: keyof Strings["paceStateName"] | null): string {
+  return `${windowLabel(s, w.label, w.model)}: ${limitPercentText(s, w.usedPercent)}${pace === null ? "" : `, ${s.paceStateName[pace]}`}`;
+}

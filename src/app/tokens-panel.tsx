@@ -6,10 +6,9 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { cn } from "../../lib/utils";
-import { providerColors, type ProviderColor } from "../shared/provider-colors";
+import { providerColors } from "../shared/provider-colors";
 import { PROJECT_THREADS_MAX, type TokenProjects, type TokenProjectThreads, type TokenThreads } from "../shared/contract";
 import { formatTokenCount } from "../shared/tokens";
-import { providerName } from "./format";
 import {
   errorText,
   projectPath,
@@ -19,6 +18,7 @@ import {
   useHiddenProviders,
   useNow,
   useProviderDirectory,
+  useProviderName,
   useSettingsLoaded,
   useSnapshot,
   useStrings,
@@ -34,7 +34,7 @@ import {
 import type { Strings } from "./i18n";
 import { choiceKeys } from "./keys";
 import { createStore } from "./store";
-import { readLast, rebaseDays, writeLast } from "./tokens-last";
+import { readLast, writeLast } from "./tokens-last";
 import { useDark } from "./theme";
 import {
   cachedPercent,
@@ -217,12 +217,12 @@ function dayText(s: Strings, at: number, long = false): string {
   return new Intl.DateTimeFormat(s.locale, { day: "numeric", month: long ? "long" : "short" }).format(at);
 }
 
-function Dot({ color, dark }: { color: ProviderColor | undefined; dark: boolean }) {
+function Dot({ color }: { color: string | undefined }) {
   return (
     <span
       aria-hidden
       className="inline-block size-2 shrink-0 rounded-full"
-      style={{ backgroundColor: color === undefined ? "currentColor" : dark ? color.dark : color.light }}
+      style={{ backgroundColor: color ?? "currentColor" }}
     />
   );
 }
@@ -291,13 +291,11 @@ function Heatmap({
   s,
   cells,
   colors,
-  dark,
   nameOf,
 }: {
   s: Strings;
   cells: readonly HeatCell[];
-  colors: Map<string, ProviderColor>;
-  dark: boolean;
+  colors: Map<string, string>;
   nameOf: (id: string) => string;
 }) {
   const { ref, weeks: fit } = useWeeksThatFit();
@@ -310,10 +308,7 @@ function Heatmap({
     const index = (e.target as HTMLElement).dataset.index;
     if (index !== undefined) setPointed(shown[Number(index)]!.start);
   };
-  const hexOf = (id: string | null) => {
-    const color = id === null ? undefined : colors.get(id);
-    return color === undefined ? null : dark ? color.dark : color.light;
-  };
+  const hexOf = (id: string | null) => (id === null ? null : (colors.get(id) ?? null));
   const day = focus === undefined ? [] : dayParts(s, focus, nameOf);
   // The scale is drawn in the colour of the last day that has one.
   const scaleHex = hexOf(shown.map((c) => c.top).filter((top) => top !== null).at(-1) ?? null);
@@ -391,14 +386,12 @@ function AgentTable({
   rows,
   period,
   colors,
-  dark,
   nameOf,
 }: {
   s: Strings;
   rows: readonly TokenRow[];
   period: TokenPeriod;
-  colors: Map<string, ProviderColor>;
-  dark: boolean;
+  colors: Map<string, string>;
   nameOf: (id: string) => string;
 }) {
   // A narrow card follows the period switch. Wider cards can compare periods side by side.
@@ -424,7 +417,7 @@ function AgentTable({
           <tr key={row.providerId} data-provider={row.providerId}>
             <td className="py-0.5">
               <span className="inline-flex max-w-full items-baseline gap-1.5">
-                <Dot color={colors.get(row.providerId)} dark={dark} />
+                <Dot color={colors.get(row.providerId)} />
                 <span className="min-w-0 wrap-anywhere">{nameOf(row.providerId)}</span>
               </span>
             </td>
@@ -462,13 +455,11 @@ function PerPercentLines({
   s,
   rows,
   colors,
-  dark,
   nameOf,
 }: {
   s: Strings;
   rows: readonly PerPercent[];
-  colors: Map<string, ProviderColor>;
-  dark: boolean;
+  colors: Map<string, string>;
   nameOf: (id: string) => string;
 }) {
   return (
@@ -481,7 +472,7 @@ function PerPercentLines({
           data-provider={r.providerId}
           title={s.tokensPerPercentTitle(fmt(s, r.tokens), fmt(s, r.work), r.usedPercent, startText(s, r.start), r.usdPerPercent !== null, r.rough)}
         >
-          <Dot color={colors.get(r.providerId)} dark={dark} />
+          <Dot color={colors.get(r.providerId)} />
           <span className="shrink-0">{nameOf(r.providerId)}</span>
           <span className="min-w-0 text-muted-foreground">{perPercentText(s, r)}</span>
         </span>
@@ -522,7 +513,6 @@ function TopList({
   snapshot,
   now,
   colors,
-  dark,
 }: {
   s: Strings;
   from: number | null;
@@ -531,8 +521,7 @@ function TopList({
   hidden: readonly string[];
   snapshot: LimitsSnapshot | undefined;
   now: number;
-  colors: Map<string, ProviderColor>;
-  dark: boolean;
+  colors: Map<string, string>;
 }) {
   const view = useSyncExternalStore(topViewStore.subscribe, topViewStore.get, topViewStore.get);
   const scope = useSyncExternalStore(topScopeStore.subscribe, topScopeStore.get, topScopeStore.get);
@@ -570,7 +559,7 @@ function TopList({
     empty ? (
       <span className="text-muted-foreground">{noWindow ? s.tokensNoWindow : s.tokensWindowEmpty}</span>
     ) : view === "threads" ? (
-      <ThreadRows s={s} rows={open ? threadRows : threadRows.slice(0, TOP_THREADS)} total={total} colors={colors} dark={dark} />
+      <ThreadRows s={s} rows={open ? threadRows : threadRows.slice(0, TOP_THREADS)} total={total} colors={colors} />
     ) : projects.error !== null ? (
       <Toned tone="red">{s.tokensProjectsError}</Toned>
     ) : projects.data === undefined ? null : (
@@ -583,7 +572,6 @@ function TopList({
         opened={openedProject}
         setOpened={setOpenedProject}
         colors={colors}
-        dark={dark}
       />
     );
   const more = rowCount - TOP_THREADS;
@@ -632,18 +620,16 @@ function ThreadRows({
   rows,
   total,
   colors,
-  dark,
 }: {
   s: Strings;
   rows: readonly ThreadRow[];
   total: number;
-  colors: Map<string, ProviderColor>;
-  dark: boolean;
+  colors: Map<string, string>;
 }) {
   const navigate = useBbNavigate();
   return rows.map((t) => (
     <div key={t.threadId} className="flex items-center gap-1.5 tabular-nums" data-thread={t.threadId}>
-      <Dot color={colors.get(t.providerId)} dark={dark} />
+      <Dot color={colors.get(t.providerId)} />
       {t.listed === false ? (
         <span className="min-w-0 flex-1 truncate text-muted-foreground">{t.title ?? s.tokensUnlistedThread}</span>
       ) : (
@@ -717,7 +703,6 @@ function ProjectRows({
   opened,
   setOpened,
   colors,
-  dark,
 }: {
   s: Strings;
   rows: readonly ProjectRow[];
@@ -728,8 +713,7 @@ function ProjectRows({
   /** The open project; null is one too, the threads bb no longer lists. */
   opened: string | null | undefined;
   setOpened: (projectId: string | null | undefined) => void;
-  colors: Map<string, ProviderColor>;
-  dark: boolean;
+  colors: Map<string, string>;
 }) {
   const navigate = useBbNavigate();
   const id = useId();
@@ -775,7 +759,7 @@ function ProjectRows({
         </div>
         {open ? (
           <div id={listId} className="mb-1 ml-1 flex flex-col gap-1 border-border border-l pl-3" data-testid="project-threads">
-            <ProjectThreads key={askedKey} s={s} projectId={p.projectId} asked={asked} total={total} colors={colors} dark={dark} />
+            <ProjectThreads key={askedKey} s={s} projectId={p.projectId} asked={asked} total={total} colors={colors} />
           </div>
         ) : null}
       </Fragment>
@@ -790,14 +774,12 @@ function ProjectThreads({
   asked,
   total,
   colors,
-  dark,
 }: {
   s: Strings;
   projectId: string | null;
   asked: TokensAsked;
   total: number;
-  colors: Map<string, ProviderColor>;
-  dark: boolean;
+  colors: Map<string, string>;
 }) {
   const [open, setOpen] = useState(false);
   const query = useProjectThreads(asked, projectId, open ? PROJECT_THREADS_MAX : PROJECT_THREADS);
@@ -811,7 +793,7 @@ function ProjectThreads({
   const whole = query.data !== undefined && open;
   return (
     <>
-      <ThreadRows s={s} rows={rows} total={total} colors={colors} dark={dark} />
+      <ThreadRows s={s} rows={rows} total={total} colors={colors} />
       {whole && rows.length < data.count ? <span className="text-muted-foreground text-xs">{s.tokensProjectCut(rows.length, data.count)}</span> : null}
       {data.count > PROJECT_THREADS ? (
         <div>
@@ -844,7 +826,7 @@ export function TokensPanel() {
   const { query, bounds } = useTokenDays();
   const snapshot = useSnapshot().data;
   const directory = useProviderDirectory();
-  const lastData = useMemo(() => (last === null ? undefined : rebaseDays(last.data, last.bounds, bounds)), [last, bounds]);
+  const lastData = last !== null && last.bounds.join() === bounds.join() ? last.data : undefined;
   const data = query.data ?? (query.error ? undefined : lastData);
   const planSource = snapshot ?? last?.snapshot;
   useEffect(() => {
@@ -855,8 +837,11 @@ export function TokensPanel() {
     [data, bounds, period, planSource, hidden],
   );
   const ids = useMemo(() => data?.providers.map((p) => p.providerId) ?? [], [data]);
-  const colors = useMemo(() => providerColors(ids, (id) => directory.get(id)?.strings?.iconTint), [ids, directory]);
-  const nameOf = (id: string) => directory.get(id)?.displayName ?? providerName(s, id);
+  const colors = useMemo(() => {
+    const pairs = providerColors(ids, (id) => directory.get(id)?.strings?.iconTint);
+    return new Map([...pairs].map(([id, color]) => [id, dark ? color.dark : color.light]));
+  }, [ids, directory, dark]);
+  const nameOf = useProviderName();
   const now = useNow();
   const windows = useMemo(() => currentWindows(snapshot, hidden, now, SCOPE_MS.week), [snapshot, hidden, now]);
   // Only the full view shows the weekly lines: ask nothing for them in the others.
@@ -955,12 +940,12 @@ export function TokensPanel() {
           ) : (
             <>
               <div className="border-border border-t pt-3">
-                <Heatmap s={s} cells={model.cells} colors={colors} dark={dark} nameOf={nameOf} />
+                <Heatmap s={s} cells={model.cells} colors={colors} nameOf={nameOf} />
                 {legend.length > 0 ? (
                   <div data-testid="heat-legend" className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
                     {legend.map((id) => (
                       <span key={id} className="inline-flex items-center gap-1">
-                        <Dot color={colors.get(id)} dark={dark} />
+                        <Dot color={colors.get(id)} />
                         {nameOf(id)}
                       </span>
                     ))}
@@ -970,9 +955,9 @@ export function TokensPanel() {
               {view === "full" ? (
                 <>
                   <div className="border-border border-t pt-2">
-                    <AgentTable s={s} rows={model.rows} period={period} colors={colors} dark={dark} nameOf={nameOf} />
+                    <AgentTable s={s} rows={model.rows} period={period} colors={colors} nameOf={nameOf} />
                   </div>
-                  {perPercentRows.length > 0 ? <PerPercentLines s={s} rows={perPercentRows} colors={colors} dark={dark} nameOf={nameOf} /> : null}
+                  {perPercentRows.length > 0 ? <PerPercentLines s={s} rows={perPercentRows} colors={colors} nameOf={nameOf} /> : null}
                   <TopList
                     s={s}
                     from={periodFrom(bounds, period)}
@@ -982,7 +967,6 @@ export function TokensPanel() {
                     snapshot={snapshot}
                     now={now}
                     colors={colors}
-                    dark={dark}
                   />
                 </>
               ) : null}

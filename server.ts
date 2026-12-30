@@ -335,8 +335,7 @@ export default async function plugin(bb: BbPluginApi) {
   });
   // Fresh limits shortly after a turn, from the thread's host only.
   const turnPoll = new TurnPoll({
-    thread: (threadId) => threads.get({ threadId }),
-    environment: (environmentId) => threads.environment({ environmentId }),
+    threads,
     pollHost: (hostId) => poller.pollHost(hostId),
     log: bb.log,
   });

@@ -3,9 +3,10 @@
 
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { en } from "../src/app/i18n";
 import { HomeTokens } from "../src/app/home-tokens";
 import { dayBounds } from "../src/app/tokens-model";
-import { LAST_KEY, readLast, rebaseDays, writeLast } from "../src/app/tokens-last";
+import { LAST_KEY, readLast, writeLast } from "../src/app/tokens-last";
 import type { TokenDays } from "../src/shared/contract";
 import { DAY_MS } from "../src/shared/windows";
 import { backend, host, provider, render, snapshot, win } from "./app-fixtures";
@@ -74,24 +75,11 @@ describe("the Tokens widget's last answer", () => {
     expect(readLast()).toBeNull();
   });
 
-  it("moves to the days of a later date: new days are empty, passed ones join `before`", () => {
-    const from = [0, 1, 2, 3].map((d) => d * DAY_MS);
-    const data: TokenDays = {
-      providers: [{ providerId: "codex", days: [[1, 10, 2], [2, 20, 3], [3, 30, 4]], before: { work: 5, all: 50, out: 6 } }],
-      outSince: 0,
-      since: 0,
-      backfillDone: true,
-      costs: [{ providerId: "codex", sums: [1, 2, 3], before: 4 }],
-      costSince: 0,
-      costCoverage: [{ providerId: "codex", pending: [[-1, 1], [0, 2], [2, 4]], missed: [0, 1] }],
-      costReliableFrom: 0,
-    };
-    expect(rebaseDays(data, from, [...from])).toBe(data);
-    const next = rebaseDays(data, from, from.map((b) => b + DAY_MS));
-    expect(next.providers[0]).toEqual({ providerId: "codex", days: [[2, 20, 3], [3, 30, 4], [0, 0, 0]], before: { work: 6, all: 60, out: 8 } });
-    expect(next.costs).toEqual([{ providerId: "codex", sums: [2, 3, 0], before: 5 }]);
-    expect(next.costCoverage).toEqual([{ providerId: "codex", pending: [[-1, 3], [1, 4]], missed: [-1, 0] }]);
-    // Clocks an hour apart (summer time) are still the same days.
-    expect(rebaseDays(data, from, from.map((b) => b + 3_600_000)).providers).toEqual(data.providers);
+  it("is not shown for other days: yesterday's answer gives way to «loading»", () => {
+    const bounds = dayBounds(Date.now() - DAY_MS);
+    writeLast({ bounds, data: days(bounds.length - 1, 5_000_000), snapshot: limits, hidden: [], prices: {} });
+    render(Home, {}, backend({ snapshot: limits, tokenDays: () => new Promise(() => {}) }));
+    expect(screen.queryByTestId("token-total")).toBeNull();
+    expect(screen.getByText(en.loading)).toBeTruthy();
   });
 });

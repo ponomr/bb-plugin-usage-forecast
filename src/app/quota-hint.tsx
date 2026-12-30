@@ -5,15 +5,14 @@
 // hint is about what is left. While the limits around it show the share used,
 // its rows say so in words.
 
-import { useState } from "react";
 import { useBbContext } from "@get-bb/plugin-sdk/app";
 import type { LimitsSnapshot } from "../shared/contract";
 import { formatPercent } from "../shared/thresholds";
+import { Disclosure } from "./disclosure";
 import { formatResetIn, formatSpan, showsLeft, windowLabel } from "./format";
 import { useHiddenProviders, useNow, useProviderName, useStrings, useThreadState } from "./hooks";
 import type { Strings } from "./i18n";
 import { quotaHint, type QuotaCandidate, type QuotaHint } from "./quota-hint-model";
-import { PHONE_EDGE_36 } from "./ui";
 
 const left = (c: QuotaCandidate) => formatPercent(100 - c.usedPercent);
 
@@ -64,31 +63,19 @@ function Details({ hint, now }: { hint: QuotaHint; now: number }) {
 export function BandQuotaHint({ hint, now }: { hint: QuotaHint | null; now: number }) {
   const s = useStrings();
   const nameOf = useProviderName();
-  const [open, setOpen] = useState(false);
   if (hint === null) return null;
+  const summary = (
+    <span className="tabular-nums">
+      <span className="font-semibold">{titleOf(s, hint)}</span>
+      {hint.candidates.map((c) => ` · ${nameOf(c.providerId)}\u00a0${left(c)}`).join("")}
+    </span>
+  );
   return (
-    <section className="flex flex-col gap-1" data-testid="quota-hint">
-      <button
-        type="button"
-        className={`flex min-w-0 cursor-pointer items-baseline gap-1.5 py-[3px] text-left max-md:pointer-coarse:py-2 ${PHONE_EDGE_36}`}
-        aria-expanded={open}
-        title={open ? s.hideDetails : s.showDetails}
-        onClick={() => setOpen(!open)}
-      >
-        <span aria-hidden className="w-3 shrink-0 text-muted-foreground">
-          {open ? "▾" : "▸"}
-        </span>
-        <span className="min-w-0 flex-1 tabular-nums">
-          <span className="font-semibold">{titleOf(s, hint)}</span>
-          {hint.candidates.map((c) => ` · ${nameOf(c.providerId)}\u00a0${left(c)}`).join("")}
-        </span>
-      </button>
-      {open ? (
-        <div className="flex flex-col gap-1 pl-4">
-          <Details hint={hint} now={now} />
-        </div>
-      ) : null}
-    </section>
+    <Disclosure summary={summary} data-testid="quota-hint">
+      <div className="flex flex-col gap-1">
+        <Details hint={hint} now={now} />
+      </div>
+    </Disclosure>
   );
 }
 

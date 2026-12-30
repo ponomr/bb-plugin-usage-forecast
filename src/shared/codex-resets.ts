@@ -63,7 +63,6 @@ const unixSeconds = z.number().finite();
 
 const rawCreditSchema = z.object({
   status: z.string(),
-  grantedAt: unixSeconds.nullish(),
   expiresAt: unixSeconds.nullish(),
   title: z.string().nullish(),
 });

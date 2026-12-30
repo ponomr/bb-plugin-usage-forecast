@@ -356,20 +356,23 @@ export interface ThreadReaderDeps {
   now?: () => number;
 }
 
-/**
- * The host a thread runs on: `environmentId` from `threads.get`, then `hostId`
- * from `environments.get`. Null when either is missing or the call fails, so a
- * failure never fails the thread state.
- */
+/** The id of the environment in a `threads.get` answer; null when it has none. */
+export function environmentIdOf(info: unknown): string | null {
+  const id = (info as { environmentId?: unknown } | null)?.environmentId;
+  return typeof id === "string" && id !== "" ? id : null;
+}
+
+/** The host of an environment, from `environments.get`; null when it names none. Throws when the call fails. */
+export async function environmentHostId(threads: Pick<ThreadsSdk, "environment">, environmentId: string): Promise<string | null> {
+  const hostId = ((await threads.environment({ environmentId })) as { hostId?: unknown } | null)?.hostId;
+  return typeof hostId === "string" && hostId !== "" ? hostId : null;
+}
+
+/** The host a thread runs on. Null when it is not known or the call fails, so a failure never fails the thread state. */
 export async function threadHostId(threads: ThreadsSdk, info: unknown): Promise<string | null> {
-  const environmentId = (info as { environmentId?: unknown } | null)?.environmentId;
-  if (typeof environmentId !== "string" || environmentId === "") return null;
-  try {
-    const hostId = ((await threads.environment({ environmentId })) as { hostId?: unknown } | null)?.hostId;
-    return typeof hostId === "string" && hostId !== "" ? hostId : null;
-  } catch {
-    return null;
-  }
+  const environmentId = environmentIdOf(info);
+  if (environmentId === null) return null;
+  return environmentHostId(threads, environmentId).catch(() => null);
 }
 
 // A newer turn or context reset invalidates the previous usage even after reload.

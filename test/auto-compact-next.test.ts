@@ -28,10 +28,10 @@ describe("autoCompactNext", () => {
     expect(autoCompactNext(stale, true, NOW)?.kind).toBe("nextTurn");
   });
 
-  it("below the threshold gives the fill; at it, after this turn or the next", () => {
-    expect(autoCompactNext(on({ context: null }), true, NOW)).toEqual({ kind: "unknown" });
+  it("says nothing before a measurement or below the threshold; at it, after this turn or the next", () => {
+    expect(autoCompactNext(on({ context: null }), true, NOW)).toBeNull();
     const base = on();
-    expect(autoCompactNext({ ...base, autoCompact: { ...base.autoCompact, effectiveThresholdPercent: 70 } }, true, NOW)).toEqual({ kind: "below", percent: 60 });
+    expect(autoCompactNext({ ...base, autoCompact: { ...base.autoCompact, effectiveThresholdPercent: 70 } }, true, NOW)).toBeNull();
     expect(autoCompactNext(on({ active: true }), true, NOW)).toEqual({ kind: "afterTurn" });
     expect(autoCompactNext(on({ active: false }), true, NOW)).toEqual({ kind: "nextTurn" });
   });

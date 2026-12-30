@@ -5,8 +5,8 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import type { LimitWindow } from "../shared/contract";
-import { limitPercentText, windowLabel } from "./format";
-import { headerView } from "./header-model";
+import { windowText } from "./format";
+import { headerView, bothWindows } from "./header-model";
 import { STRINGS, type Strings } from "./i18n";
 import { indicatorTitle, indicatorView, staleNote, worstSource } from "./indicator";
 import { ringWindow, windowView, type RingWindow } from "./model";
@@ -36,12 +36,8 @@ export function useIndicatorState(): IndicatorState {
 }
 
 /** C1's title: the provider, then each ring, e.g. "Claude Code · 5H: 29%, tight · W: 41%". */
-function ringsTitle(s: Strings, host: string | null, provider: string, windows: (LimitWindow | null)[], now: number, stale: number | null): string {
-  const parts = windows.flatMap((w) => {
-    if (w === null) return [];
-    const pace = windowView(w, now).pace;
-    return [`${windowLabel(s, w.label, w.model)}: ${limitPercentText(s, w.usedPercent)}${pace === null ? "" : `, ${s.paceStateName[pace]}`}`];
-  });
+function ringsTitle(s: Strings, host: string | null, provider: string, windows: readonly LimitWindow[], now: number, stale: number | null): string {
+  const parts = windows.map((w) => windowText(s, w, windowView(w, now).pace));
   const head = host === null ? provider : `${host} · ${provider}`;
   return `${head} · ${parts.join(" · ")}${staleNote(s, stale, now)}`;
 }
@@ -65,7 +61,7 @@ export function IndicatorFeeder() {
       outer = ringWindow(s, view.session, now);
       inner = ringWindow(s, view.weekly, now);
       const id = view.provider.providerId;
-      title = ringsTitle(s, worstSource(s, view.worst), nameOf(id), [view.session, view.weekly], now, view.staleAt);
+      title = ringsTitle(s, worstSource(s, view.worst), nameOf(id), bothWindows(view), now, view.staleAt);
     }
   }
   useEffect(() => setIndicatorState({ title, outer, inner }));

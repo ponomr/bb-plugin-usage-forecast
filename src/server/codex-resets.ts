@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto";
 import { summarize, type ResetConsumeAnswer, type ResetCreditsAnswer, type ResetCreditsSummary } from "../shared/codex-resets";
 import { cleanMessage } from "../shared/messages";
 import type { CodexResetResult } from "../shared/contract";
+import { newsByKey } from "./warn-once";
 
 export const CODEX_PROVIDER_ID = "codex";
 /** A host's credits are re-read after this long. */
@@ -43,8 +44,7 @@ export class CodexResets {
   private readonly entries = new Map<string, Entry>();
   private readonly reading = new Map<string, Promise<void>>();
   private readonly consuming = new Map<string, Promise<CodexResetResult>>();
-  /** The last warning per host, so a lasting failure is logged once. */
-  private readonly warned = new Map<string, string>();
+  private readonly isNews = newsByKey();
   private readonly now: () => number;
 
   constructor(private readonly deps: Deps) {
@@ -97,13 +97,12 @@ export class CodexResets {
     let summary: ResetCreditsSummary | null;
     if (answer.status === "ok") {
       summary = summarize(answer, now);
-      this.warned.delete(hostId);
+      this.isNews(hostId, null);
     } else {
       // A failed read keeps the last good count; a host without Codex or credits has none.
       summary = answer.status === "error" ? before : null;
       const text = answer.status === "error" ? answer.message : answer.status;
-      if (this.warned.get(hostId) !== text) {
-        this.warned.set(hostId, text);
+      if (this.isNews(hostId, text)) {
         const say = answer.status === "error" ? this.deps.log?.warn : this.deps.log?.info;
         say?.call(this.deps.log, `codex reset credits on host ${hostId}: ${text}`);
       }

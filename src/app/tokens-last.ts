@@ -1,11 +1,9 @@
 // The Tokens widget's last answer, kept per device, so the home page opens
 // with the numbers it showed last instead of an empty card; the fresh answer
-// replaces them. Holds sums per provider and plan names: no thread titles, no
+// replaces them. An answer for other days (yesterday's) is not shown. Holds sums per provider and plan names: no thread titles, no
 // host names.
 
 import { usageForecastContract, type LimitsSnapshot, type TokenDays } from "../shared/contract";
-import { intervalOf } from "../shared/tokens";
-import { DAY_MS } from "../shared/windows";
 import { readStored, removeStored, writeStored } from "./hooks";
 
 export const LAST_KEY = "usage-forecast:tokensLast";
@@ -59,47 +57,4 @@ export function readLast(): LastTokens | null {
   } catch {
     return null;
   }
-}
-
-/** `data` moved from the days it was asked for to `to`: a day that left the range joins `before`, a new one is empty. */
-export function rebaseDays(data: TokenDays, from: readonly number[], to: readonly number[]): TokenDays {
-  if (from.length === to.length && from.every((b, i) => b === to[i])) return data;
-  const n = to.length - 1;
-  // By each day's noon, so a changed clock or time zone still finds its day.
-  const target = from.slice(0, -1).map((start) => intervalOf(to, start + DAY_MS / 2));
-  const providers = data.providers.map((p) => {
-    const before = { ...p.before };
-    const days = Array.from({ length: n }, (): [number, number, number] => [0, 0, 0]);
-    p.days.forEach(([work, all, out], i) => {
-      const at = target[i] ?? -1;
-      if (at < 0) {
-        before.work += work;
-        before.all += all;
-        before.out += out;
-      } else if (at < n) {
-        const day = days[at]!;
-        day[0] += work;
-        day[1] += all;
-        day[2] += out;
-      }
-    });
-    return { ...p, days, before };
-  });
-  const costs = data.costs?.map((p) => {
-    const sums = Array.from({ length: n }, () => 0);
-    let before = p.before;
-    p.sums.forEach((usd, i) => {
-      const at = target[i] ?? -1;
-      if (at < 0) before += usd;
-      else if (at < n) sums[at]! += usd;
-    });
-    return { ...p, sums, before };
-  });
-  const moved = (i: number) => (i < 0 ? -1 : Math.max(-1, target[i] ?? -1));
-  const costCoverage = data.costCoverage?.map((c) => {
-    const pending = new Map<number, number>();
-    for (const [i, tokens] of c.pending) if (moved(i) < n) pending.set(moved(i), (pending.get(moved(i)) ?? 0) + tokens);
-    return { ...c, pending: [...pending], missed: [...new Set(c.missed.map(moved))].filter((i) => i < n) };
-  });
-  return { ...data, providers, ...(costs === undefined ? {} : { costs }), ...(costCoverage === undefined ? {} : { costCoverage }) };
 }

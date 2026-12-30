@@ -5,6 +5,7 @@ import type { Service } from "../src/server/rpc";
 import type { LimitsSnapshot, ThreadState } from "../src/shared/contract";
 import { windowVerdict } from "../src/shared/headroom";
 import { ae1Providers, HIT, host, NOW, paced, provider, snap, win } from "./cli-headroom.fixture";
+import { noTokens } from "./helpers";
 import { DAY_MS, HOUR_MS, MIN_MS } from "../src/shared/windows";
 
 /** The CLI over a fixed snapshot; `threadHosts` answers `thread()` with a host id. */
@@ -25,7 +26,7 @@ function cli(
       ({ threadId, hostId: threadHosts[threadId] ?? null, providerId: threadProviders[threadId] ?? null }) as ThreadState,
   } as unknown as Service;
   const { bb, harness } = createFakePluginHost({ pluginId: "usage-forecast" });
-  bb.cli.register(createCli(service, () => NOW, async () => hidden));
+  bb.cli.register(createCli(service, () => NOW, async () => hidden, noTokens));
   return { calls, run: (...argv: string[]) => harness.runCli(argv) };
 }
 
