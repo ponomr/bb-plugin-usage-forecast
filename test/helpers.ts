@@ -4,6 +4,7 @@
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { Storage } from "../src/server/storage";
 import type { PluginSettings, ThreadsSdk } from "../src/server/threads";
+import { emptyTokenState } from "../src/shared/tokens";
 import { HOUR_MS } from "../src/shared/windows";
 
 export const NOW = Date.UTC(2026, 10, 8, 12, 0, 0);
@@ -32,6 +33,24 @@ export function settingsOf(over: Partial<PluginSettings> = {}): () => Promise<Pl
   };
   return async () => value;
 }
+
+/** `Poller` deps for a bb whose hosts cannot be read: it makes the one call without a host. */
+export const hostsUnknown = {
+  hosts: async (): Promise<never> => {
+    throw new Error("hosts.list failed");
+  },
+  primaryHostId: async () => null,
+  log: { warn() {} },
+};
+
+/** What the CLI's `tokens` reads, before any token was counted. */
+export const noTokens = {
+  counter: {
+    view: async () => ({ thread: null, providers: [], backfillDone: false }),
+    recentThreads: async () => [],
+    backfillState: async () => emptyTokenState().backfill,
+  },
+};
 
 export class Clock {
   constructor(public value = NOW) {}

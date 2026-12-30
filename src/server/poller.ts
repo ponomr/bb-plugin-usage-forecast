@@ -22,6 +22,7 @@ import type { PollEvery } from "../shared/setting-enums";
 import { cleanMessage } from "../shared/messages";
 import { EMPTY_LATEST, scopeOf, type HostEntry, type HostIndex, type HostScope, type Storage, type StoredLatest, type StoredProvider } from "./storage";
 import { accountKeys, applyAnswer, groupAccounts, rememberAccounts, type Fetched, type KnownAccounts } from "./provider-data";
+import { newsByKey } from "./warn-once";
 
 export const TICK_CRON = "* * * * *";
 const BACKOFF_MINUTES = [5, 15] as const;
@@ -111,10 +112,10 @@ interface RunResult extends PollResult {
 
 interface PollerDeps {
   usageLimits: (args: { hostId?: string; refresh: boolean }) => Promise<unknown>;
-  /** `hosts.list`. Without it the poller makes only the call without a host. */
-  hosts?: () => Promise<readonly HostInfo[]>;
+  /** `hosts.list`. */
+  hosts: () => Promise<readonly HostInfo[]>;
   /** `system.config().primaryHostId`. */
-  primaryHostId?: () => Promise<string | null>;
+  primaryHostId: () => Promise<string | null>;
   storage: Storage;
   intervalMinutes: () => Promise<number>;
   invalidate: () => void;
@@ -123,7 +124,7 @@ interface PollerDeps {
   now?: () => number;
   hostTimeoutMs?: number;
   /** Receives a failing host's text while another host still answers. */
-  log?: { warn(message: string): void };
+  log: { warn(message: string): void };
 }
 
 interface Backoff {
@@ -148,17 +149,12 @@ export class Poller {
   /** Each host's accounts as last answered, to link hosts polled at different times. Never stored or logged. */
   private readonly accounts: KnownAccounts = new Map();
   private running: { interval: number | null; only: string | undefined; result: Promise<RunResult> } | null = null;
-  /** The last text written to the log by `tick`, so a pause is logged once. */
-  private warned: string | null = null;
+  /** What `tick` logged last, so a pause is logged once. */
+  private readonly isNews = newsByKey();
   private readonly now: () => number;
 
   constructor(private readonly deps: PollerDeps) {
     this.now = deps.now ?? Date.now;
-  }
-
-  /** The most failed polls in a row of any host. */
-  get consecutiveFailures(): number {
-    return Math.max(0, ...[...this.backoff.values()].map((b) => b.failures));
   }
 
   /**
@@ -170,15 +166,12 @@ export class Poller {
     const { error, paused, healthy } = await this.share(interval);
     const problems = [error, paused].filter((p): p is string => p !== null);
     if (problems.length === 0) {
-      this.warned = null;
+      this.isNews("tick", null);
       return;
     }
     const text = problems.join("; ");
     if (!healthy) throw new Error(text);
-    if (text !== this.warned) {
-      this.warned = text;
-      this.deps.log?.warn(`limits poll: ${text}`);
-    }
+    if (this.isNews("tick", text)) this.deps.log.warn(`limits poll: ${text}`);
   }
 
   /**
@@ -241,7 +234,6 @@ export class Poller {
   }
 
   private async listHosts(): Promise<HostInfo[] | null> {
-    if (!this.deps.hosts) return null;
     try {
       return [...(await this.deps.hosts())];
     } catch {
@@ -251,7 +243,6 @@ export class Poller {
 
   /** The owner of the legacy keys, or null while it cannot be told (KTD1). */
   private async findOwner(listed: readonly HostInfo[]): Promise<string | null> {
-    if (!this.deps.primaryHostId) return null;
     let primary: string | null;
     try {
       primary = await this.deps.primaryHostId();

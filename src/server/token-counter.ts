@@ -17,6 +17,7 @@ import {
   threadSums,
   threadWindowSums,
   TOKEN_RETENTION_MS,
+  TOKEN_VALUE_BYTES,
   tokenEventFromRow,
   withOutSince,
   type TokenEvent,
@@ -47,7 +48,8 @@ import {
 } from "../shared/costs";
 import type { TokenDays, TokenMarks, TokenProjects, TokenProjectThreads, TokenProjectThreadsInput, Tokens, TokenThreads } from "../shared/contract";
 import { beganEmpty, modelOfReading, provenTurn, TURN_LOG_TYPES, TURN_REQUEST } from "../shared/turn-proof";
-import { MAX_VALUE_BYTES, type Storage } from "./storage";
+import { errorClass } from "../shared/messages";
+import type { Storage } from "./storage";
 import { readThreadInfo, type ThreadsSdk } from "./threads";
 import { DAY_MS } from "../shared/windows";
 
@@ -178,10 +180,11 @@ export interface TokenThreadRow extends TokenPair {
   updatedAt: number;
 }
 
-/** The error's class name, never its message: messages can quote thread text. */
-function errorClass(cause: unknown): string {
-  if (cause instanceof Error) return cause.name || "Error";
-  return typeof cause;
+/** How far a walk over the threads is: threads read, skipped after a failure, and those that added tokens. */
+interface WalkProgress {
+  read: number;
+  failed: number;
+  counted: number;
 }
 
 const sleepFor = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -274,7 +277,7 @@ export class TokenCounter {
     const rows = known ? await this.newestRow(threadId) : await this.allRows(threadId);
     const events = rows.map(tokenEventFromRow).filter((e): e is TokenEvent => e !== null);
     if (events.length === 0) return false;
-    const { state: next, counted, growth } = applyEvents(state, { threadId, providerId, createdAt: createdAtOf(info) }, events, this.now(), MAX_VALUE_BYTES);
+    const { state: next, counted, growth } = applyEvents(state, { threadId, providerId, createdAt: createdAtOf(info) }, events, this.now(), TOKEN_VALUE_BYTES);
     await this.write(state, next);
     if (growth !== null) {
       const newest = rows.reduce((a, b) => ((b as { seq: number }).seq > (a as { seq: number }).seq ? b : a));
@@ -318,12 +321,12 @@ export class TokenCounter {
         const price = await costs.priceOf(g.model);
         const usd = price === null ? 0 : costOf(g, price);
         if (price === null) waiting.push(g);
-        else if (usd > 0) next = addCost(next, { providerId: g.providerId, threadId: g.threadId, at: g.at, usd }, tokens.threads, this.now(), MAX_VALUE_BYTES);
+        else if (usd > 0) next = addCost(next, { providerId: g.providerId, threadId: g.threadId, at: g.at, usd }, tokens.threads, this.now(), TOKEN_VALUE_BYTES);
         // A model with no price of its own for cache reads counts them at the input price: too rough for one turn.
         if (g === own) lastTurn = price !== null && usd > 0 && !(g.all > g.work && price.cacheRead === price.input) ? usd : null;
         else if (g.threadId === threadId && price !== null) repriced = true;
       }
-      next = fitCost(withUnpriced(next, waiting, this.now()), tokens.threads, this.now(), MAX_VALUE_BYTES);
+      next = fitCost(withUnpriced(next, waiting, this.now()), tokens.threads, this.now(), TOKEN_VALUE_BYTES);
       await this.deps.storage.setCostState(next);
       this.costs = next;
       if (lastTurn !== null && !repriced) this.lastTurns.set(threadId, lastTurn);
@@ -449,35 +452,27 @@ export class TokenCounter {
         return true;
       });
       if (!start) return;
-      const listed = await this.listAll();
-      let read = 0;
-      let failed = 0;
-      let counted = false;
-      for (const thread of listed) {
-        if (this.disposed) return;
-        const threadId = (thread as { id: string }).id;
-        try {
-          if (await this.serial(() => this.ingestThread(threadId, thread))) {
-            counted = true;
-            this.notify();
-          }
-          read++;
-        } catch (cause) {
-          failed++;
-          this.deps.log.warn(`token collection skipped ${threadId}: ${errorClass(cause)}`);
-        }
-        await this.serial(async () => {
-          const state = await this.loaded();
-          await this.write(state, { ...state, backfill: { ...state.backfill, threadsRead: read, threadsFailed: failed } });
-        });
-        await (this.deps.sleep ?? sleepFor)(BACKFILL_PAUSE_MS);
-      }
+      const walked = await this.walk(
+        "token collection",
+        async (threadId, thread) => {
+          const counted = await this.serial(() => this.ingestThread(threadId, thread));
+          if (counted) this.notify();
+          return counted;
+        },
+        ({ read, failed }) =>
+          this.serial(async () => {
+            const state = await this.loaded();
+            await this.write(state, { ...state, backfill: { ...state.backfill, threadsRead: read, threadsFailed: failed } });
+          }),
+      );
+      if (walked === null) return;
+      const { read, failed, counted } = walked;
       await this.serial(async () => {
         const state = await this.loaded();
         await this.write(state, { ...state, backfill: { ...state.backfill, done: true, threadsRead: read, threadsFailed: failed } });
       });
       this.deps.log.info(`token collection done: ${read} threads read, ${failed} failed`);
-      if (counted || this.pendingInvalidate) this.deps.invalidate();
+      if (counted > 0 || this.pendingInvalidate) this.deps.invalidate();
       this.pendingInvalidate = false;
     } catch (cause) {
       this.deps.log.warn(`token collection stopped: ${errorClass(cause)}`);
@@ -502,32 +497,23 @@ export class TokenCounter {
         return countedFrom(state) ?? this.now() - TOKEN_RETENTION_MS;
       });
       if (before === null) return;
-      let counted = 0;
-      let failed = 0;
-      for (const thread of await this.listAll()) {
-        if (this.disposed) return;
-        const threadId = (thread as { id: string }).id;
-        try {
-          const added = await this.serial(async () => {
-            const state = await this.loaded();
-            if (Object.hasOwn(state.threads, threadId)) return false;
-            const { providerId } = readThreadInfo(thread);
-            if (providerId === null) return false;
-            const event = (await this.newestRow(threadId)).map(tokenEventFromRow).find((e): e is TokenEvent => e !== null);
-            if (event === undefined || event.at >= before) return false;
-            await this.loadedCosts().catch(() => undefined);
-            await this.write(state, addOldThread(state, providerId, event, MAX_VALUE_BYTES));
-            // These totals are never priced. A day counts by its noon, as in `sumByBounds`.
-            if (this.deps.costs !== undefined && event.all > 0) await this.markGap(providerId, { at: dayStart(event.at) + DAY_MS / 2, all: event.all });
-            return true;
-          });
-          if (added) counted++;
-        } catch (cause) {
-          failed++;
-          this.deps.log.warn(`old token count skipped ${threadId}: ${errorClass(cause)}`);
-        }
-        await (this.deps.sleep ?? sleepFor)(BACKFILL_PAUSE_MS);
-      }
+      const walked = await this.walk("old token count", (threadId, thread) =>
+        this.serial(async () => {
+          const state = await this.loaded();
+          if (Object.hasOwn(state.threads, threadId)) return false;
+          const { providerId } = readThreadInfo(thread);
+          if (providerId === null) return false;
+          const event = (await this.newestRow(threadId)).map(tokenEventFromRow).find((e): e is TokenEvent => e !== null);
+          if (event === undefined || event.at >= before) return false;
+          await this.loadedCosts().catch(() => undefined);
+          await this.write(state, addOldThread(state, providerId, event, TOKEN_VALUE_BYTES));
+          // These totals are never priced. A day counts by its noon, as in `sumByBounds`.
+          if (this.deps.costs !== undefined && event.all > 0) await this.markGap(providerId, { at: dayStart(event.at) + DAY_MS / 2, all: event.all });
+          return true;
+        }),
+      );
+      if (walked === null) return;
+      const { counted, failed } = walked;
       await this.serial(async () => {
         const state = await this.loaded();
         await this.write(state, { ...state, oldThreadsDone: true });
@@ -539,6 +525,34 @@ export class TokenCounter {
     } finally {
       this.collectingOld = false;
     }
+  }
+
+  /**
+   * Every thread of bb (archived and hidden included), one at a time with a
+   * pause after each: `count` tells whether it added tokens, `after` sees the
+   * progress. A thread that fails is logged as `what` and counted. Null when
+   * the plugin was stopped on the way.
+   */
+  private async walk(
+    what: string,
+    count: (threadId: string, thread: unknown) => Promise<boolean>,
+    after?: (progress: WalkProgress) => Promise<void>,
+  ): Promise<WalkProgress | null> {
+    const progress: WalkProgress = { read: 0, failed: 0, counted: 0 };
+    for (const thread of await this.listAll()) {
+      if (this.disposed) return null;
+      const threadId = (thread as { id: string }).id;
+      try {
+        if (await count(threadId, thread)) progress.counted++;
+        progress.read++;
+      } catch (cause) {
+        progress.failed++;
+        this.deps.log.warn(`${what} skipped ${threadId}: ${errorClass(cause)}`);
+      }
+      await after?.(progress);
+      await (this.deps.sleep ?? sleepFor)(BACKFILL_PAUSE_MS);
+    }
+    return progress;
   }
 
   private async listAll(): Promise<unknown[]> {

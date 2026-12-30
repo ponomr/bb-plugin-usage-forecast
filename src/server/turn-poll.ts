@@ -3,16 +3,16 @@
 // turn. Turns ending on one host within the delay share that poll; the
 // poller itself skips a host that backs off or was just polled.
 
+import { errorClass } from "../shared/messages";
+import { environmentHostId, environmentIdOf, type ThreadsSdk } from "./threads";
+
 /** How long after a turn ends its host is polled. */
 export const AFTER_TURN_DELAY_MS = 15_000;
 /** How many environments' hosts are remembered. */
 const ENV_CACHE = 500;
 
 interface TurnPollDeps {
-  /** `threads.get`: the thread's `environmentId`. */
-  thread(threadId: string): Promise<unknown>;
-  /** `environments.get`: the environment's `hostId`. */
-  environment(environmentId: string): Promise<unknown>;
+  threads: Pick<ThreadsSdk, "get" | "environment">;
   pollHost(hostId: string): Promise<unknown>;
   log: { warn(message: string): void };
 }
@@ -43,17 +43,17 @@ export class TurnPoll {
 
   private async hostOf(threadId: string): Promise<string | null> {
     try {
-      const environmentId = ((await this.deps.thread(threadId)) as { environmentId?: unknown } | null)?.environmentId;
-      if (typeof environmentId !== "string" || environmentId === "") return null;
+      const environmentId = environmentIdOf(await this.deps.threads.get({ threadId }));
+      if (environmentId === null) return null;
       const cached = this.hostOfEnv.get(environmentId);
       if (cached !== undefined) return cached;
-      const hostId = ((await this.deps.environment(environmentId)) as { hostId?: unknown } | null)?.hostId;
-      if (typeof hostId !== "string" || hostId === "") return null;
+      const hostId = await environmentHostId(this.deps.threads, environmentId);
+      if (hostId === null) return null;
       if (this.hostOfEnv.size >= ENV_CACHE) this.hostOfEnv.delete(this.hostOfEnv.keys().next().value!);
       this.hostOfEnv.set(environmentId, hostId);
       return hostId;
     } catch (cause) {
-      this.deps.log.warn(`limits poll after turn skipped: ${cause instanceof Error ? cause.name : "error"}`);
+      this.deps.log.warn(`limits poll after turn skipped: ${errorClass(cause)}`);
       return null;
     }
   }

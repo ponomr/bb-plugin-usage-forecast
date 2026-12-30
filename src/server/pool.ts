@@ -46,6 +46,7 @@ import {
   type StoredLatest,
   type StoredProvider,
 } from "./storage";
+import { newsByKey } from "./warn-once";
 
 export const ACCOUNT_POOL_PLUGIN_ID = "account-pool";
 export const LIST_METHOD = "provider-usage.v1.listResources";
@@ -280,8 +281,7 @@ export class PoolPoller {
   private failures = 0;
   private lastAttemptAt: number | null = null;
   private running: { fresh: boolean; result: Promise<void> } | null = null;
-  private warned: string | null = null;
-  private statusWarned: string | null = null;
+  private readonly isNews = newsByKey();
   private readonly now: () => number;
 
   constructor(private readonly deps: PoolPollerDeps) {
@@ -327,9 +327,7 @@ export class PoolPoller {
   }
 
   private warn(text: string | null): void {
-    if (text === this.warned) return;
-    this.warned = text;
-    if (text !== null) this.deps.log?.warn(`account pool poll: ${text}`);
+    if (this.isNews("poll", text)) this.deps.log?.warn(`account pool poll: ${text}`);
   }
 
   private async run(fresh: boolean): Promise<void> {
@@ -409,12 +407,11 @@ export class PoolPoller {
   private async status(): Promise<{ answer: PoolStatus; accounts: Map<string, { picked: boolean | undefined; observed: ObservedWindows | null }> } | null> {
     try {
       const answer = await withTimeout(this.deps.rpc(STATUS_METHOD, null, statusOutput), ACCOUNT_TIMEOUT_MS);
-      this.statusWarned = null;
+      this.isNews("status", null);
       return { answer, accounts: new Map(answer.accounts.map((a) => [poolAccountId(a.id), { picked: poolPicked(answer, a), observed: observedWindows(a) }])) };
     } catch (cause) {
       const text = cleanMessage(cause);
-      if (text !== this.statusWarned) this.deps.log?.warn(`account pool status: ${text}`);
-      this.statusWarned = text;
+      if (this.isNews("status", text)) this.deps.log?.warn(`account pool status: ${text}`);
       return null;
     }
   }

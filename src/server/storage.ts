@@ -2,15 +2,14 @@
 // so no value comes near the host's 256 KB limit.
 
 import type { PluginKvStorage } from "@get-bb/plugin-sdk";
+import { z } from "zod";
 import type { ClosedWindow } from "../shared/forecast";
 import type { HeldPace } from "../shared/pace";
 import { newChatsSchema, type CompactLogEntry, type NewChatRoute, type ProviderLimits } from "../shared/contract";
 import { CARD_STYLE, LANG, type CardStyle, type Lang } from "../shared/setting-enums";
-import { emptyCostState, type CostState, type ModelGrowth, type Price } from "../shared/costs";
-import { byteLength, emptyTokenState, isCount, type DayEntry, type HourEntry, type ThreadEntry, type TokenState, threadsValue } from "../shared/tokens";
+import { emptyCostState, type CostState, type Price } from "../shared/costs";
+import { byteLength, emptyTokenState, type HourEntry, type ThreadEntry, TOKEN_VALUE_BYTES, type TokenState, threadsValue } from "../shared/tokens";
 
-/** Upper bound for any serialized value, in bytes. */
-export const MAX_VALUE_BYTES = 200 * 1024;
 export const MAX_CLOSED_WINDOWS = 30;
 const MAX_LOG_ENTRIES = 100;
 /** An unsupported mark expires so a provider that gains compact, or a misread error, recovers on its own. */
@@ -148,36 +147,6 @@ export interface PoolEntry {
   observed?: ObservedWindows;
 }
 
-/** Stored observed readings, or undefined for anything in another shape. */
-function parseObserved(v: unknown): ObservedWindows | undefined {
-  if (typeof v !== "object" || v === null) return undefined;
-  const { at, windows } = v as { at?: unknown; windows?: unknown };
-  if (!isNum(at) || !Array.isArray(windows)) return undefined;
-  const ok = windows.filter(
-    (w): w is ObservedWindows["windows"][number] =>
-      typeof w === "object" &&
-      w !== null &&
-      typeof w.label === "string" &&
-      (w.model === null || typeof w.model === "string") &&
-      isNum(w.usedPercent) &&
-      (w.resetsAt === null || isNum(w.resetsAt)) &&
-      isNum(w.durationMs),
-  );
-  return ok.length === 0 ? undefined : { at, windows: ok.map(({ label, model, usedPercent, resetsAt, durationMs }) => ({ label, model, usedPercent, resetsAt, durationMs })) };
-}
-
-/** A stored pool entry with only the fields it may have, or null for another shape. */
-function parsePoolEntry(v: unknown): PoolEntry | null {
-  if (typeof v !== "object" || v === null) return null;
-  const { accountId, providerId, picked, observed } = v as Record<string, unknown>;
-  if (typeof accountId !== "string" || typeof providerId !== "string") return null;
-  const entry: PoolEntry = { accountId, providerId };
-  if (typeof picked === "boolean") entry.picked = picked;
-  const readings = parseObserved(observed);
-  if (readings !== undefined) entry.observed = readings;
-  return entry;
-}
-
 export interface PoolIndex {
   polledAt: number | null;
   pollError: string | null;
@@ -193,101 +162,134 @@ export interface HostIndex {
   hosts: HostEntry[];
 }
 
-function isHostEntry(value: unknown): value is HostEntry {
-  const v = value as HostEntry | null;
-  return (
-    typeof v === "object" &&
-    v !== null &&
-    typeof v.hostId === "string" &&
-    typeof v.name === "string" &&
-    typeof v.connected === "boolean" &&
-    (v.polledAt === null || typeof v.polledAt === "number") &&
-    (v.pollError === null || typeof v.pollError === "string")
+// --- Stored shapes -----------------------------------------------------------
+//
+// What an older or a broken version stored is read leniently: an entry in
+// another shape is dropped, a field in another shape gets its default, and a
+// field no version knows is left out. Every fallback is a new object, because
+// callers change what they read.
+
+const num = z.number();
+const count = z.number().nonnegative();
+const nonEmpty = (list: readonly unknown[]) => list.length > 0;
+/** A field that is left undefined when it is missing or in another shape. */
+const maybe = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
+
+/** The entries of a list that fit `item`; anything but a list does not parse. */
+const listOf = <T>(item: z.ZodType<T>) =>
+  z.array(z.unknown()).transform((list) =>
+    list.flatMap((v) => {
+      const entry = item.safeParse(v);
+      return entry.success ? [entry.data] : [];
+    }),
   );
-}
 
-const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-
-/** A bucket `[start, work, all, out]`; a 3-tuple from before 0.4.36 reads with `out` 0, anything else as null. */
-function bucketEntry(value: unknown): HourEntry | DayEntry | null {
-  if (!Array.isArray(value) || (value.length !== 3 && value.length !== 4) || !value.every(isNum)) return null;
-  return [value[0], value[1], value[2], value[3] ?? 0];
-}
-
-function parseBuckets(value: unknown): Record<string, HourEntry[]> {
-  const out: Record<string, HourEntry[]> = {};
-  if (!isRecord(value)) return out;
-  for (const [providerId, list] of Object.entries(value)) {
-    if (!Array.isArray(list)) continue;
-    const kept = list.map(bucketEntry).filter((e): e is HourEntry => e !== null).sort((a, b) => a[0] - b[0]);
-    if (kept.length > 0) out[providerId] = kept;
-  }
-  return out;
-}
-
-function isThreadEntry(value: unknown): value is ThreadEntry {
-  const v = value as ThreadEntry | null;
-  return (
-    typeof v === "object" &&
-    v !== null &&
-    typeof v.providerId === "string" &&
-    isNum(v.work) &&
-    isNum(v.all) &&
-    isNum(v.updatedAt) &&
-    isNum(v.seq)
-  );
-}
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-
-/** `tokens:hours`, `tokens:days` and `tokens:threads` read back into one state; parts in another shape read as empty. */
-function parseTokenState(hoursValue: unknown, threadsStored: unknown, daysValue: unknown): TokenState {
-  const state = emptyTokenState();
-  state.hours = parseBuckets(hoursValue);
-  state.days = parseBuckets(daysValue);
-  if (isRecord(threadsStored)) {
-    if (isRecord(threadsStored.threads)) {
-      for (const [threadId, e] of Object.entries(threadsStored.threads)) {
-        if (!isThreadEntry(e)) continue;
-        const hours = numberPairs(e.hours);
-        state.threads[threadId] = {
-          providerId: e.providerId,
-          work: e.work,
-          all: e.all,
-          out: isNum(e.out) ? e.out : null,
-          sumWork: isNum(e.sumWork) ? e.sumWork : e.work,
-          sumAll: isNum(e.sumAll) ? e.sumAll : e.all,
-          updatedAt: e.updatedAt,
-          seq: e.seq,
-          days: numberPairs(e.days),
-          ...(isNum(e.firstDay) ? { firstDay: e.firstDay } : {}),
-          ...(isNum(e.lastBefore) ? { lastBefore: e.lastBefore } : {}),
-          ...(hours.length > 0 ? { hours } : {}),
-        };
-      }
+/** The entries of a record that fit `item`; anything but a record does not parse. */
+const mapOf = <T>(item: z.ZodType<T>) =>
+  z.record(z.string(), z.unknown()).transform((map) => {
+    const out: Record<string, T> = {};
+    for (const [key, v] of Object.entries(map)) {
+      const entry = item.safeParse(v);
+      if (entry.success) out[key] = entry.data;
     }
-    const b = threadsStored.backfill as Partial<TokenState["backfill"]> | undefined;
-    if (isRecord(b)) {
-      state.backfill = {
-        done: b.done === true,
-        threadsRead: isNum(b.threadsRead) ? b.threadsRead : 0,
-        threadsFailed: isNum(b.threadsFailed) ? b.threadsFailed : 0,
-        startedAt: isNum(b.startedAt) ? b.startedAt : null,
-      };
-    }
-    if (isNum(threadsStored.evictedBefore)) state.evictedBefore = threadsStored.evictedBefore;
-    if (isNum(threadsStored.outSince)) state.outSince = threadsStored.outSince;
-    if (isNum(threadsStored.threadDaysSince)) state.threadDaysSince = threadsStored.threadDaysSince;
-    if (isNum(threadsStored.threadHoursSince)) state.threadHoursSince = threadsStored.threadHoursSince;
-    state.oldThreadsDone = threadsStored.oldThreadsDone === true;
-  }
-  return state;
+    return out;
+  });
+
+/** `schema`'s reading of a stored value, or `fallback` for another shape. */
+function read<T, F>(schema: z.ZodType<T>, value: unknown, fallback: F): T | F {
+  const parsed = schema.safeParse(value);
+  return parsed.success ? parsed.data : fallback;
 }
 
-/** The `[number, number]` entries of a stored list; anything else is dropped. */
-function numberPairs(value: unknown): Array<[number, number]> {
-  return Array.isArray(value) ? value.filter((p): p is [number, number] => Array.isArray(p) && p.length === 2 && p.every(isNum)) : [];
-}
+const clientLanguageSchema = z.object({ lang: z.enum(["en", "ru"]), at: num.catch(0) });
+
+const hostIndexSchema = z.object({
+  legacyOwner: z.string(),
+  hosts: listOf(
+    z.object({
+      hostId: z.string(),
+      name: z.string(),
+      connected: z.boolean(),
+      polledAt: num.nullable(),
+      pollError: z.string().nullable(),
+    }),
+  ),
+});
+
+const observedSchema = z.object({
+  at: num,
+  windows: listOf(
+    z.object({ label: z.string(), model: z.string().nullable(), usedPercent: num, resetsAt: num.nullable(), durationMs: num }),
+  ).refine(nonEmpty),
+});
+
+const poolIndexSchema = z.object({
+  polledAt: num.nullable().catch(null),
+  pollError: z.string().nullable().catch(null),
+  newChats: maybe(newChatsSchema),
+  accounts: listOf(z.object({ accountId: z.string(), providerId: z.string(), picked: maybe(z.boolean()), observed: maybe(observedSchema) })),
+});
+
+const compactPointsSchema = mapOf(z.object({ tokens: num, seenAt: num }));
+const notifiedSchema = mapOf(z.object({ resetsAt: num.nullable(), level: z.enum(["pace", "threshold", "reached"]), at: num }));
+
+/** A bucket `[start, work, all, out]`; a 3-tuple from before 0.4.36 reads with `out` 0. */
+const bucketSchema = z.union([
+  z.tuple([num, num, num, num]),
+  z.tuple([num, num, num]).transform(([start, work, all]): HourEntry => [start, work, all, 0]),
+]);
+const bucketsSchema = mapOf(listOf(bucketSchema).refine(nonEmpty).transform((list) => list.sort((a, b) => a[0] - b[0])));
+
+const pairsSchema = listOf(z.tuple([num, num]));
+const threadEntrySchema = z
+  .object({
+    providerId: z.string(),
+    work: num,
+    all: num,
+    out: num.nullable().catch(null),
+    sumWork: maybe(num),
+    sumAll: maybe(num),
+    updatedAt: num,
+    seq: num,
+    days: pairsSchema.catch(() => []),
+    firstDay: maybe(num),
+    lastBefore: maybe(num),
+    hours: maybe(pairsSchema.refine(nonEmpty)),
+  })
+  .transform((e): ThreadEntry => ({ ...e, sumWork: e.sumWork ?? e.work, sumAll: e.sumAll ?? e.all }));
+
+/** `tokens:threads`: the thread table and what the counter keeps with it. */
+const tokenThreadsSchema = z.object({
+  threads: mapOf(threadEntrySchema).catch(() => ({})),
+  backfill: z
+    .object({ done: z.boolean().catch(false), threadsRead: num.catch(0), threadsFailed: num.catch(0), startedAt: num.nullable().catch(null) })
+    .catch(() => emptyTokenState().backfill),
+  evictedBefore: num.nullable().catch(null),
+  outSince: num.nullable().catch(null),
+  oldThreadsDone: z.boolean().catch(false),
+  threadDaysSince: num.nullable().catch(null),
+  threadHoursSince: num.nullable().catch(null),
+});
+
+const priceSchema = z.object({ input: count, output: count, cacheRead: count });
+const pricesSchema = z.object({ fetchedAt: count, models: mapOf(priceSchema.nullable().catch(null)) });
+
+const costEntriesSchema = mapOf(listOf(z.tuple([count, count])).refine(nonEmpty)).catch(() => ({}));
+const costStateSchema = z.object({
+  since: count.nullable().catch(null),
+  hours: costEntriesSchema,
+  days: costEntriesSchema,
+  threads: mapOf(count).catch(() => ({})),
+  unpriced: maybe(
+    listOf(z.object({ model: z.string(), providerId: z.string(), threadId: z.string(), at: count, work: count, all: count, out: count })),
+  ),
+  // Before 0.4.102 only the last gap's time was kept.
+  gaps: maybe(mapOf(z.union([count.transform((at) => [at]), listOf(count).refine(nonEmpty)]))),
+  reliableFrom: maybe(count),
+  counted: maybe(mapOf(count)),
+  covered: maybe(mapOf(z.tuple([count, count]))),
+  partial: maybe(listOf(z.string())),
+});
 
 function isLatest(value: unknown): value is StoredLatest {
   const v = value as StoredLatest | null;
@@ -308,9 +310,7 @@ export class Storage {
 
   /** The browser language an open app reported last, for the `auto` language; null before any report. */
   async clientLanguage(): Promise<ClientLanguage | null> {
-    const v = await this.kv.get<{ lang?: unknown; at?: unknown }>(keys.clientLanguage);
-    if (typeof v !== "object" || v === null || (v.lang !== "en" && v.lang !== "ru")) return null;
-    return { lang: v.lang, at: isNum(v.at) ? v.at : 0 };
+    return read(clientLanguageSchema, await this.kv.get<unknown>(keys.clientLanguage), null);
   }
 
   async setClientLanguage(value: ClientLanguage): Promise<void> {
@@ -366,10 +366,7 @@ export class Storage {
 
   /** Null until the legacy owner is known. Entries in another shape are dropped. */
   async hostIndex(): Promise<HostIndex | null> {
-    const value = await this.kv.get<unknown>(keys.hostIndex);
-    const v = value as HostIndex | null;
-    if (typeof v !== "object" || v === null || typeof v.legacyOwner !== "string" || !Array.isArray(v.hosts)) return null;
-    return { legacyOwner: v.legacyOwner, hosts: v.hosts.filter(isHostEntry) };
+    return read(hostIndexSchema, await this.kv.get<unknown>(keys.hostIndex), null);
   }
 
   /**
@@ -391,15 +388,7 @@ export class Storage {
 
   /** Null before the first pool poll. Entries in another shape are dropped. */
   async poolIndex(): Promise<PoolIndex | null> {
-    const v = (await this.kv.get<unknown>(keys.poolIndex)) as PoolIndex | null;
-    if (typeof v !== "object" || v === null || !Array.isArray(v.accounts)) return null;
-    const newChats = newChatsSchema.safeParse(v.newChats);
-    return {
-      polledAt: isNum(v.polledAt) ? v.polledAt : null,
-      pollError: typeof v.pollError === "string" ? v.pollError : null,
-      ...(newChats.success ? { newChats: newChats.data } : {}),
-      accounts: v.accounts.map(parsePoolEntry).filter((a): a is PoolEntry => a !== null),
-    };
+    return read(poolIndexSchema, await this.kv.get<unknown>(keys.poolIndex), null);
   }
 
   async setPoolIndex(index: PoolIndex): Promise<void> {
@@ -457,11 +446,7 @@ export class Storage {
 
   /** Epoch ms of each provider's unsupported mark. A value in another shape (0.1.0 stored a list) reads as no marks. */
   private async unsupportedMarks(): Promise<Record<string, number>> {
-    const value = await this.kv.get<unknown>(keys.unsupported);
-    if (!isRecord(value)) return {};
-    return Object.fromEntries(
-      Object.entries(value).filter((entry): entry is [string, number] => typeof entry[1] === "number"),
-    );
+    return read(mapOf(num), await this.kv.get<unknown>(keys.unsupported), {});
   }
 
   /** Providers whose compact failed as unsupported within the last UNSUPPORTED_TTL_MS. */
@@ -487,14 +472,7 @@ export class Storage {
 
   /** Keyed by `compactPointKey`. A value in another shape reads as empty. */
   async compactPoints(): Promise<Record<string, CompactPoint>> {
-    const value = await this.kv.get<unknown>(keys.compactPoints);
-    if (!isRecord(value)) return {};
-    return Object.fromEntries(
-      Object.entries(value).filter(
-        (entry): entry is [string, CompactPoint] =>
-          typeof (entry[1] as CompactPoint | null)?.tokens === "number" && typeof (entry[1] as CompactPoint).seenAt === "number",
-      ),
-    );
+    return read(compactPointsSchema, await this.kv.get<unknown>(keys.compactPoints), {});
   }
 
   async compactPoint(providerId: string, windowTokens: number): Promise<number | null> {
@@ -519,13 +497,7 @@ export class Storage {
 
   /** Keyed by `windowKey`. A value in another shape reads as empty. */
   async notified(): Promise<Record<string, Notified>> {
-    const value = await this.kv.get<unknown>(keys.notified);
-    if (!isRecord(value)) return {};
-    return Object.fromEntries(
-      Object.entries(value).filter(
-        (entry): entry is [string, Notified] => typeof (entry[1] as Notified | null)?.at === "number",
-      ),
-    );
+    return read(notifiedSchema, await this.kv.get<unknown>(keys.notified), {});
   }
 
   /** Keeps the MAX_NOTIFIED most recent entries. */
@@ -536,51 +508,51 @@ export class Storage {
     await this.kv.set(keys.notified, Object.fromEntries(kept));
   }
 
-  /** Token totals: the hourly and daily buckets and the thread table. */
+  /** Token totals: the hourly and daily buckets and the thread table; parts in another shape read as empty. */
   async tokenState(): Promise<TokenState> {
     const [hours, threads, days] = await Promise.all([
       this.kv.get<unknown>(keys.tokenHours),
       this.kv.get<unknown>(keys.tokenThreads),
       this.kv.get<unknown>(keys.tokenDays),
     ]);
-    return parseTokenState(hours, threads, days);
+    return { ...emptyTokenState(), hours: read(bucketsSchema, hours, {}), days: read(bucketsSchema, days, {}), ...read(tokenThreadsSchema, threads, {}) };
   }
 
   /** The caller trims first; the byte bound is checked again here. */
   async setTokenDays(days: TokenState["days"]): Promise<void> {
-    if (byteLength(days) > MAX_VALUE_BYTES) throw new Error("token days exceed the value limit");
+    if (byteLength(days) > TOKEN_VALUE_BYTES) throw new Error("token days exceed the value limit");
     await this.kv.set(keys.tokenDays, days);
   }
 
   /** The caller trims first (`trimTokenState`); the byte bound is checked again here. */
   async setTokenHours(hours: TokenState["hours"]): Promise<void> {
-    if (byteLength(hours) > MAX_VALUE_BYTES) throw new Error("token hours exceed the value limit");
+    if (byteLength(hours) > TOKEN_VALUE_BYTES) throw new Error("token hours exceed the value limit");
     await this.kv.set(keys.tokenHours, hours);
   }
 
   async setTokenThreads(state: TokenState): Promise<void> {
     const value = threadsValue(state);
-    if (byteLength(value) > MAX_VALUE_BYTES) throw new Error("token threads exceed the value limit");
+    if (byteLength(value) > TOKEN_VALUE_BYTES) throw new Error("token threads exceed the value limit");
     await this.kv.set(keys.tokenThreads, value);
   }
 
   /** The cost ledger; another shape reads as empty. */
   async costState(): Promise<CostState> {
-    return parseCostState(await this.kv.get<unknown>(keys.tokenCosts));
+    return read(costStateSchema, await this.kv.get<unknown>(keys.tokenCosts), emptyCostState());
   }
 
   async setCostState(state: CostState): Promise<void> {
-    if (byteLength(state) > MAX_VALUE_BYTES) throw new Error("token costs exceed the value limit");
+    if (byteLength(state) > TOKEN_VALUE_BYTES) throw new Error("token costs exceed the value limit");
     await this.kv.set(keys.tokenCosts, state);
   }
 
   /** The prices of the models seen, from the last LiteLLM download; null before one. */
   async prices(): Promise<StoredPrices | null> {
-    return parseStoredPrices(await this.kv.get<unknown>(keys.prices));
+    return read(pricesSchema, await this.kv.get<unknown>(keys.prices), null);
   }
 
   async setPrices(prices: StoredPrices): Promise<void> {
-    if (byteLength(prices) > MAX_VALUE_BYTES) throw new Error("prices exceed the value limit");
+    if (byteLength(prices) > TOKEN_VALUE_BYTES) throw new Error("prices exceed the value limit");
     await this.kv.set(keys.prices, prices);
   }
 }
@@ -590,57 +562,4 @@ export interface StoredPrices {
   /** Epoch ms of the download they come from. */
   fetchedAt: number;
   models: Record<string, Price | null>;
-}
-
-function parsePrice(value: unknown): Price | null {
-  const p = value as Partial<Price> | null;
-  return p !== null && typeof p === "object" && isCount(p.input) && isCount(p.output) && isCount(p.cacheRead)
-    ? { input: p.input, output: p.output, cacheRead: p.cacheRead }
-    : null;
-}
-
-function parseStoredPrices(value: unknown): StoredPrices | null {
-  const v = value as { fetchedAt?: unknown; models?: unknown } | null;
-  if (v === null || typeof v !== "object" || !isCount(v.fetchedAt) || typeof v.models !== "object" || v.models === null) return null;
-  const models: Record<string, Price | null> = {};
-  for (const [model, price] of Object.entries(v.models)) models[model] = parsePrice(price);
-  return { fetchedAt: v.fetchedAt, models };
-}
-
-function parseCostEntries(value: unknown): Record<string, Array<[number, number]>> {
-  const out: Record<string, Array<[number, number]>> = {};
-  if (value === null || typeof value !== "object") return out;
-  for (const [id, list] of Object.entries(value)) {
-    if (!Array.isArray(list)) continue;
-    const entries = list.filter((e): e is [number, number] => Array.isArray(e) && isCount(e[0]) && isCount(e[1])).map(([a, b]): [number, number] => [a, b]);
-    if (entries.length > 0) out[id] = entries;
-  }
-  return out;
-}
-
-function parseCostState(value: unknown): CostState {
-  const v = value as Partial<Record<keyof CostState, unknown>> | null;
-  if (v === null || typeof v !== "object") return emptyCostState();
-  const threads: Record<string, number> = {};
-  if (typeof v.threads === "object" && v.threads !== null) for (const [id, usd] of Object.entries(v.threads)) if (isCount(usd)) threads[id] = usd;
-  const gaps = isRecord(v.gaps) ? Object.entries(v.gaps).map(([id, at]): [string, number[]] => [id, (Array.isArray(at) ? at : [at]).filter(isCount)]) : null;
-  const counted = isRecord(v.counted) ? Object.entries(v.counted).filter((e): e is [string, number] => isCount(e[1])) : null;
-  return {
-    since: isCount(v.since) ? v.since : null,
-    hours: parseCostEntries(v.hours),
-    days: parseCostEntries(v.days),
-    threads,
-    ...(Array.isArray(v.unpriced) ? { unpriced: v.unpriced.filter(isModelGrowth) } : {}),
-    // Before 0.4.102 only the last gap's time was kept.
-    ...(gaps === null ? {} : { gaps: Object.fromEntries(gaps.filter(([, at]) => at.length > 0)) }),
-    ...(isCount(v.reliableFrom) ? { reliableFrom: v.reliableFrom } : {}),
-    ...(counted === null ? {} : { counted: Object.fromEntries(counted) }),
-    ...(isRecord(v.covered) ? { covered: Object.fromEntries(Object.entries(v.covered).filter((e): e is [string, [number, number]] => Array.isArray(e[1]) && e[1].length === 2 && e[1].every(isCount))) } : {}),
-    ...(Array.isArray(v.partial) ? { partial: v.partial.filter((id): id is string => typeof id === "string") } : {}),
-  };
-}
-
-function isModelGrowth(value: unknown): value is ModelGrowth {
-  const g = value as Partial<ModelGrowth> | null;
-  return typeof g === "object" && g !== null && [g.model, g.providerId, g.threadId].every((s) => typeof s === "string") && [g.at, g.work, g.all, g.out].every(isCount);
 }

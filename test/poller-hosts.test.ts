@@ -9,7 +9,7 @@ import { createService } from "../src/server/rpc";
 import { keys, Storage } from "../src/server/storage";
 import { accountGroups } from "../src/shared/accounts";
 import { HOUR_MS, windowKey } from "../src/shared/windows";
-import { claudeLimits, Clock, iso, MIN, NOW } from "./helpers";
+import { claudeLimits, Clock, hostsUnknown, iso, MIN, NOW } from "./helpers";
 
 const SERVER = "host_server";
 const MAC = "host_mac";
@@ -40,7 +40,7 @@ interface Options {
   primary?: () => string | null;
   /** By host id; the key "" answers the call without a host. */
   answers: Record<string, () => unknown | Promise<unknown>>;
-  /** Without hosts and primaryHostId: the poller as before 0.4.6. */
+  /** The hosts cannot be read: the poller works as before 0.4.6. */
   legacy?: boolean;
 }
 
@@ -70,7 +70,7 @@ function setup(options: Options, kvFrom?: ReturnType<typeof makeKv>) {
         return answer();
       },
       ...(options.legacy
-        ? {}
+        ? hostsUnknown
         : {
             hosts: async () => (typeof hosts === "function" ? hosts() : hosts),
             primaryHostId: async () => (options.primary ? options.primary() : SERVER),
@@ -265,7 +265,6 @@ describe("poll every host", () => {
     expect(mac).toMatchObject({ polledAt: t.clock.value, pollError: "host offline" });
     expect(mac.providers[0]!.windows.map((w) => w.usedPercent)).toEqual([2, 5]);
     expect((await t.storage.latest(null))).toMatchObject({ polledAt: t.clock.value, pollError: null });
-    expect(t.poller.consecutiveFailures).toBe(1);
 
     // Two minutes on: the server is due, the Mac waits 5 minutes.
     t.calls.length = 0;
@@ -283,7 +282,6 @@ describe("poll every host", () => {
     macFails = false;
     await t.poller.tick();
     expect(t.calls.sort()).toEqual([MAC, SERVER]);
-    expect(t.poller.consecutiveFailures).toBe(0);
   });
 
   it("pollHost polls only that host, and skips it when just polled, while it backs off or while another poll runs (UF-28)", async () => {
@@ -337,7 +335,7 @@ describe("poll every host", () => {
       used = 0;
       return { status: "ok", outcome: "reset", available: 0 };
     };
-    const service = createService({ poller: t.poller, resets: { consume } } as unknown as Parameters<typeof createService>[0]);
+    const service = createService({ poller: t.poller, resets: { consume }, invalidateLimits: () => {} } as unknown as Parameters<typeof createService>[0]);
     const running = t.poller.poll();
     while (!t.calls.includes(SERVER)) await Promise.resolve();
     await service.codexReset(SERVER);

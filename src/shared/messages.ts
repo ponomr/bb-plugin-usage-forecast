@@ -8,3 +8,11 @@ export function cleanMessage(value: unknown): string {
   const masked = text.replace(/\s+/g, " ").trim().replace(/[^\s@<>()"']+@[^\s@<>()"']+\.[^\s@<>()"']+/g, "<email>");
   return masked.length > MAX_MESSAGE_LENGTH ? `${masked.slice(0, MAX_MESSAGE_LENGTH - 1)}…` : masked || "Unknown error";
 }
+
+/** The error's class name, never its message: messages can quote thread text. */
+export function errorClass(cause: unknown): string {
+  if (cause instanceof Error) return cause.name || "Error";
+  return typeof cause;
+}
+
+export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);

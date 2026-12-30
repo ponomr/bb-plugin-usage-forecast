@@ -509,14 +509,7 @@ export interface ProviderDays {
 
 /** The interval of `ms` in ascending `bounds`: -1 before the first, `bounds.length - 1` at or after the last. */
 export function intervalOf(bounds: readonly number[], ms: number): number {
-  let lo = 0;
-  let hi = bounds.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (bounds[mid]! <= ms) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo - 1;
+  return bounds.findLastIndex((bound) => bound <= ms);
 }
 
 /**

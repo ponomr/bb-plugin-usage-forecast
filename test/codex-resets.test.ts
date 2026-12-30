@@ -12,7 +12,7 @@ import { CodexResets, codexHosts, CREDITS_RETRY_MS, CREDITS_TTL_MS, type CodexHo
 import { withResetCredits, type Service } from "../src/server/rpc";
 import { parseResetConsume, parseResetCredits, type ResetCreditsAnswer } from "../src/shared/codex-resets";
 import type { CodexResetResult, HostLimits, LimitsSnapshot, ProviderLimits } from "../src/shared/contract";
-import { Clock, MIN, NOW } from "./helpers";
+import { Clock, MIN, noTokens, NOW } from "./helpers";
 
 const RATE_LIMITS = {
   accountId: "acct-secret",
@@ -330,7 +330,7 @@ describe("snapshot and CLI", () => {
       },
     } as unknown as Service;
     const { bb, harness } = createFakePluginHost({ pluginId: "usage-forecast" });
-    bb.cli.register(createCli(service, () => NOW));
+    bb.cli.register(createCli(service, () => NOW, async () => [], noTokens));
     return { resets, run: (...argv: string[]) => harness.runCli(argv) };
   }
 

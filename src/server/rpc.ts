@@ -13,14 +13,14 @@ import { readThreadState, type ThreadReaderDeps } from "./threads";
 interface ServiceDeps extends ThreadReaderDeps {
   storage: Storage;
   poller: Poller;
-  /** bb's Account Pooler; without it the snapshot has no pool. */
-  pool?: Pick<PoolPoller, "poll">;
+  /** bb's Account Pooler. */
+  pool: Pick<PoolPoller, "poll">;
   compactor: AutoCompactor;
   invalidateThread: (threadId: string) => void;
-  /** Codex reset credits; without it the snapshot carries none and `codexReset` answers `unsupported`. */
-  resets?: CodexResets;
+  /** Codex reset credits. */
+  resets: Pick<CodexResets, "summary" | "refresh" | "consume">;
   /** Re-reads the open pages' limits after a reset. */
-  invalidateLimits?: () => void;
+  invalidateLimits: () => void;
 }
 
 export interface Service {
@@ -42,7 +42,6 @@ export function createService(deps: ServiceDeps): Service {
   };
   /** The pool part, or null while it is off; a failed read leaves the hosts' snapshot intact. */
   const poolOf = async () => {
-    if (!deps.pool) return null;
     try {
       return await readPool(deps.storage, (await deps.settings()).accountPool ?? "off", now());
     } catch {
@@ -64,10 +63,10 @@ export function createService(deps: ServiceDeps): Service {
       return { ...state, autoCompact: { ...state.autoCompact, plannedAt } };
     },
     async refresh() {
-      await Promise.all([deps.poller.poll(), deps.pool?.poll(true)]);
+      await Promise.all([deps.poller.poll(), deps.pool.poll(true)]);
       // The user asked for fresh numbers: re-read the credits too, without
       // holding the answer for a cold `codex app-server`; a change invalidates.
-      if (deps.resets) void readHosts(deps.storage).then((hosts) => deps.resets!.refresh(codexHosts(hosts), { force: true })).catch(() => {});
+      void readHosts(deps.storage).then((hosts) => deps.resets.refresh(codexHosts(hosts), { force: true })).catch(() => {});
       return snapshot();
     },
     compact: (threadId) => deps.compactor.manual(threadId),
@@ -82,13 +81,12 @@ export function createService(deps: ServiceDeps): Service {
       return { override };
     },
     async codexReset(hostId) {
-      if (!deps.resets) return { status: "unsupported" };
       const result = await deps.resets.consume(hostId);
       if (result.status === "ok") {
         // The windows changed on the provider's side; show them now. The
         // credit is spent either way, so a failed poll must not hide that.
         await deps.poller.poll({ fresh: true }).catch(() => {});
-        deps.invalidateLimits?.();
+        deps.invalidateLimits();
       }
       return result;
     },
@@ -96,8 +94,7 @@ export function createService(deps: ServiceDeps): Service {
 }
 
 /** Puts each host's Codex reset credits on its `codex` provider. */
-export function withResetCredits(snapshot: LimitsSnapshot, resets: CodexResets | undefined): LimitsSnapshot {
-  if (!resets) return snapshot;
+export function withResetCredits(snapshot: LimitsSnapshot, resets: Pick<CodexResets, "summary">): LimitsSnapshot {
   return {
     ...snapshot,
     hosts: snapshot.hosts.map((h) => {

@@ -74,7 +74,6 @@ interface Waiter {
 /** A compact planned for before the prompt cache expires. */
 interface Plan {
   runAt: number;
-  expiresAt: number;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -124,12 +123,17 @@ export class AutoCompactor {
   /** `thread.idle` handler. Never throws: failures are logged. */
   async onIdle(threadId: string): Promise<void> {
     this.wakeIdleWaiters(threadId);
+    await this.guardedCheck(threadId, "auto-compact check");
+  }
+
+  /** `checkIdle` unless the thread is busy; a failure is logged as `what`. Never throws. */
+  private async guardedCheck(threadId: string, what: string, expiresAt?: number): Promise<void> {
     if (this.disposed || this.isBusy(threadId)) return;
     this.busy.add(threadId);
     try {
-      await this.checkIdle(threadId);
+      await this.checkIdle(threadId, expiresAt);
     } catch (cause) {
-      this.deps.log.warn(`auto-compact check failed for ${threadId}: ${cleanMessage(cause)}`);
+      this.deps.log.warn(`${what} failed for ${threadId}: ${cleanMessage(cause)}`);
     } finally {
       this.busy.delete(threadId);
     }
@@ -203,7 +207,7 @@ export class AutoCompactor {
   private plan(threadId: string, runAt: number, expiresAt: number): void {
     this.dropPlan(threadId);
     const timer = this.timer(runAt - this.now(), () => void this.runPlan(threadId, expiresAt));
-    this.plans.set(threadId, { runAt, expiresAt, timer });
+    this.plans.set(threadId, { runAt, timer });
     this.deps.log.info(`planned auto-compact of ${threadId} for ${new Date(runAt).toISOString()}, before its prompt cache expires`);
     this.deps.invalidate(threadId);
   }
@@ -220,15 +224,7 @@ export class AutoCompactor {
     this.plans.delete(threadId);
     // Open pages drop the planned time even when the check below does nothing.
     this.deps.invalidate(threadId);
-    if (this.disposed || this.isBusy(threadId)) return;
-    this.busy.add(threadId);
-    try {
-      await this.checkIdle(threadId, expiresAt);
-    } catch (cause) {
-      this.deps.log.warn(`planned auto-compact failed for ${threadId}: ${cleanMessage(cause)}`);
-    } finally {
-      this.busy.delete(threadId);
-    }
+    await this.guardedCheck(threadId, "planned auto-compact", expiresAt);
   }
 
   /** Manual compact from the RPC or CLI. */

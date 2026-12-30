@@ -19,9 +19,10 @@
 // be costly for them (it runs a terminal command there).
 
 import { z } from "zod";
-import { cleanMessage } from "../shared/messages";
+import { cleanMessage, isRecord } from "../shared/messages";
 import { GET_METHOD, LIST_METHOD, poolUsage, withObservedAt } from "./pool";
 import { withTimeout } from "./poller";
+import { newsByKey } from "./warn-once";
 
 /** bb's built-in publishers: their providers are in `usageLimits`, the pool has its own setting. */
 export const SKIPPED_PUBLISHERS: ReadonlySet<string> = new Set([
@@ -75,12 +76,10 @@ interface Resource {
   hostId: string | null;
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-
 export class ExtraSources {
   private publishers: { at: number; ids: string[] } | null = null;
   private listed: { at: number; resources: Promise<Resource[]> } | null = null;
-  private warned = new Map<string, string>();
+  private readonly isNews = newsByKey();
   private readonly now: () => number;
 
   constructor(private readonly deps: ExtraSourcesDeps) {
@@ -172,12 +171,6 @@ export class ExtraSources {
 
   /** Logs a source's error once until it changes; null clears it. */
   private warn(source: string, text: string | null): void {
-    if (text === null) {
-      this.warned.delete(source);
-      return;
-    }
-    if (this.warned.get(source) === text) return;
-    this.warned.set(source, text);
-    this.deps.log?.warn(`usage source ${source}: ${text}`);
+    if (this.isNews(source, text)) this.deps.log?.warn(`usage source ${source}: ${text}`);
   }
 }

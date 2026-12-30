@@ -5,7 +5,7 @@ import { MAX_CLOSED_WINDOWS } from "../src/server/storage";
 import { HOUR_MS, windowKey } from "../src/shared/windows";
 import { LimitNotifier, type PushMessage } from "../src/server/limit-notifier";
 import { snapshotSchema } from "../src/shared/contract";
-import { claudeLimits, Clock, makeStorage, MIN, NOW, settingsOf } from "./helpers";
+import { claudeLimits, Clock, hostsUnknown, makeStorage, MIN, NOW, settingsOf } from "./helpers";
 
 function setup(answer: () => unknown | Promise<unknown>, interval = 2) {
   const clock = new Clock();
@@ -23,6 +23,7 @@ function setup(answer: () => unknown | Promise<unknown>, interval = 2) {
       invalidations += 1;
     },
     now: clock.now,
+    ...hostsUnknown,
   });
   return { clock, storage, poller, calls: () => calls, invalidations: () => invalidations };
 }
@@ -55,7 +56,6 @@ describe("backoff", () => {
       return claudeLimits(10, 20);
     });
     await expect(t.poller.tick()).rejects.toThrow("host down");
-    expect(t.poller.consecutiveFailures).toBe(1);
 
     // One minute later: backing off for 5 minutes, the tick rethrows without polling.
     t.clock.advance(MIN);
@@ -65,7 +65,6 @@ describe("backoff", () => {
     t.clock.advance(4 * MIN);
     await expect(t.poller.tick()).rejects.toThrow("host down");
     expect(t.calls()).toBe(2);
-    expect(t.poller.consecutiveFailures).toBe(2);
 
     // Now 15 minutes.
     t.clock.advance(10 * MIN);
@@ -75,7 +74,6 @@ describe("backoff", () => {
     fail = false;
     await t.poller.tick();
     expect(t.calls()).toBe(3);
-    expect(t.poller.consecutiveFailures).toBe(0);
 
     // Back to the interval: a tick one minute later is skipped quietly.
     t.clock.advance(MIN);
@@ -89,14 +87,15 @@ describe("backoff", () => {
   it("counts a poll failed when every provider reports an error", async () => {
     const t = setup(() => ({ codex: { status: "error", message: "rate limited for owner@example.com" } }));
     await expect(t.poller.tick()).rejects.toThrow("codex: rate limited for <email>");
-    expect(t.poller.consecutiveFailures).toBe(1);
     expect((await t.storage.latest()).pollError).toBe("codex: rate limited for <email>");
   });
 
   it("does not back off when only one provider reports an error", async () => {
     const t = setup(() => ({ codex: { status: "error", message: "rate limited" }, ...claudeLimits(10, 20) }));
     await t.poller.tick();
-    expect(t.poller.consecutiveFailures).toBe(0);
+    t.clock.advance(2 * MIN);
+    await t.poller.tick();
+    expect(t.calls()).toBe(2);
     const codex = (await t.storage.latest()).providers.find((p) => p.providerId === "codex");
     expect(codex).toMatchObject({ status: "error", message: "rate limited" });
   });
@@ -108,7 +107,6 @@ describe("backoff", () => {
     };
     const { error } = await t.poller.poll();
     expect(error).toBe("kv unavailable");
-    expect(t.poller.consecutiveFailures).toBe(1);
   });
 
   it("shares one request between concurrent polls", async () => {
@@ -146,7 +144,6 @@ describe("poll", () => {
       expect(latest.providers[0]).toMatchObject({ status, message: null, measuredAt: NOW, checkedAt: t.clock.value });
       expect(latest.providers[0]!.windows).toHaveLength(2);
     }
-    expect(t.poller.consecutiveFailures).toBe(0);
   });
 
   it("keeps the previous providers when the call throws", async () => {
@@ -338,6 +335,7 @@ describe("pace state", () => {
       invalidate: () => {},
       afterPoll: (hosts, now) => notifier.checkHosts(hosts, now),
       now: clock.now,
+      ...hostsUnknown,
     });
     // Critical below the push threshold: 50 % after 30 minutes runs out in 30
     // minutes. The threshold push stays silent; only the pace push (UF-24) speaks.
