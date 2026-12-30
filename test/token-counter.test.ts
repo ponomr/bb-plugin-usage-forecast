@@ -25,7 +25,7 @@ function fakeProjects() {
   };
 }
 
-function setup(threads = new FakeThreads(), kv = createFakePluginHost({ pluginId: "usage-forecast" }).bb.storage.kv, projects = fakeProjects()) {
+function setup(threads = new FakeThreads(), kv = createFakePluginHost({ pluginId: "usage-forecast" }).bb.storage.kv, projects = fakeProjects(), sleep = async (): Promise<void> => {}) {
   const storage = new Storage(kv);
   const logs: string[] = [];
   let invalidations = 0;
@@ -37,7 +37,7 @@ function setup(threads = new FakeThreads(), kv = createFakePluginHost({ pluginId
     invalidate: () => invalidations++,
     log: { info: (m) => logs.push(`info ${m}`), warn: (m) => logs.push(`warn ${m}`) },
     now: () => clock,
-    sleep: async () => undefined,
+    sleep,
   });
   return {
     threads,
@@ -64,6 +64,15 @@ function threeThreads() {
 }
 
 describe("TokenCounter", () => {
+  it("stores the progress of the first collection after every thread", async () => {
+    const seen: number[] = [];
+    const t = setup(threeThreads(), undefined, undefined, async () => {
+      seen.push((await t.storage.tokenState()).backfill.threadsRead);
+    });
+    await t.counter.backfill();
+    expect(seen).toEqual([1, 2, 3]);
+  });
+
   it("counts a thread on idle: a new one is paged in full, a known one reads its newest event", async () => {
     const threads = new FakeThreads().thread("thr_a", "codex", null);
     for (let i = 0; i < 150; i++) threads.tokenEvent("thr_a", NOW - (150 - i) * MIN_MS, total((i + 1) * 100));

@@ -572,7 +572,6 @@ function TopList({
         opened={openedProject}
         setOpened={setOpenedProject}
         colors={colors}
-       
       />
     );
   const more = rowCount - TOP_THREADS;
@@ -968,7 +967,6 @@ export function TokensPanel() {
                     snapshot={snapshot}
                     now={now}
                     colors={colors}
-                   
                   />
                 </>
               ) : null}

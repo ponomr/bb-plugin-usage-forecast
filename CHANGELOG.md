@@ -9,8 +9,9 @@ listed here.
 ### Changed
 
 - The Tokens widget shows its last answer while the fresh one loads only when
-  that answer is for the same days. On the first opening of a day it says
-  that it is loading instead of yesterday's numbers moved by a day.
+  that answer is for the same days. On the first opening of a day, and at
+  midnight on an open page, it says that it is loading instead of showing
+  yesterday's numbers moved by a day.
 - Internal: stored values are read through zod schemas, the two walks over the
   threads share one loop, and repeated helpers were merged. No other change in
   what the plugin shows or does.
