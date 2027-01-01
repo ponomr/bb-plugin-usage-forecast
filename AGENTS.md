@@ -111,7 +111,8 @@ What bb, its SDK and the providers were observed to do is in
 [`docs/host-facts.md`](docs/host-facts.md), each fact with its date and, where it was
 recorded, the bb version. Read the matching section before you change limits polling,
 hosts, schedules, compaction, token counts, the composer, footer, home page or header
-UI, Codex reset credits, other plugins' limits or the Account Pooler. Recheck a fact on
+UI, Codex reset credits, other plugins' limits or the Account Pooler, and before you check
+the plugin against a live bb (browser, storage, bb's source). Recheck a fact on
 the running bb before you rely on it, and record new facts there.
 
 ## Repository and release contract

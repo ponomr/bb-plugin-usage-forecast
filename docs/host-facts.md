@@ -471,3 +471,34 @@ builtin, with `bb plugin rpc list|inspect|call account-pool`):
     has it with `enabled: false` (seen live 2026-12-29).
 - The widgets show per provider the picked account, else the one with the
   most headroom.
+
+Checking against a live bb on clovis (rechecked 2027-01-01 on bb 0.52.1, unless an
+item names another date):
+
+- Read bb's source in `$BB_DATA_DIR/app-versions/<version>/node_modules/bb-app`, with
+  the version from `package.json` beside it. `$BB_DATA_DIR/npm/lib/node_modules/bb-app`
+  is an old launcher build (0.47.1): in UF-56 it gave a wrong meaning of `exhausted`.
+  `GET /api/v1/plugins` → `rootDir` is the folder a plugin runs from.
+- Plugin storage has no RPC that lists it. Read it with Node's `node:sqlite` and
+  `{ readOnly: true }` from `$BB_DATA_DIR/bb.db`: `plugin_kv` and `plugin_settings`, both
+  `(plugin_id, key, value, updated_at)`, values in JSON. `updated_at` tells whether an
+  update or the owner changed a setting. Never write there.
+- A browser check must not change the owner's settings. Abort the RPCs that save
+  (`**/rpc/setCardStyle**` with `route.abort()`): a handler that only held the request
+  still let `cardStyle` change (2026-12-09). After each run compare
+  `GET /api/v1/plugins/usage-forecast/settings` with its state before.
+- To see a setting the owner does not use, `route.fetch()` that `GET`, `fulfill` it with the
+  value replaced and abort every other non-GET except read RPCs (2026-12-29).
+- To see an unreleased UI on the live bb, `fulfill` `app.js` and `app.css` under
+  `/api/v1/plugin-app-assets/<hash>/` with the files `npm run build` puts in `dist/`; the hash
+  is `app.bundle.hash` in `GET /api/v1/plugins`. Check that both were requested, or you
+  measure the installed version (2026-12-29).
+- jsdom does not see the CSS of other plugins: the composer tile passed every test and was
+  invisible live (2026-12-29). Run the live check before a PR that changes UI inside the
+  composer.
+- `playwright-core` may ask for a browser build that is not installed. Pass
+  `chromium.launch({ executablePath })` the headless shell in `~/.cache/ms-playwright/`.
+- Playwright's WebKit does not start: system libraries are missing (`libevent-2.1.so.7` and
+  others). Safari and iPhone rendering cannot be checked there; say so in the report.
+- `tsc` killed with exit 137, or every Playwright wait timing out, can mean memory ran out
+  (2026-12-23). Look at `free -m` and rerun alone before you suspect the code.
